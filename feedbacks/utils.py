@@ -109,7 +109,7 @@ class RedisHealthChecker:
         Returns:
             bool: Celery 启用返回 True，否则返回 False
         """
-        return getattr(settings, 'CELERY_ENABLED', True)
+        return getattr(settings, 'CELERY_ENABLED', False)
     
     @staticmethod
     def is_redis_available() -> bool:
@@ -196,7 +196,7 @@ class TaskExecutor:
     任务执行器 - 支持异步/同步自动降级
     
     当 CELERY_ENABLED=False 或 Redis 不可用时，自动降级到同步执行。
-    对于 bind=True 的 Celery 任务，使用 task.run() 方法正确调用。
+    对于 Celery 任务，使用 task.apply().get() 正确构建任务上下文（处理 bind=True 与 self.request）。
     """
     
     @staticmethod
@@ -238,9 +238,10 @@ class TaskExecutor:
         if fallback_to_sync or not use_async:
             logger.info(f"同步执行任务: {task_name}")
             try:
-                # 对于 Celery 任务，使用 .run() 方法正确调用（处理 bind=True 的情况）
-                if hasattr(task_func, 'run'):
-                    result = task_func.run(*args, **kwargs)
+                # 对于 Celery 任务，使用 .apply().get() 保持与测试邮件一致的本地执行上下文（正确处理 bind=True 与 self.request）
+                if hasattr(task_func, 'apply'):
+                    async_result = task_func.apply(args=list(args), kwargs=kwargs)
+                    result = async_result.get(timeout=30)
                 else:
                     result = task_func(*args, **kwargs)
                 return {'mode': 'sync', 'result': result}

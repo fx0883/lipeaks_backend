@@ -648,9 +648,9 @@ TENANT_MIDDLEWARE_PERFORMANCE_MONITORING = get_env_with_validation(
 )
 
 # Celery Configuration
-# CELERY_ENABLED: 设置为 False 可禁用异步任务，所有任务将同步执行
-# 适用于 cPanel 等无法运行 Celery Worker 的环境
-CELERY_ENABLED = os.getenv('CELERY_ENABLED', 'true').lower() == 'true'
+# CELERY_ENABLED: 默认 False（无常驻 Celery Worker 时由后台线程池同步发信，无需单独维护 Worker）
+# 仅当生产环境明确运行了 Celery Worker 守护进程时，再在环境变量中设置 CELERY_ENABLED=true
+CELERY_ENABLED = os.getenv('CELERY_ENABLED', 'false').lower() == 'true'
 
 CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', 'redis://localhost:6379/0')
@@ -665,9 +665,8 @@ CELERY_TASK_ALWAYS_EAGER = not CELERY_ENABLED
 CELERY_TASK_EAGER_PROPAGATES = not CELERY_ENABLED
 
 # Celery Task Routes
-CELERY_TASK_ROUTES = {
-    'feedbacks.tasks.*': {'queue': 'feedbacks'},
-}
+# 不将 feedbacks.tasks.* 路由到独立队列，避免运行 Worker 时未指定 -Q feedbacks 导致任务无人消费滞留
+CELERY_TASK_ROUTES = {}
 
 # Celery Beat Schedule (for periodic tasks)
 from celery.schedules import crontab

@@ -4,6 +4,7 @@ Member Feedback Submission Views (Server-side Pages)
 """
 import logging
 import jwt
+from django.db import transaction
 from django.views.generic import FormView, TemplateView
 from django.urls import reverse_lazy
 from django.contrib import messages
@@ -176,17 +177,20 @@ class FeedbackSubmitPageView(FormView):
                 f"Member={self.member.email if self.member else 'Anonymous'}"
             )
             
-            # 触发新反馈通知邮件（异步处理，不影响用户体验）
-            try:
-                from feedbacks.services import EmailService
-                print(f"\n[反馈提交] 准备发送新反馈通知邮件 - 反馈ID: {feedback.id}")
-                notification_result = EmailService.send_new_feedback_notification(feedback)
-                print(f"[反馈提交] 通知任务已提交: {notification_result}")
-                logger.info(f"New feedback notification triggered: {notification_result}")
-            except Exception as notify_error:
-                # 通知失败不影响反馈提交成功
-                print(f"[反馈提交] [FAILED] 通知发送失败: {str(notify_error)}")
-                logger.warning(f"Failed to trigger notification for feedback {feedback.id}: {notify_error}")
+            # 触发新反馈通知邮件（事务提交后异步处理，不影响用户体验）
+            def _trigger_notification(fb=feedback):
+                try:
+                    from feedbacks.services import EmailService
+                    print(f"\n[反馈提交] 准备发送新反馈通知邮件 - 反馈ID: {fb.id}")
+                    notification_result = EmailService.send_new_feedback_notification(fb)
+                    print(f"[反馈提交] 通知任务已提交: {notification_result}")
+                    logger.info(f"New feedback notification triggered: {notification_result}")
+                except Exception as notify_error:
+                    # 通知失败不影响反馈提交成功
+                    print(f"[反馈提交] [FAILED] 通知发送失败: {str(notify_error)}")
+                    logger.warning(f"Failed to trigger notification for feedback {fb.id}: {notify_error}")
+
+            transaction.on_commit(_trigger_notification)
             
             messages.success(
                 self.request,

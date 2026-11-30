@@ -23,6 +23,18 @@ from .utils import EmailValidator
 logger = get_task_logger(__name__)
 
 
+def _should_retry_task(task) -> bool:
+    """仅在 Celery Worker 异步模式下触发任务重试；本地 eager/同步执行时直接返回错误避免二次抛错"""
+    if not getattr(settings, 'CELERY_ENABLED', False):
+        return False
+    req = getattr(task, 'request', None)
+    if req is not None and (
+        getattr(req, 'is_eager', False) or getattr(req, 'called_directly', False)
+    ):
+        return False
+    return True
+
+
 @shared_task(bind=True, max_retries=3, default_retry_delay=300)
 def send_feedback_reply_email(self, reply_id: int) -> Dict[str, any]:
     """
@@ -142,14 +154,18 @@ def send_feedback_reply_email(self, reply_id: int) -> Dict[str, any]:
             reply.save()
             
             # Retry the task
-            raise self.retry(exc=e)
+            if _should_retry_task(self):
+                raise self.retry(exc=e)
+            return {'status': 'error', 'error': str(e)}
             
     except FeedbackReply.DoesNotExist:
         logger.error(f"FeedbackReply {reply_id} not found")
         return {'status': 'error', 'reason': 'reply_not_found'}
     except Exception as e:
         logger.error(f"Unexpected error in send_feedback_reply_email: {str(e)}")
-        raise self.retry(exc=e)
+        if _should_retry_task(self):
+            raise self.retry(exc=e)
+        return {'status': 'error', 'error': str(e)}
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=300)
@@ -247,14 +263,18 @@ def send_status_change_email(self, status_history_id: int) -> Dict[str, any]:
             email_log.retry_count = self.request.retries
             email_log.save()
             
-            raise self.retry(exc=e)
+            if _should_retry_task(self):
+                raise self.retry(exc=e)
+            return {'status': 'error', 'error': str(e)}
             
     except FeedbackStatusHistory.DoesNotExist:
         logger.error(f"FeedbackStatusHistory {status_history_id} not found")
         return {'status': 'error', 'reason': 'history_not_found'}
     except Exception as e:
         logger.error(f"Unexpected error in send_status_change_email: {str(e)}")
-        raise self.retry(exc=e)
+        if _should_retry_task(self):
+            raise self.retry(exc=e)
+        return {'status': 'error', 'error': str(e)}
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=300)
@@ -371,14 +391,18 @@ def send_verification_email(self, feedback_id: int) -> Dict[str, any]:
             email_log.retry_count = self.request.retries
             email_log.save()
             
-            raise self.retry(exc=e)
+            if _should_retry_task(self):
+                raise self.retry(exc=e)
+            return {'status': 'error', 'error': str(e)}
             
     except Feedback.DoesNotExist:
         logger.error(f"Feedback {feedback_id} not found")
         return {'status': 'error', 'reason': 'feedback_not_found'}
     except Exception as e:
         logger.error(f"Unexpected error in send_verification_email: {str(e)}")
-        raise self.retry(exc=e)
+        if _should_retry_task(self):
+            raise self.retry(exc=e)
+        return {'status': 'error', 'error': str(e)}
 
 
 @shared_task
@@ -748,7 +772,9 @@ def send_new_feedback_notification(self, feedback_id: int) -> Dict[str, any]:
         return {'status': 'error', 'reason': 'feedback_not_found'}
     except Exception as e:
         logger.error(f"Unexpected error in send_new_feedback_notification: {str(e)}")
-        raise self.retry(exc=e)
+        if _should_retry_task(self):
+            raise self.retry(exc=e)
+        return {'status': 'error', 'error': str(e)}
 
 
 @shared_task(bind=True, max_retries=1, default_retry_delay=60)
@@ -870,4 +896,6 @@ def send_test_feedback_notification(self, config_id: int, test_email: str) -> Di
         return {'status': 'error', 'reason': 'config_not_found'}
     except Exception as e:
         logger.error(f"Unexpected error in send_test_feedback_notification: {str(e)}")
-        raise self.retry(exc=e)
+        if _should_retry_task(self):
+            raise self.retry(exc=e)
+        return {'status': 'error', 'error': str(e)}

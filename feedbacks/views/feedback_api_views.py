@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiResponse, OpenApiExample
 from drf_spectacular.types import OpenApiTypes
@@ -176,12 +177,15 @@ class FeedbackListView(APIView):
                 feedback = serializer.save(tenant=tenant if tenant else None)
                 logger.debug(f"Feedback created successfully: {feedback.id}")
 
-                # 触发新反馈邮件通知（异步处理，失败不影响反馈提交）
-                try:
-                    from ..services import EmailService
-                    EmailService.send_new_feedback_notification(feedback)
-                except Exception as notify_error:
-                    logger.warning(f"Failed to trigger notification for feedback {feedback.id}: {notify_error}")
+                # 触发新反馈邮件通知（事务提交后异步处理，失败不影响反馈提交）
+                def _trigger_notification(fb=feedback):
+                    try:
+                        from ..services import EmailService
+                        EmailService.send_new_feedback_notification(fb)
+                    except Exception as notify_error:
+                        logger.warning(f"Failed to trigger notification for feedback {fb.id}: {notify_error}")
+
+                transaction.on_commit(_trigger_notification)
 
                 detail_serializer = FeedbackDetailSerializer(feedback, context={'request': request})
                 return Response(detail_serializer.data, status=status.HTTP_201_CREATED)

@@ -5,7 +5,7 @@ This module contains business logic services for the feedback system.
 """
 
 from typing import Optional, Dict, Any
-from django.db import transaction
+from django.db import transaction, close_old_connections
 from django.utils import timezone
 from django.conf import settings
 import logging
@@ -83,6 +83,7 @@ def _process_email_in_background(email_type: str, target_id: int, context: str =
         context: 上下文信息用于日志
     """
     logger.info(f"Background email processing started: {email_type} #{target_id}{context}")
+    close_old_connections()
     
     try:
         # 根据邮件类型获取相关对象和邮件地址
@@ -116,11 +117,11 @@ def _process_email_in_background(email_type: str, target_id: int, context: str =
         
         task_func = task_map[email_type]
         
-        # 尝试异步执行，失败则记录错误
+        # CELERY_ENABLED=True 时异步入队，否则（或入队失败时）在当前后台线程中通过 .apply() 同步执行
         result = TaskExecutor.execute_task(
             task_func,
             target_id,
-            fallback_to_sync=False  # 不使用同步降级
+            fallback_to_sync=True
         )
         
         if result.get('mode') == 'failed':
@@ -130,6 +131,8 @@ def _process_email_in_background(email_type: str, target_id: int, context: str =
             
     except Exception as e:
         logger.error(f"Background email processing error: {email_type} #{target_id} - {str(e)}")
+    finally:
+        close_old_connections()
 
 
 # 获取线程池管理器实例
@@ -145,9 +148,10 @@ def _process_new_feedback_notification(feedback_id: int, context: str = ""):
         context: 上下文信息用于日志
     """
     logger.info(f"Background new feedback notification started: #{feedback_id}{context}")
+    close_old_connections()
     
     try:
-        # 执行 Celery 任务（Redis 不可用时降级到同步执行）
+        # 执行邮件通知任务（CELERY_ENABLED=False 或 Redis 不可用时通过 .apply() 在当前线程同步执行）
         result = TaskExecutor.execute_task(
             send_new_feedback_notification,
             feedback_id,
@@ -161,6 +165,8 @@ def _process_new_feedback_notification(feedback_id: int, context: str = ""):
             
     except Exception as e:
         logger.error(f"Background new feedback notification error: #{feedback_id} - {str(e)}")
+    finally:
+        close_old_connections()
 
 
 class EmailService:
@@ -171,8 +177,9 @@ class EmailService:
         """
         Send email notification for a feedback reply
         
-        当 CELERY_ENABLED=False 时（如 cPanel 环境），直接同步执行。
-        否则使用后台线程池，API立即返回。
+        默认提交到后台线程池执行（API 立即返回）；当 CELERY_ENABLED=False 时，
+        在后台线程内直接通过 .apply() 发信，不阻塞 HTTP 请求。
+        仅当显式设置 EMAIL_SYNC_IN_REQUEST=True 时在请求线程同步阻塞执行。
         
         Args:
             reply: FeedbackReply instance
@@ -186,12 +193,11 @@ class EmailService:
                 logger.info(f"Skipping email for internal note reply {reply.id}")
                 return {'status': 'skipped', 'reason': 'internal_note'}
             
-            # 检查是否禁用了 Celery（如 cPanel 环境）
-            celery_enabled = getattr(settings, 'CELERY_ENABLED', True)
+            # 仅当显式配置在请求线程内同步阻塞发信（如禁用后台线程的受限托管环境）时才绕过线程池
+            sync_in_request = getattr(settings, 'EMAIL_SYNC_IN_REQUEST', False)
             
-            if not celery_enabled:
-                # cPanel 模式：直接同步执行
-                logger.info(f"Sync mode: executing reply notification directly for reply {reply.id}")
+            if sync_in_request:
+                logger.info(f"Sync-in-request mode: executing reply notification directly for reply {reply.id}")
                 _process_email_in_background('reply', reply.id, " (sync mode)")
                 return {'status': 'completed', 'mode': 'sync'}
             
@@ -219,8 +225,9 @@ class EmailService:
         """
         Send email notification for status change
         
-        当 CELERY_ENABLED=False 时（如 cPanel 环境），直接同步执行。
-        否则使用后台线程池，API立即返回。
+        默认提交到后台线程池执行（API 立即返回）；当 CELERY_ENABLED=False 时，
+        在后台线程内直接通过 .apply() 发信，不阻塞 HTTP 请求。
+        仅当显式设置 EMAIL_SYNC_IN_REQUEST=True 时在请求线程同步阻塞执行。
         
         Args:
             status_history: FeedbackStatusHistory instance
@@ -239,12 +246,11 @@ class EmailService:
                 logger.info(f"Skipping email for insignificant status change: {change}")
                 return {'status': 'skipped', 'reason': 'insignificant_change'}
             
-            # 检查是否禁用了 Celery（如 cPanel 环境）
-            celery_enabled = getattr(settings, 'CELERY_ENABLED', True)
+            # 仅当显式配置在请求线程内同步阻塞发信（如禁用后台线程的受限托管环境）时才绕过线程池
+            sync_in_request = getattr(settings, 'EMAIL_SYNC_IN_REQUEST', False)
             
-            if not celery_enabled:
-                # cPanel 模式：直接同步执行
-                logger.info(f"Sync mode: executing status notification directly for history {status_history.id}")
+            if sync_in_request:
+                logger.info(f"Sync-in-request mode: executing status notification directly for history {status_history.id}")
                 _process_email_in_background('status_change', status_history.id, " (sync mode)")
                 return {'status': 'completed', 'mode': 'sync'}
             
@@ -272,8 +278,9 @@ class EmailService:
         """
         Send email verification for anonymous feedback
         
-        当 CELERY_ENABLED=False 时（如 cPanel 环境），直接同步执行。
-        否则使用后台线程池，API立即返回。
+        默认提交到后台线程池执行（API 立即返回）；当 CELERY_ENABLED=False 时，
+        在后台线程内直接通过 .apply() 发信，不阻塞 HTTP 请求。
+        仅当显式设置 EMAIL_SYNC_IN_REQUEST=True 时在请求线程同步阻塞执行。
         
         Args:
             feedback: Feedback instance
@@ -287,12 +294,11 @@ class EmailService:
                 logger.info(f"Skipping verification for feedback {feedback.id}")
                 return {'status': 'skipped', 'reason': 'already_verified_or_has_user'}
             
-            # 检查是否禁用了 Celery（如 cPanel 环境）
-            celery_enabled = getattr(settings, 'CELERY_ENABLED', True)
+            # 仅当显式配置在请求线程内同步阻塞发信（如禁用后台线程的受限托管环境）时才绕过线程池
+            sync_in_request = getattr(settings, 'EMAIL_SYNC_IN_REQUEST', False)
             
-            if not celery_enabled:
-                # cPanel 模式：直接同步执行
-                logger.info(f"Sync mode: executing verification directly for feedback {feedback.id}")
+            if sync_in_request:
+                logger.info(f"Sync-in-request mode: executing verification directly for feedback {feedback.id}")
                 _process_email_in_background('verification', feedback.id, " (sync mode)")
                 return {'status': 'completed', 'mode': 'sync'}
             
@@ -321,9 +327,9 @@ class EmailService:
         发送新反馈通知到配置的接收者
         
         当用户提交新反馈后调用此方法，会检查应用是否配置了通知，
-        如果配置了则提交任务到后台线程池处理。
-        
-        当 CELERY_ENABLED=False 时（如 cPanel 环境），直接同步执行，绕过线程池。
+        如果配置了则默认提交任务到后台线程池处理（API 立即返回）。
+        当 CELERY_ENABLED=False 时，在后台线程内直接通过 .apply() 发信；
+        仅当显式设置 EMAIL_SYNC_IN_REQUEST=True 时在请求线程同步阻塞执行。
         
         Args:
             feedback: Feedback instance
@@ -357,13 +363,11 @@ class EmailService:
                 logger.info(f"No notification config for application {feedback.application.id}")
                 return {'status': 'skipped', 'reason': 'no_config'}
             
-            # 检查是否禁用了 Celery（如 cPanel 环境）
-            # 禁用时直接同步执行，绕过线程池（cPanel 可能限制后台线程）
-            celery_enabled = getattr(settings, 'CELERY_ENABLED', True)
+            # 仅当显式配置在请求线程内同步阻塞发信（如禁用后台线程的受限托管环境）时才绕过线程池
+            sync_in_request = getattr(settings, 'EMAIL_SYNC_IN_REQUEST', False)
             
-            if not celery_enabled:
-                # cPanel 模式：直接同步执行
-                logger.info(f"Sync mode: executing new feedback notification directly for feedback {feedback.id}")
+            if sync_in_request:
+                logger.info(f"Sync-in-request mode: executing new feedback notification directly for feedback {feedback.id}")
                 _process_new_feedback_notification(feedback.id, " (sync mode)")
                 return {'status': 'completed', 'mode': 'sync'}
             
