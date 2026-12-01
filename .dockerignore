@@ -12,3 +12,6 @@ env
 *.log
 docs/sql/*.sql
 staticfiles
+media
+logs
+*.sqlite3
