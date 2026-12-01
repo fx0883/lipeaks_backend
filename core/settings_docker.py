@@ -135,3 +135,12 @@ CSRF_TRUSTED_ORIGINS = [
     'http://43.142.76.105:8000',
     'http://43.142.76.105:8848',
 ]
+
+
+# 反向代理（Traefik）终止 TLS 后以 HTTP 转发给 Django，
+# 需要信任 X-Forwarded-Proto，否则 request.is_secure() 恒为 False，
+# 导致接口返回的图片绝对地址是 http://（客户端会被 308 重定向，部分客户端无法跟随）。
+# 本地直连（无代理、不带该头）时仍然是 http，不受影响；
+# 如需关闭可设置环境变量 TRUST_PROXY_SSL_HEADER=False。
+if os.getenv('TRUST_PROXY_SSL_HEADER', 'True').lower() in ('true', '1', 'yes'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
