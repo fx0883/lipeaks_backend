@@ -38,12 +38,14 @@ jobs:
                 docker logs --tail 60 lipeaks_backend || true
                 exit 1
               fi
-              HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:8000/ || echo "000")
-              if [ "$HTTP_CODE" != "000" ]; then
-                echo "Backend is responding on port 8000 (HTTP $HTTP_CODE) after $((i * 3))s."
-                READY=1
-                break
-              fi
+              HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:8000/ || true)
+              case "$HTTP_CODE" in
+                [234][0-9][0-9])
+                  echo "Backend is responding on port 8000 (HTTP $HTTP_CODE) after $((i * 3))s."
+                  READY=1
+                  break
+                  ;;
+              esac
               echo "Waiting for backend readiness ($i/30)..."
               sleep 3
             done
