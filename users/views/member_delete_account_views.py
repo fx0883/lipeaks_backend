@@ -32,6 +32,37 @@ def get_manager(model_class):
     return model_class.objects
 
 
+def get_app_display_info(tenant=None, request=None):
+    """Build store-compliant application and developer metadata for account deletion pages."""
+    app_name = "Lipeaks Studio Apps"
+    if request is not None:
+        application_id = request.GET.get('application_id') or request.POST.get('application_id')
+        if application_id and tenant is not None:
+            try:
+                from applications.models import Application
+                app = Application.objects.filter(
+                    id=int(application_id),
+                    tenant=tenant,
+                    is_deleted=False,
+                ).first()
+                if app and app.name:
+                    app_name = app.name
+            except (ValueError, TypeError):
+                pass
+    if app_name == "Lipeaks Studio Apps" and tenant is not None:
+        if int(tenant.id) == 3:
+            app_name = "BloomArt: Color & Relax (BloomArt)"
+        elif getattr(tenant, 'name', None):
+            app_name = tenant.name
+
+    return {
+        'app_name': app_name,
+        'developer_name': 'Lipeaks Studio',
+        'support_email': 'jackfeng8123@gmail.com',
+        'privacy_policy_url': 'https://lipeaks.cloud/privacy-policy',
+    }
+
+
 class MemberDeleteAccountRequestView(FormView):
     """
     Member account deletion request page view
@@ -50,7 +81,8 @@ class MemberDeleteAccountRequestView(FormView):
         # Validate tenant_id is present
         if not self.tenant_id:
             return render(request, 'members/account_delete_error.html', {
-                'error_message': 'Invalid access. Please use the correct link with tenant_id parameter.'
+                'error_message': 'Invalid access. Please use the correct link with tenant_id parameter.',
+                'app_info': get_app_display_info(request=request),
             })
         
         # Validate tenant exists and is active
@@ -58,7 +90,8 @@ class MemberDeleteAccountRequestView(FormView):
             self.tenant = Tenant.objects.get(id=self.tenant_id, status='active', is_deleted=False)
         except (Tenant.DoesNotExist, ValueError):
             return render(request, 'members/account_delete_error.html', {
-                'error_message': 'Application not found or inactive.'
+                'error_message': 'Application not found or inactive.',
+                'app_info': get_app_display_info(request=request),
             })
         
         return super().dispatch(request, *args, **kwargs)
@@ -74,6 +107,7 @@ class MemberDeleteAccountRequestView(FormView):
         context = super().get_context_data(**kwargs)
         context['tenant'] = self.tenant
         context['tenant_id'] = self.tenant_id
+        context['app_info'] = get_app_display_info(self.tenant, self.request)
         return context
     
     def form_valid(self, form):
@@ -141,7 +175,8 @@ class MemberDeleteAccountRequestView(FormView):
             'tenant': self.tenant,
             'tenant_id': self.tenant_id,
             'token': token,
-            'data_types': self.get_data_types_summary(member)
+            'data_types': self.get_data_types_summary(member),
+            'app_info': get_app_display_info(self.tenant, self.request),
         })
     
     def get_data_types_summary(self, member):
@@ -251,7 +286,8 @@ class MemberDeleteAccountConfirmView(FormView):
         
         if not all([self.member_id, self.token, self.tenant_id]):
             return render(request, 'members/account_delete_error.html', {
-                'error_message': 'Session expired. Please start the deletion process again.'
+                'error_message': 'Session expired. Please start the deletion process again.',
+                'app_info': get_app_display_info(request=request),
             })
         
         # Get member
@@ -260,7 +296,8 @@ class MemberDeleteAccountConfirmView(FormView):
             self.tenant = Tenant.objects.get(id=self.tenant_id, status='active', is_deleted=False)
         except (Member.DoesNotExist, Tenant.DoesNotExist):
             return render(request, 'members/account_delete_error.html', {
-                'error_message': 'Account not found or already deleted.'
+                'error_message': 'Account not found or already deleted.',
+                'app_info': get_app_display_info(request=request),
             })
         
         return super().dispatch(request, *args, **kwargs)
@@ -269,11 +306,13 @@ class MemberDeleteAccountConfirmView(FormView):
         """Handle deletion confirmation"""
         form_token = request.POST.get('token')
         confirm_delete = request.POST.get('confirm_delete')
+        app_info = get_app_display_info(self.tenant, request)
         
         # Verify token
         if form_token != self.token:
             return render(request, 'members/account_delete_error.html', {
-                'error_message': 'Invalid verification token. Please start the deletion process again.'
+                'error_message': 'Invalid verification token. Please start the deletion process again.',
+                'app_info': app_info,
             })
         
         # Verify checkbox
@@ -284,7 +323,8 @@ class MemberDeleteAccountConfirmView(FormView):
                 'tenant': self.tenant,
                 'tenant_id': self.tenant_id,
                 'token': self.token,
-                'data_types': MemberDeleteAccountRequestView.get_data_types_summary(None, self.member)
+                'data_types': MemberDeleteAccountRequestView.get_data_types_summary(None, self.member),
+                'app_info': app_info,
             })
         
         # Execute deletion
@@ -300,13 +340,15 @@ class MemberDeleteAccountConfirmView(FormView):
             
             return render(request, 'members/account_delete_complete.html', {
                 'tenant': self.tenant,
-                'deleted_data': deleted_data
+                'deleted_data': deleted_data,
+                'app_info': app_info,
             })
             
         except Exception as e:
             logger.error(f"Account deletion failed for member {self.member.id}: {str(e)}")
             return render(request, 'members/account_delete_error.html', {
-                'error_message': 'An error occurred while deleting your account. Please try again or contact support.'
+                'error_message': 'An error occurred while deleting your account. Please try again or contact support.',
+                'app_info': app_info,
             })
     
     @transaction.atomic
@@ -456,4 +498,5 @@ class MemberDeleteAccountCompleteView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['deleted_data'] = []
+        context['app_info'] = get_app_display_info(request=self.request)
         return context

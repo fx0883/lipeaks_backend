@@ -1,21 +1,20 @@
-{% extends "base.html" %}
+{% extends "members/account_delete_base.html" %}
 
-{% block title %}Confirm Account Deletion - {{ tenant.name }}{% endblock %}
+{% block title %}Confirm Account Deletion - {{ app_info.app_name }} | {{ app_info.developer_name }}{% endblock %}
 
 {% block content %}
-<div class="container mt-5">
+<div class="container mt-4">
     <div class="row justify-content-center">
         <div class="col-md-8">
-            <div class="card shadow">
+            <div class="card shadow-sm">
                 <div class="card-header bg-danger text-white">
-                    <h4 class="mb-0"><i class="fas fa-exclamation-circle"></i> Confirm Account Deletion</h4>
+                    <h4 class="mb-1"><i class="fas fa-exclamation-circle"></i> Confirm Account Deletion</h4>
+                    <small class="opacity-90">{{ app_info.app_name }} · {{ app_info.developer_name }}</small>
                 </div>
                 <div class="card-body">
                     <div class="alert alert-danger" role="alert">
-                        <h5 class="alert-heading"><i class="fas fa-skull-crossbones"></i> This action is irreversible!
-                        </h5>
-                        <p class="mb-0">Once you delete your account, all your data will be permanently removed and
-                            cannot be recovered.</p>
+                        <h5 class="alert-heading"><i class="fas fa-skull-crossbones"></i> This action is irreversible!</h5>
+                        <p class="mb-0">Once you delete your {{ app_info.app_name }} account, all your data listed below will be permanently and immediately removed with no personal data retained (unless required by applicable law).</p>
                     </div>
 
                     <h5 class="mt-4 mb-3">The following data will be deleted:</h5>
@@ -77,7 +76,7 @@
                     </form>
                 </div>
                 <div class="card-footer text-muted text-center">
-                    <small>{{ tenant.name }}</small>
+                    <small>{{ app_info.app_name }} · {{ app_info.developer_name }}</small>
                 </div>
             </div>
         </div>

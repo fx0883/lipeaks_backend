@@ -1,23 +1,55 @@
-{% extends "base.html" %}
+{% extends "members/account_delete_base.html" %}
 
-{% block title %}Delete Account - {{ tenant.name }}{% endblock %}
+{% block title %}Delete Account - {{ app_info.app_name }} | {{ app_info.developer_name }}{% endblock %}
 
 {% block content %}
-<div class="container mt-5">
+<div class="container mt-4">
     <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow">
+        <div class="col-lg-8 col-md-10">
+            <div class="card shadow-sm">
                 <div class="card-header bg-danger text-white">
-                    <h4 class="mb-0"><i class="fas fa-user-times"></i> Delete Your Account</h4>
+                    <h4 class="mb-1"><i class="fas fa-user-times"></i> Account &amp; Data Deletion Request</h4>
+                    <small class="opacity-90">{{ app_info.app_name }} · Published by {{ app_info.developer_name }}</small>
                 </div>
                 <div class="card-body">
                     <div class="alert alert-warning" role="alert">
                         <i class="fas fa-exclamation-triangle"></i>
-                        <strong>Warning:</strong> This action is permanent and cannot be undone. All your data will be permanently deleted.
+                        <strong>Warning:</strong> Deleting your {{ app_info.app_name }} account is permanent and irreversible. Once confirmed, your account and associated data cannot be recovered.
                     </div>
-                    
-                    <p class="text-muted mb-4">Please enter your login credentials to verify your identity.</p>
-                    
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 h-100 bg-light">
+                                <h6 class="fw-bold mb-2"><i class="fas fa-list-ol text-danger me-1"></i> How to Delete Your Account</h6>
+                                <ol class="small mb-0 ps-3">
+                                    <li class="mb-1"><strong>On this web page:</strong> Enter your username or email and password below, review your account data on the next step, and confirm permanent deletion.</li>
+                                    <li><strong>In the app:</strong> Open <strong>{{ app_info.app_name }}</strong> → <strong>Profile</strong> → <strong>Settings</strong> → <strong>Account Deactivation</strong>.</li>
+                                </ol>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 h-100 bg-light">
+                                <h6 class="fw-bold mb-2"><i class="fas fa-database text-danger me-1"></i> Data Deleted &amp; Retention</h6>
+                                <p class="small mb-2">
+                                    <strong>Data deleted:</strong> Account credentials and profile (username, email, avatar), saved/published artworks and posts, comments, likes, follows, notifications, points, user tags, linked bindings, and sub-accounts.
+                                </p>
+                                <p class="small mb-0">
+                                    <strong>Data retention:</strong> All personal and account data listed above is <strong>permanently and immediately deleted</strong> upon confirmation. <strong>No personal data is retained</strong> after deletion, except where retention is required by applicable law.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border rounded p-3 mb-4 small text-muted">
+                        <strong>Need help?</strong> If you cannot sign in, email
+                        <a href="mailto:{{ app_info.support_email }}">{{ app_info.support_email }}</a>
+                        with your registered username or email to request manual deletion (processed within 15 business days).
+                        See also our <a href="{{ app_info.privacy_policy_url }}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+                    </div>
+
+                    <h5 class="mb-3">Verify Your Account to Continue</h5>
+                    <p class="text-muted small mb-3">Please enter your {{ app_info.app_name }} login credentials to verify your identity.</p>
+
                     {% if messages %}
                         {% for message in messages %}
                         <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
@@ -26,11 +58,11 @@
                         </div>
                         {% endfor %}
                     {% endif %}
-                    
+
                     <form method="post" novalidate>
                         {% csrf_token %}
                         {{ form.tenant_id }}
-                        
+
                         <div class="mb-3">
                             <label for="{{ form.username.id_for_label }}" class="form-label">
                                 Username or Email <span class="text-danger">*</span>
@@ -44,7 +76,7 @@
                                 </div>
                             {% endif %}
                         </div>
-                        
+
                         <div class="mb-3">
                             <label for="{{ form.password.id_for_label }}" class="form-label">
                                 Password <span class="text-danger">*</span>
@@ -58,7 +90,7 @@
                                 </div>
                             {% endif %}
                         </div>
-                        
+
                         {% if form.non_field_errors %}
                             <div class="alert alert-danger">
                                 {% for error in form.non_field_errors %}
@@ -66,7 +98,7 @@
                                 {% endfor %}
                             </div>
                         {% endif %}
-                        
+
                         <div class="d-grid gap-2">
                             <button type="submit" class="btn btn-danger btn-lg">
                                 <i class="fas fa-arrow-right"></i> Continue to Delete Account
@@ -75,7 +107,7 @@
                     </form>
                 </div>
                 <div class="card-footer text-muted text-center">
-                    <small>{{ tenant.name }}</small>
+                    <small>{{ app_info.app_name }} · {{ app_info.developer_name }}</small>
                 </div>
             </div>
         </div>
