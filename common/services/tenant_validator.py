@@ -177,6 +177,11 @@ class TenantPathChecker:
         if path.startswith('/api/v1/menus/'):
             self.logger.debug(f"系统级API路径，跳过租户验证: {path}")
             return False
+
+        # MOYUN 域内视图通过 MoyunTenantMixin 显式绑定 moyun 租户，豁免外部 X-Tenant-ID
+        if path.startswith('/api/v1/moyun/'):
+            self.logger.debug(f"MOYUN API路径，跳过外部租户头验证: {path}")
+            return False
         
         # 从配置中获取公开API路径（不需要租户验证）
         public_api_paths = getattr(

@@ -34,6 +34,7 @@ class APICacheMiddleware(MiddlewareMixin):
 
     # 绝对不缓存的敏感/实时路由黑名单前缀
     BLACKLIST_PREFIXES = (
+        '/api/v1/moyun/',
         '/api/v1/auth/',
         '/api/v1/admin/',
         '/api/v1/admin-users/',
@@ -126,13 +127,17 @@ class APICacheMiddleware(MiddlewareMixin):
         if auth_header.startswith('Bearer '):
             token = auth_header[7:].strip()
             try:
-                unverified_payload = jwt.decode(token, options={"verify_signature": False})
-                uid = unverified_payload.get('user_id')
-                mtype = unverified_payload.get('model_type', 'user')
+                verified_payload = jwt.decode(
+                    token,
+                    settings.JWT_AUTH['JWT_SECRET_KEY'],
+                    algorithms=[settings.JWT_AUTH['JWT_ALGORITHM']],
+                )
+                uid = verified_payload.get('user_id')
+                mtype = verified_payload.get('model_type', 'user')
                 if uid:
                     return f"{mtype}_{uid}"
             except Exception:
-                pass
+                return "anon"
 
         return "anon"
 

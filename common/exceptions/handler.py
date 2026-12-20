@@ -230,9 +230,11 @@ def _get_business_code_for_status(http_status):
         400: 4000,  # Bad Request
         401: 4001,  # Unauthorized
         403: 4003,  # Forbidden
-        404: 4004,  # Not Found
+        404: 4040,  # Not Found (avoid collision with admin errorCodes.ts 4004 AUTH_TOKEN_EXPIRED)
         405: 4005,  # Method Not Allowed
         406: 4006,  # Not Acceptable
+        409: 4090,  # Conflict
+        410: 4100,  # Gone
         415: 4015,  # Unsupported Media Type
         429: 4029,  # Too Many Requests
         500: 5000,  # Internal Server Error
@@ -264,6 +266,10 @@ def _get_error_code_for_exception(exc, http_status):
         return 'AUTH_PERMISSION_DENIED'
     elif isinstance(exc, Http404):
         return 'NOT_FOUND'
+    elif http_status == 409:
+        return 'CONFLICT'
+    elif http_status == 410:
+        return 'CONTENT_UNPUBLISHED'
     elif isinstance(exc, ValidationError):
         return 'VALIDATION_ERROR'
     elif isinstance(exc, APIException):
@@ -329,6 +335,8 @@ def _get_default_message_for_status(http_status):
         404: '请求的资源不存在',
         405: '不支持的请求方法',
         406: '无法生成客户端可接受的响应',
+        409: '资源状态冲突',
+        410: '内容已下架或链接已失效',
         415: '不支持的媒体类型',
         429: '请求过于频繁，请稍后重试',
         500: '服务器内部错误',

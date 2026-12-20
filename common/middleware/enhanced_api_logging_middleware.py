@@ -4,6 +4,7 @@
 """
 import json
 import logging
+import re
 import time
 import traceback
 import concurrent.futures
@@ -15,10 +16,46 @@ from django.utils.deprecation import MiddlewareMixin
 from django.urls import resolve
 from django.db.models import F
 from django.core.exceptions import RequestDataTooBig
-from common.utils.sensitive import mask_sensitive_data
+from common.utils.sensitive import mask_sensitive_data, sanitize_moyun_path
 from common.utils.network import get_client_ip
 
 logger = logging.getLogger(__name__)
+
+_MOYUN_BODY_SKIP_RE = re.compile(
+    r"^/api/v1/moyun/(?:"
+    r"worksheets/uploads/[^/]+/files/|"
+    r"admin/works/[^/]+/upload-media/|"
+    r"worksheets/[^/]+/files/[^/]+/download/|"
+    r"privacy/exports/[^/]+/download/|"
+    r"sample-packs/download/[^/]+/|"
+    r"works/[^/]+/[^/]+/pdf/[^/]+/"
+    r")"
+)
+_MOYUN_REDACT_PATHS = (
+    "/api/v1/moyun/auth/",
+    "/api/v1/moyun/sample-packs/",
+    "/api/v1/moyun/privacy/",
+)
+_MOYUN_REDACT_KEYS = frozenset({
+    "token", "download_url", "email", "username", "next", "access_token", "refresh_token"
+})
+
+
+def _is_moyun_body_skipped(path: str) -> bool:
+    return bool(_MOYUN_BODY_SKIP_RE.match(path))
+
+
+def _redact_moyun_payload(path: str, payload):
+    if not any(path.startswith(prefix) for prefix in _MOYUN_REDACT_PATHS):
+        return payload
+    if isinstance(payload, dict):
+        return {
+            k: ("[redacted]" if str(k).lower() in _MOYUN_REDACT_KEYS else _redact_moyun_payload(path, v))
+            for k, v in payload.items()
+        }
+    if isinstance(payload, list):
+        return [_redact_moyun_payload(path, item) for item in payload]
+    return payload
 
 # 全局后台日志写入工作线程池
 _API_LOG_MAX_WORKERS = getattr(settings, 'API_LOG_MAX_WORKERS', 4)
@@ -36,20 +73,21 @@ def _do_save_log_entry(log_data):
     try:
         from common.models import APILog
         
+        sanitized_path = log_data.get('request_path') or ''
         log_entry = APILog(
-            user_id=log_data.get('user_id'),
+            user_id=None if log_data.get('is_member') else log_data.get('user_id'),
             tenant_id=log_data.get('tenant_id'),
             request_method=log_data.get('request_method'),
-            request_path=log_data.get('request_path'),
+            request_path=sanitized_path,
             view_name=log_data.get('view_info', {}).get('view_name') if isinstance(log_data.get('view_info'), dict) else None,
             status_code=log_data.get('status_code'),
             status_type=log_data.get('status_type', 'success'),
             response_time=log_data.get('response_time', 0),
             ip_address=log_data.get('ip_address', '127.0.0.1'),
             user_agent=log_data.get('user_agent'),
-            request_body=mask_sensitive_data(log_data.get('request_body')),
-            query_params=mask_sensitive_data(log_data.get('query_params')),
-            response_body=mask_sensitive_data(log_data.get('response_body')),
+            request_body=_redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('request_body'))),
+            query_params=_redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('query_params'))),
+            response_body=_redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('response_body'))),
             error_message=log_data.get('error_message')
         )
         log_entry.save()
@@ -109,13 +147,15 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
         Returns:
             字典或None: 请求体内容
         """
+        if _is_moyun_body_skipped(request.path):
+            return None
         try:
             # 尝试访问请求体，可能会抛出RequestDataTooBig异常
             if not request.body:
                 return None
         except RequestDataTooBig:
             # 请求体过大，超过DATA_UPLOAD_MAX_MEMORY_SIZE限制
-            logger.warning(f"请求体过大，超过DATA_UPLOAD_MAX_MEMORY_SIZE限制: {request.path}")
+            logger.warning(f"请求体过大，超过DATA_UPLOAD_MAX_MEMORY_SIZE限制: {sanitize_moyun_path(request.path)}")
             return {'error': 'Request body too large', 'message': '请求体超过大小限制'}
         except Exception as e:
             # 捕获其他异常
@@ -146,21 +186,24 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
             else:
                 # 其他内容类型，尝试记录为字符串
                 parsed = {'raw': request.body.decode('utf-8', errors='replace')[:1000]}
-            return mask_sensitive_data(parsed)
+            return _redact_moyun_payload(request.path, mask_sensitive_data(parsed))
         except Exception as e:
             logger.warning(f"无法解析请求体: {str(e)}")
             return {'error': f"无法解析请求体: {str(e)}"}
     
-    def _get_response_body(self, response):
+    def _get_response_body(self, response, request_path=""):
         """
         安全地获取响应体内容（防流式卡死，递归脱敏）
         
         Args:
             response: HTTP响应对象
+            request_path: 已脱敏或原始请求路径
         
         Returns:
             字典或字符串: 响应体内容
         """
+        if request_path and _is_moyun_body_skipped(request_path):
+            return {'skipped': True, 'content_type': response.get('Content-Type', '')}
         try:
             # 1. 显式流式拦截，防止读取阻塞或抛异常
             if getattr(response, 'streaming', False):
@@ -168,13 +211,13 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
 
             if hasattr(response, 'data'):
                 # DRF响应
-                return mask_sensitive_data(response.data)
+                return _redact_moyun_payload(request_path, mask_sensitive_data(response.data))
             elif hasattr(response, 'content'):
                 # 标准Django响应
                 content_type = response.get('Content-Type', '')
                 if content_type and 'application/json' in content_type.lower():
                     parsed = json.loads(response.content.decode('utf-8'))
-                    return mask_sensitive_data(parsed)
+                    return _redact_moyun_payload(request_path, mask_sensitive_data(parsed))
                 else:
                     # 非JSON响应，返回内容类型
                     return {'content_type': content_type}
@@ -215,12 +258,17 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
         }
         
         if hasattr(request, 'user') and request.user.is_authenticated:
+            is_member = (
+                getattr(request, 'auth_type', None) == 'moyun_member_jwt'
+                or (hasattr(request.user, '_meta') and request.user._meta.model_name == 'member')
+            )
             user_info.update({
                 'authenticated': True,
-                'id': request.user.id,
-                'username': request.user.username,
-                'is_admin': getattr(request.user, 'is_admin', False),
-                'is_super_admin': getattr(request.user, 'is_super_admin', False),
+                'id': None if is_member else request.user.id,
+                'username': None if is_member else request.user.username,
+                'is_admin': False if is_member else getattr(request.user, 'is_admin', False),
+                'is_super_admin': False if is_member else getattr(request.user, 'is_super_admin', False),
+                'is_member': is_member,
             })
             
             if hasattr(request.user, 'tenant') and request.user.tenant:
@@ -281,7 +329,9 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
         Args:
             request: HTTP请求对象
         """
-        logger.info(f"[进入中间件] EnhancedAPILoggingMiddleware - 处理请求: {request.path}")
+        sanitized_path = sanitize_moyun_path(request.path)
+        request._api_log_sanitized_path = sanitized_path
+        logger.info(f"[进入中间件] EnhancedAPILoggingMiddleware - 处理请求: {sanitized_path}")
         if not self._should_log(request):
             return None
         
@@ -292,7 +342,7 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
         # 记录请求信息
         request.api_log_data = {
             'request_method': request.method,
-            'request_path': request.path,
+            'request_path': sanitized_path,
             'query_params': mask_sensitive_data(dict(request.GET.items())),
             'request_body': self._get_request_body(request),
             'ip_address': self._get_client_ip(request),
@@ -310,7 +360,7 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
             request.api_log_data['tenant_id'] = user_info['tenant_id']
         
         # 记录请求日志
-        logger.info(f"API请求: {request.method} {request.path} - 用户: {user_info.get('username', '未登录')}")
+        logger.info(f"API请求: {request.method} {sanitized_path} - 用户: {user_info.get('username', '未登录')}")
         
         return None
     
@@ -336,8 +386,9 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
         status_type = 'success' if 200 <= status_code < 400 else 'error'
         error_message = None
         
+        sanitized_path = getattr(request, '_api_log_sanitized_path', sanitize_moyun_path(request.path))
         if status_type == 'error':
-            response_body = self._get_response_body(response)
+            response_body = self._get_response_body(response, sanitized_path)
             if isinstance(response_body, dict):
                 error_message = response_body.get('message') or response_body.get('detail')
         
@@ -347,7 +398,7 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
                 user_info = self._get_user_info(request)
                 request.api_log_data.update(user_info)
                 if user_info['authenticated']:
-                    request.api_log_data['user_id'] = user_info['id']
+                    request.api_log_data['user_id'] = None if user_info.get('is_member') else user_info['id']
                     request.api_log_data['tenant_id'] = user_info['tenant_id']
 
         # 构造日志数据
@@ -357,7 +408,7 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
             'status_type': status_type,
             'response_time': response_time,
             'error_message': error_message,
-            'response_body': self._get_response_body(response),
+            'response_body': self._get_response_body(response, sanitized_path),
         }
         
         # 异步记录日志到数据库
@@ -395,7 +446,8 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
             return None
             
         # 记录异常信息
-        logger.error(f"API异常: {request.method} {request.path} - {str(exception)}")
+        sanitized_path = getattr(request, '_api_log_sanitized_path', sanitize_moyun_path(request.path))
+        logger.error(f"API异常: {request.method} {sanitized_path} - {str(exception)}")
         logger.error(traceback.format_exc())
         
         # 在请求对象上记录异常信息，便于后续处理

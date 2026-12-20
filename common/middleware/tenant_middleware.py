@@ -55,17 +55,19 @@ class TenantMiddleware(MiddlewareMixin):
         """
         处理请求，设置current租户
         """
-        logger.info(f"TenantMiddleware - 处理请求: {request.path}")
+        from common.utils.sensitive import sanitize_moyun_path
+        safe_path = sanitize_moyun_path(request.path)
+        logger.info(f"TenantMiddleware - 处理请求: {safe_path}")
         
         # 清除之前的租户上下文
         clear_current_tenant()
         
         # 检查路径是否需要租户验证
         if not self.path_checker.requires_tenant_verification(request.path):
-            logger.debug(f"路径不需要租户验证，跳过: {request.path}")
+            logger.debug(f"路径不需要租户验证，跳过: {safe_path}")
             return None
         
-        logger.info(f"开始处理需要租户验证的路径: {request.path}, 方法: {request.method}")
+        logger.info(f"开始处理需要租户验证的路径: {safe_path}, 方法: {request.method}")
         
         try:
             # 1. 解析租户ID

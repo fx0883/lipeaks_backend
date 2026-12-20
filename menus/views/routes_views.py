@@ -109,6 +109,10 @@ def is_route_allowed_for_app_admin(route):
         if path.startswith('/feedback/email/templates') or 'emailtemplate' in name:
             return False
         return True
+    if path.startswith('/moyun') or 'moyun' in name:
+        if path.startswith('/moyun/ops-monitor') or 'opsmonitor' in name:
+            return False
+        return True
     if any(k in path for k in ['dashboard', 'welcome', 'home']) or path in ['/', '']:
         return True
 

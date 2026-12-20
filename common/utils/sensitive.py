@@ -4,7 +4,17 @@
 """
 
 import json
+import re
 from typing import Any
+
+_MOYUN_DOWNLOAD_PATH_RE = re.compile(r"^(/api/v1/moyun/sample-packs/download/)[^/]+(/.*)?$")
+
+
+def sanitize_moyun_path(path: str) -> str:
+    """脱敏 MOYUN 样例包下载路径中的一次性令牌"""
+    if not path or not path.startswith("/api/v1/moyun/"):
+        return path
+    return _MOYUN_DOWNLOAD_PATH_RE.sub(r"\1<redacted>\2", path)
 
 # 明确的直接凭证敏感键（全小写精确匹配）
 DIRECT_SENSITIVE_KEYS = {

@@ -63,7 +63,13 @@ class ResponseStandardizationMiddleware(MiddlewareMixin):
         elif status_code == 403:
             return 4003  # 权限不足
         elif status_code == 404:
-            return 4004  # 资源不存在
+            return 4040  # 资源不存在 (规避 4004 撞码)
+        elif status_code == 409:
+            return 4090  # 状态冲突
+        elif status_code == 410:
+            return 4100  # 资源已下架或失效
+        elif status_code == 429:
+            return 4029  # 请求过于频繁
         elif 400 <= status_code < 500:
             return 4000  # 客户端错误
         elif 500 <= status_code < 600:
@@ -81,6 +87,12 @@ class ResponseStandardizationMiddleware(MiddlewareMixin):
             return '权限不足'
         elif status_code == 404:
             return '资源不存在'
+        elif status_code == 409:
+            return '资源状态冲突'
+        elif status_code == 410:
+            return '资源已下架或失效'
+        elif status_code == 429:
+            return '请求过于频繁，请稍后重试'
         elif 400 <= status_code < 500:
             return '请求参数错误'
         elif 500 <= status_code < 600:

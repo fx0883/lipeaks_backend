@@ -103,9 +103,10 @@ class BrowserConsoleLoggingMiddleware(MiddlewareMixin):
                 else:
                     safe_headers[k] = v
 
+            from common.utils.sensitive import sanitize_moyun_path
             thread_logs.append({
                 'level': 'info',
-                'message': f"API请求: {request.method} {request.path}",
+                'message': f"API请求: {request.method} {sanitize_moyun_path(request.path)}",
                 'timestamp': time.time(),
                 'user': user_info,
                 'headers': safe_headers
