@@ -50,16 +50,24 @@ def request_data_export(tenant, member) -> DataExportRequest:
 def retry_data_export(tenant, member, export_id) -> DataExportRequest:
     with transaction.atomic():
         lock_profile_and_assert_not_deleting(tenant, member)
+        active = DataExportRequest.objects.filter(
+            tenant=tenant, member=member, status=EXPORT_PROCESSING
+        ).exclude(id=export_id).first()
+        if active:
+            raise MoyunBusinessException("EXPORT_IN_PROGRESS", "Another export is already in progress.", status_code=409)
         exp = DataExportRequest.objects.select_for_update().filter(id=export_id, tenant=tenant, member=member).first()
         if not exp or exp.status != EXPORT_FAILED:
             raise MoyunBusinessException("EXPORT_NOT_RETRYABLE", "Only failed exports can be retried.", status_code=409)
         exp.status = EXPORT_PROCESSING
         exp.error_message = ""
-        exp.save(update_fields=["status", "error_message", "updated_at"])
+        exp.celery_task_id = ""
+        exp.save(update_fields=["status", "error_message", "celery_task_id", "updated_at"])
 
         def _enqueue():
             from moyun.tasks import generate_export_zip
-            generate_export_zip.delay(str(exp.id))
+            res = generate_export_zip.delay(str(exp.id))
+            if getattr(res, "id", None):
+                DataExportRequest.objects.filter(id=exp.id).update(celery_task_id=str(res.id))
 
         transaction.on_commit(_enqueue)
         return exp
@@ -102,7 +110,7 @@ def build_export_zip(export_id) -> None:
                     zip_path = f"worksheets/{rec.id}/{dedup_name}"
                     abs_src = resolve_private_path(wf.storage_path)
                     if not os.path.isfile(abs_src):
-                        raise FileNotFoundError(f"Missing worksheet file on disk for export: {wf.storage_path}")
+                        raise FileNotFoundError("MISSING_SOURCE_FILE: A required worksheet file is missing from storage.")
                     zf.write(abs_src, arcname=zip_path)
                     ws_files_payload.append({
                         "filename": dedup_name,
@@ -143,9 +151,10 @@ def build_export_zip(export_id) -> None:
     except Exception as exc:
         if os.path.exists(tmp_zip):
             os.unlink(tmp_zip)
+        safe_err = "MISSING_SOURCE_FILE: A required worksheet file is missing from storage." if isinstance(exc, FileNotFoundError) else f"{exc.__class__.__name__}: export archive generation failed."
         DataExportRequest.objects.filter(id=exp.id, status=EXPORT_PROCESSING).update(
             status=EXPORT_FAILED,
-            error_message=str(exc)[:500],
+            error_message=safe_err[:500],
         )
         raise
 

@@ -17,6 +17,7 @@ from rest_framework.exceptions import (
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
+from common.utils.sensitive import sanitize_moyun_path
 from .base import BusinessException
 from .error_codes import ERROR_CODE_TO_STRING
 
@@ -92,7 +93,7 @@ def _handle_business_exception(exc, request, view):
             'error_code': error_code,
             'business_code': business_code,
             'user': getattr(request, 'user', None),
-            'path': getattr(request, 'path', None),
+            'path': sanitize_moyun_path(getattr(request, 'path', '') or ''),
             'extra_context': exc.extra if hasattr(exc, 'extra') else {}
         })
     elif log_level == 'error':
@@ -100,7 +101,7 @@ def _handle_business_exception(exc, request, view):
             'error_code': error_code,
             'business_code': business_code,
             'user': getattr(request, 'user', None),
-            'path': getattr(request, 'path', None),
+            'path': sanitize_moyun_path(getattr(request, 'path', '') or ''),
             'extra_context': exc.extra if hasattr(exc, 'extra') else {}
         }, exc_info=True)
     
@@ -157,14 +158,14 @@ def _format_drf_response(response, exc, request, view):
             'error_code': error_code,
             'business_code': business_code,
             'user': getattr(request, 'user', None),
-            'path': getattr(request, 'path', None),
+            'path': sanitize_moyun_path(getattr(request, 'path', '') or ''),
         })
     elif log_level == 'warning':
         logger.warning(log_message, extra={
             'error_code': error_code,
             'business_code': business_code,
             'user': getattr(request, 'user', None),
-            'path': getattr(request, 'path', None),
+            'path': sanitize_moyun_path(getattr(request, 'path', '') or ''),
         })
     
     # 构建标准响应
@@ -197,7 +198,7 @@ def _handle_unhandled_exception(exc, request, view):
         f'Unhandled exception: {exc.__class__.__name__} - {str(exc)}',
         extra={
             'user': getattr(request, 'user', None),
-            'path': getattr(request, 'path', None),
+            'path': sanitize_moyun_path(getattr(request, 'path', '') or ''),
             'view': view.__class__.__name__ if view else None,
         },
         exc_info=True  # 包含完整堆栈信息

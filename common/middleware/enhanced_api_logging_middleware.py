@@ -33,6 +33,7 @@ _MOYUN_BODY_SKIP_RE = re.compile(
 )
 _MOYUN_REDACT_PATHS = (
     "/api/v1/moyun/auth/",
+    "/api/v1/moyun/account/",
     "/api/v1/moyun/sample-packs/",
     "/api/v1/moyun/privacy/",
 )

@@ -1,7 +1,7 @@
 import uuid
 from datetime import timedelta
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 from rest_framework.permissions import AllowAny
@@ -47,7 +47,10 @@ class MagicLinkRequestView(MoyunTenantMixin, APIView):
                 token_hash=hmac_token_hash(raw_token),
                 next_path=next_path,
                 expires_at=now + timedelta(seconds=settings.MOYUN_MAGIC_LINK_TTL_SECONDS),
-                ip_address=request.META.get("REMOTE_ADDR", "")[:64],
+                ip_address=(
+                    (request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")[0].strip()
+                    or request.META.get("REMOTE_ADDR", "")
+                )[:64],
             )
             send_magic_link_email(email, raw_token, next_path)
         return Response({"sent": True, "expires_in": settings.MOYUN_MAGIC_LINK_TTL_SECONDS})
@@ -83,21 +86,30 @@ class MagicLinkVerifyView(MoyunTenantMixin, APIView):
             if profile:
                 member = profile.member
             else:
-                member = Member(
-                    tenant=self.moyun_tenant,
-                    username=f"m_{uuid.uuid4().hex}",
-                    email=tok.email,
-                    is_active=True,
-                    is_deleted=False,
-                    status="active",
-                )
-                member.set_unusable_password()
-                member.save()
-                profile = MoyunMemberProfile.objects.create(
-                    tenant=self.moyun_tenant,
-                    member=member,
-                    active_email=tok.email,
-                )
+                try:
+                    with transaction.atomic():
+                        member = Member(
+                            tenant=self.moyun_tenant,
+                            username=f"m_{uuid.uuid4().hex}",
+                            email=tok.email,
+                            is_active=True,
+                            is_deleted=False,
+                            status="active",
+                        )
+                        member.set_unusable_password()
+                        member.save()
+                        profile = MoyunMemberProfile.objects.create(
+                            tenant=self.moyun_tenant,
+                            member=member,
+                            active_email=tok.email,
+                        )
+                except IntegrityError:
+                    profile = (
+                        MoyunMemberProfile.objects.select_for_update()
+                        .select_related("member")
+                        .get(tenant=self.moyun_tenant, active_email=tok.email)
+                    )
+                    member = profile.member
             tokens = issue_moyun_tokens(member, profile)
         return Response({
             **tokens,

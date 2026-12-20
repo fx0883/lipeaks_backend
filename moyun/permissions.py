@@ -40,6 +40,9 @@ class IsMoyunAdmin(BasePermission):
             tenant=tenant,
             user=user,
             application__code=settings.MOYUN_APP_CODE,
+            application__is_deleted=False,
+            application__is_active=True,
+            application__status="active",
             is_deleted=False,
         ).only("role").first()
         if not ua:

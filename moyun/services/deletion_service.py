@@ -96,6 +96,8 @@ def confirm_account_deletion(tenant, raw_token: str) -> AccountDeletionRequest:
     if not peek:
         raise MoyunBusinessException("DELETE_CONFIRM_INVALID", "Deletion confirmation link is invalid.", status_code=404)
 
+    pending_exc = None
+    result = None
     with transaction.atomic():
         # Unified lock order: MoyunMemberProfile FIRST, then AccountDeletionRequest
         if peek.member_id:
@@ -104,49 +106,53 @@ def confirm_account_deletion(tenant, raw_token: str) -> AccountDeletionRequest:
             id=peek.id, tenant=tenant, confirm_token_hash=token_hash
         ).first()
         if not req:
-            raise MoyunBusinessException("DELETE_CONFIRM_INVALID", "Deletion confirmation link is invalid.", status_code=404)
-        if req.status != DELETE_PENDING:
-            raise MoyunBusinessException("DELETE_CONFIRM_USED", "This deletion confirmation link has already been used.", status_code=409)
-        if now > req.confirm_expires_at:
+            pending_exc = MoyunBusinessException("DELETE_CONFIRM_INVALID", "Deletion confirmation link is invalid.", status_code=404)
+        elif req.status != DELETE_PENDING:
+            pending_exc = MoyunBusinessException("DELETE_CONFIRM_USED", "This deletion confirmation link has already been used.", status_code=409)
+        elif now > req.confirm_expires_at:
             req.active_member_id = None
             req.status = DELETE_CANCELLED
-            req.save(update_fields=["active_member_id", "status", "updated_at"])
-            raise MoyunBusinessException("DELETE_CONFIRM_EXPIRED", "Deletion confirmation link has expired.", status_code=410)
-
-        if req.member_id:
-            exps = list(
-                DataExportRequest.objects.filter(
-                    tenant=tenant, member_id=req.member_id, status__in=[EXPORT_PROCESSING, EXPORT_READY]
+            req.cancelled_at = now
+            req.save(update_fields=["active_member_id", "status", "cancelled_at", "updated_at"])
+            pending_exc = MoyunBusinessException("DELETE_CONFIRM_EXPIRED", "Deletion confirmation link has expired.", status_code=410)
+        else:
+            if req.member_id:
+                exps = list(
+                    DataExportRequest.objects.filter(
+                        tenant=tenant, member_id=req.member_id, status__in=[EXPORT_PROCESSING, EXPORT_READY]
+                    )
                 )
-            )
-            task_ids = [e.celery_task_id for e in exps if e.celery_task_id]
-            DataExportRequest.objects.filter(id__in=[e.id for e in exps]).update(status=EXPORT_INVALIDATED)
-            if task_ids:
-                def _revoke():
-                    from core.celery import app as celery_app
-                    for tid in task_ids:
-                        try:
-                            celery_app.control.revoke(tid, terminate=False)
-                        except Exception:
-                            pass
-                transaction.on_commit(_revoke)
+                task_ids = [e.celery_task_id for e in exps if e.celery_task_id]
+                DataExportRequest.objects.filter(id__in=[e.id for e in exps]).update(status=EXPORT_INVALIDATED)
+                if task_ids:
+                    def _revoke():
+                        from core.celery import app as celery_app
+                        for tid in task_ids:
+                            try:
+                                celery_app.control.revoke(tid, terminate=False)
+                            except Exception:
+                                pass
+                    transaction.on_commit(_revoke)
 
-            sessions = list(
-                WorksheetUploadSession.objects.filter(
-                    tenant=tenant, member_id=req.member_id, status=SESSION_STATUS_STAGING
+                sessions = list(
+                    WorksheetUploadSession.objects.filter(
+                        tenant=tenant, member_id=req.member_id, status=SESSION_STATUS_STAGING
+                    )
                 )
-            )
-            staging_dirs = [resolve_private_path(f"uploads_staging/{s.id}") for s in sessions]
-            if sessions:
-                WorksheetUploadSession.objects.filter(id__in=[s.id for s in sessions]).update(status=SESSION_STATUS_ABORTED)
-                WorksheetFile.objects.filter(session_id__in=[s.id for s in sessions], record__isnull=True).delete()
-                transaction.on_commit(lambda dirs=staging_dirs: [remove_dir_safe(d) for d in dirs])
+                staging_dirs = [resolve_private_path(f"uploads_staging/{s.id}") for s in sessions]
+                if sessions:
+                    WorksheetUploadSession.objects.filter(id__in=[s.id for s in sessions]).update(status=SESSION_STATUS_ABORTED)
+                    WorksheetFile.objects.filter(session_id__in=[s.id for s in sessions], record__isnull=True).delete()
+                    transaction.on_commit(lambda dirs=staging_dirs: [remove_dir_safe(d) for d in dirs])
 
-        req.status = DELETE_PROCESSING
-        req.confirmed_at = now
-        req.scheduled_execute_at = now + timedelta(seconds=settings.MOYUN_DELETE_GRACE_SECONDS)
-        req.save(update_fields=["status", "confirmed_at", "scheduled_execute_at", "updated_at"])
-        return req
+            req.status = DELETE_PROCESSING
+            req.confirmed_at = now
+            req.scheduled_execute_at = now + timedelta(seconds=settings.MOYUN_DELETE_GRACE_SECONDS)
+            req.save(update_fields=["status", "confirmed_at", "scheduled_execute_at", "updated_at"])
+            result = req
+    if pending_exc is not None:
+        raise pending_exc
+    return result
 
 
 def cancel_account_deletion(tenant, member) -> AccountDeletionRequest:
@@ -214,6 +220,11 @@ def execute_deletion_record(deletion_id) -> bool:
 
             member = req.member
             if member:
+                # Clear stale empty quarantine subdirectories left by previous failed attempt
+                for folder_name in ("worksheets", "exports"):
+                    stale_dst = os.path.join(q_dir, folder_name)
+                    if os.path.isdir(stale_dst) and not os.listdir(stale_dst):
+                        os.rmdir(stale_dst)
                 for folder_name in ("worksheets", "exports"):
                     src = resolve_private_path(f"{folder_name}/{member.id}")
                     if os.path.exists(src):
@@ -271,9 +282,10 @@ def execute_deletion_record(deletion_id) -> bool:
                 _restore_from_manifest(manifest_path, manifest)
             except Exception:
                 logger.exception("Failed to restore quarantined files for %s", deletion_id)
+        safe_reason = f"{exc.__class__.__name__}: atomic deletion failed."
         AccountDeletionRequest.objects.filter(id=deletion_id, status=DELETE_PROCESSING).update(
             status=DELETE_FAILED,
-            failure_reason=str(exc)[:500],
+            failure_reason=safe_reason[:500],
         )
         return False
 

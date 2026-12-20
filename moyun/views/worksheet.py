@@ -1,5 +1,6 @@
 import base64
-from datetime import datetime
+import uuid
+from datetime import date, datetime
 from django.db.models import Q
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
@@ -32,11 +33,11 @@ def _encode_cursor(rec: WorksheetRecord) -> str:
     return base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii")
 
 
-def _decode_cursor(cursor: str) -> tuple[datetime, str] | None:
+def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID] | None:
     try:
         raw = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
         ts_str, uid = raw.split("|", 1)
-        return datetime.fromisoformat(ts_str), uid
+        return datetime.fromisoformat(ts_str), uuid.UUID(uid)
     except Exception:
         return None
 
@@ -77,6 +78,22 @@ class WorksheetUploadFileView(_MemberView):
         valid_types = {c[0] for c in FILE_TYPE_CHOICES}
         if file_type not in valid_types:
             raise MoyunBusinessException("INVALID_FILE_TYPE", "Invalid file_type.", status_code=400)
+        raw_vol = request.POST.get("volume_number")
+        vol_num = None
+        if raw_vol not in (None, ""):
+            try:
+                vol_num = int(raw_vol)
+            except (TypeError, ValueError):
+                raise MoyunBusinessException("INVALID_PARAM", "volume_number must be a positive integer.", status_code=400)
+            if vol_num <= 0:
+                raise MoyunBusinessException("INVALID_PARAM", "volume_number must be a positive integer.", status_code=400)
+        raw_sort = request.POST.get("sort_order", "0")
+        try:
+            sort_order = int(raw_sort) if raw_sort not in (None, "") else 0
+        except (TypeError, ValueError):
+            raise MoyunBusinessException("INVALID_PARAM", "sort_order must be a non-negative integer.", status_code=400)
+        if sort_order < 0:
+            raise MoyunBusinessException("INVALID_PARAM", "sort_order must be a non-negative integer.", status_code=400)
         wf = save_staged_file(
             self.moyun_tenant,
             request.user,
@@ -85,9 +102,9 @@ class WorksheetUploadFileView(_MemberView):
             {
                 "file_type": file_type,
                 "unit_code": request.POST.get("unit_code", ""),
-                "volume_number": request.POST.get("volume_number"),
+                "volume_number": vol_num,
                 "display_filename": request.POST.get("display_filename") or f.name,
-                "sort_order": request.POST.get("sort_order", 0),
+                "sort_order": sort_order,
                 "sha256": request.POST.get("sha256", ""),
             },
         )
@@ -118,17 +135,30 @@ class WorksheetListView(_MemberView):
             qs = qs.filter(layout=layout)
         date_from = request.GET.get("date_from")
         if date_from:
-            qs = qs.filter(created_at__date__gte=date_from)
+            try:
+                parsed_from = date.fromisoformat(date_from)
+            except ValueError:
+                raise MoyunBusinessException("INVALID_PARAM", "Invalid date_from format (YYYY-MM-DD).", status_code=400)
+            qs = qs.filter(created_at__date__gte=parsed_from)
         date_to = request.GET.get("date_to")
         if date_to:
-            qs = qs.filter(created_at__date__lte=date_to)
+            try:
+                parsed_to = date.fromisoformat(date_to)
+            except ValueError:
+                raise MoyunBusinessException("INVALID_PARAM", "Invalid date_to format (YYYY-MM-DD).", status_code=400)
+            qs = qs.filter(created_at__date__lte=parsed_to)
         cursor = request.GET.get("cursor")
         if cursor:
             decoded = _decode_cursor(cursor)
-            if decoded:
-                c_ts, c_id = decoded
-                qs = qs.filter(Q(created_at__lt=c_ts) | (Q(created_at=c_ts) & Q(id__lt=c_id)))
-        limit = min(max(int(request.GET.get("limit", "20")), 1), 50)
+            if not decoded:
+                raise MoyunBusinessException("INVALID_PARAM", "Invalid pagination cursor.", status_code=400)
+            c_ts, c_id = decoded
+            qs = qs.filter(Q(created_at__lt=c_ts) | (Q(created_at=c_ts) & Q(id__lt=c_id)))
+        try:
+            limit_raw = int(request.GET.get("limit", "20"))
+        except (TypeError, ValueError):
+            raise MoyunBusinessException("INVALID_PARAM", "limit must be an integer.", status_code=400)
+        limit = min(max(limit_raw, 1), 50)
         rows = list(qs.order_by("-created_at", "-id")[: limit + 1])
         has_more = len(rows) > limit
         items = rows[:limit]
@@ -157,4 +187,7 @@ class WorksheetFileDownloadView(MoyunBinaryResponseMixin, _MemberView):
         ).first()
         if not wf:
             raise MoyunBusinessException("FILE_NOT_FOUND", "Worksheet file not found.", status_code=404)
-        return build_private_file_response(wf.storage_path, wf.display_filename, wf.mime_type)
+        try:
+            return build_private_file_response(wf.storage_path, wf.display_filename, wf.mime_type)
+        except FileNotFoundError:
+            raise MoyunBusinessException("FILE_NOT_FOUND", "Worksheet file is missing from storage.", status_code=404)

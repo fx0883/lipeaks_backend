@@ -1,6 +1,8 @@
 import os
+import uuid
 from datetime import timedelta
 from celery import shared_task
+from django.db import transaction
 from django.utils import timezone
 from moyun.constants import (
     DELETE_PROCESSING,
@@ -58,22 +60,43 @@ def execute_due_deletions() -> int:
 def cleanup_stale_staging() -> int:
     now = timezone.now()
     count = 0
-    for sess in WorksheetUploadSession.objects.filter(status=SESSION_STATUS_STAGING, expires_at__lte=now):
-        sess.status = SESSION_STATUS_ABORTED
-        sess.save(update_fields=["status", "updated_at"])
-        WorksheetFile.objects.filter(session=sess, record__isnull=True).delete()
-        remove_dir_safe(resolve_private_path(f"uploads_staging/{sess.id}"))
-        count += 1
-    # Sweep orphan directories > 24h old
+    candidate_ids = list(
+        WorksheetUploadSession.objects.filter(
+            status=SESSION_STATUS_STAGING, expires_at__lte=now
+        ).values_list("id", flat=True)
+    )
+    for sid in candidate_ids:
+        with transaction.atomic():
+            sess = (
+                WorksheetUploadSession.objects.select_for_update(skip_locked=True)
+                .filter(id=sid, status=SESSION_STATUS_STAGING, expires_at__lte=now)
+                .first()
+            )
+            if not sess:
+                continue
+            sess.status = SESSION_STATUS_ABORTED
+            sess.save(update_fields=["status", "updated_at"])
+            WorksheetFile.objects.filter(session=sess, record__isnull=True).delete()
+            staging_dir = resolve_private_path(f"uploads_staging/{sess.id}")
+            transaction.on_commit(lambda d=staging_dir: remove_dir_safe(d))
+            count += 1
+    # Sweep orphan directories > 24h old (skip non-UUID names cleanly)
     staging_root = os.path.join(private_root(), "uploads_staging")
     cutoff_ts = (now - timedelta(hours=24)).timestamp()
     if os.path.isdir(staging_root):
         for name in os.listdir(staging_root):
             path = os.path.join(staging_root, name)
-            if os.path.isdir(path) and os.path.getmtime(path) < cutoff_ts:
-                if not WorksheetUploadSession.objects.filter(id=name, status=SESSION_STATUS_STAGING).exists():
-                    remove_dir_safe(path)
-                    count += 1
+            if not os.path.isdir(path) or os.path.getmtime(path) >= cutoff_ts:
+                continue
+            try:
+                parsed_uuid = uuid.UUID(name)
+            except ValueError:
+                remove_dir_safe(path)
+                count += 1
+                continue
+            if not WorksheetUploadSession.objects.filter(id=parsed_uuid, status=SESSION_STATUS_STAGING).exists():
+                remove_dir_safe(path)
+                count += 1
     return count
 
 

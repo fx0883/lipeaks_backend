@@ -1,8 +1,9 @@
 import json
 import os
+import re
 import uuid
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import BasePermission
@@ -45,9 +46,18 @@ from moyun.services.storage import (
     demote_work_media_to_staging,
     private_root,
     promote_work_media_to_public,
+    remove_dir_safe,
     resolve_private_path,
     verify_pdf_magic,
 )
+
+_OPS_PATH_RE = re.compile(r"(?:/[A-Za-z0-9_.\-]+){2,}|(?:worksheets|exports|quarantine|admin_staging|uploads_staging|sample_packs)/\S+")
+
+
+def _sanitize_ops_error(msg: str) -> str:
+    if not msg:
+        return ""
+    return _OPS_PATH_RE.sub("[path]", msg)[:200]
 
 _MEDIA_KIND_ATTR = {
     "audio-normal": ("audio_normal_path", "audio"),
@@ -91,7 +101,11 @@ class AdminWorkListCreateView(_AdminView):
     def post(self, request):
         ser = AdminReadingWorkSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        work = ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)
+        try:
+            with transaction.atomic():
+                work = ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A work with this channel and slug already exists.", status_code=409)
         return Response(AdminReadingWorkSerializer(work).data, status=201)
 
 
@@ -106,19 +120,36 @@ class AdminWorkDetailView(_AdminView):
         return Response(AdminReadingWorkSerializer(self._get(pk)).data)
 
     def patch(self, request, pk):
-        work = self._get(pk)
-        ser = AdminReadingWorkSerializer(work, data=request.data, partial=True)
-        ser.is_valid(raise_exception=True)
-        work = ser.save()
-        if work.status == CONTENT_STATUS_PUBLISHED:
-            schedule_revalidate(["moyun:works", f"moyun:work:{work.channel}:{work.slug}", "moyun:daily-poem", "moyun:status"])
+        try:
+            with transaction.atomic():
+                work = ReadingWork.objects.select_for_update().filter(tenant=self.moyun_tenant, id=pk).first()
+                if not work:
+                    raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+                ser = AdminReadingWorkSerializer(work, data=request.data, partial=True)
+                ser.is_valid(raise_exception=True)
+                work = ser.save()
+                if work.status == CONTENT_STATUS_PUBLISHED:
+                    errors = validate_work_for_publish(work)
+                    if errors:
+                        raise MoyunBusinessException(
+                            "PUBLISH_VALIDATION_FAILED",
+                            "; ".join(errors),
+                            status_code=400,
+                            extra={"errors": errors},
+                        )
+                    schedule_revalidate(["moyun:works", f"moyun:work:{work.channel}:{work.slug}", "moyun:daily-poem", "moyun:status"])
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A work with this channel and slug already exists.", status_code=409)
         return Response(AdminReadingWorkSerializer(work).data)
 
     def delete(self, request, pk):
         work = self._get(pk)
         if work.status != CONTENT_STATUS_DRAFT:
             raise MoyunBusinessException("ONLY_DRAFT_DELETABLE", "Unpublish this work before deleting.", status_code=409)
-        work.delete()
+        staging_dir = resolve_private_path(f"admin_staging/{work.id}")
+        with transaction.atomic():
+            work.delete()
+            transaction.on_commit(lambda d=staging_dir: remove_dir_safe(d))
         return Response({"deleted": True})
 
 
@@ -127,6 +158,12 @@ class AdminWorkValidateView(_AdminView):
         work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
         if not work:
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        if work.status == CONTENT_STATUS_PUBLISHED:
+            raise MoyunBusinessException(
+                "WORK_PUBLISHED_LOCKED",
+                "Unpublish this work before replacing its media assets.",
+                status_code=409,
+            )
         errors = validate_work_for_publish(work)
         return Response({"valid": not errors, "errors": errors})
 
@@ -173,6 +210,12 @@ class AdminWorkUploadMediaView(_AdminView):
         work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
         if not work:
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        if work.status == CONTENT_STATUS_PUBLISHED:
+            raise MoyunBusinessException(
+                "WORK_PUBLISHED_LOCKED",
+                "Unpublish this work before replacing its media assets.",
+                status_code=409,
+            )
         kind = (request.POST.get("kind") or "").strip()
         if kind not in _MEDIA_KIND_ATTR:
             raise MoyunBusinessException("INVALID_MEDIA_KIND", "Unsupported media kind.", status_code=400)
@@ -219,7 +262,11 @@ class AdminHanziListCreateView(_AdminView):
     def post(self, request):
         ser = AdminHanziEntrySerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        obj = ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)
+        try:
+            with transaction.atomic():
+                obj = ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A Hanzi entry with this codepoint already exists.", status_code=409)
         return Response(AdminHanziEntrySerializer(obj).data, status=201)
 
 
@@ -234,12 +281,26 @@ class AdminHanziDetailView(_AdminView):
         return Response(AdminHanziEntrySerializer(self._get(pk)).data)
 
     def patch(self, request, pk):
-        obj = self._get(pk)
-        ser = AdminHanziEntrySerializer(obj, data=request.data, partial=True)
-        ser.is_valid(raise_exception=True)
-        obj = ser.save()
-        if obj.status == CONTENT_STATUS_PUBLISHED:
-            schedule_revalidate(["moyun:hanzi", f"moyun:hanzi:u{obj.codepoint_hex}", "moyun:works", "moyun:status"])
+        try:
+            with transaction.atomic():
+                obj = HanziEntry.objects.select_for_update().filter(tenant=self.moyun_tenant, id=pk).first()
+                if not obj:
+                    raise MoyunBusinessException("CONTENT_NOT_FOUND", "Hanzi entry not found.", status_code=404)
+                ser = AdminHanziEntrySerializer(obj, data=request.data, partial=True)
+                ser.is_valid(raise_exception=True)
+                obj = ser.save()
+                if obj.status == CONTENT_STATUS_PUBLISHED:
+                    errors = validate_hanzi_for_publish(obj)
+                    if errors:
+                        raise MoyunBusinessException(
+                            "PUBLISH_VALIDATION_FAILED",
+                            "; ".join(errors),
+                            status_code=400,
+                            extra={"errors": errors},
+                        )
+                    schedule_revalidate(["moyun:hanzi", f"moyun:hanzi:u{obj.codepoint_hex}", "moyun:works", "moyun:status"])
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A Hanzi entry with this codepoint already exists.", status_code=409)
         return Response(AdminHanziEntrySerializer(obj).data)
 
     def delete(self, request, pk):
@@ -289,7 +350,12 @@ class AdminZhuyinListCreateView(_AdminView):
     def post(self, request):
         ser = AdminZhuyinLexiconSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        return Response(AdminZhuyinLexiconSerializer(ser.save(tenant=self.moyun_tenant)).data, status=201)
+        try:
+            with transaction.atomic():
+                obj = ser.save(tenant=self.moyun_tenant)
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A Zhuyin entry for this character already exists.", status_code=409)
+        return Response(AdminZhuyinLexiconSerializer(obj).data, status=201)
 
 
 class AdminZhuyinDetailView(_AdminView):
@@ -299,7 +365,12 @@ class AdminZhuyinDetailView(_AdminView):
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Zhuyin entry not found.", status_code=404)
         ser = AdminZhuyinLexiconSerializer(obj, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
-        return Response(AdminZhuyinLexiconSerializer(ser.save()).data)
+        try:
+            with transaction.atomic():
+                obj = ser.save()
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A Zhuyin entry for this character already exists.", status_code=409)
+        return Response(AdminZhuyinLexiconSerializer(obj).data)
 
 
 class AdminZhuyinExportSnapshotView(_AdminView):
@@ -324,7 +395,12 @@ class AdminDailyPoemListCreateView(_AdminView):
     def post(self, request):
         ser = AdminDailyPoemSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        return Response(AdminDailyPoemSerializer(ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)).data, status=201)
+        try:
+            with transaction.atomic():
+                obj = ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A daily poem card for this date already exists.", status_code=409)
+        return Response(AdminDailyPoemSerializer(obj).data, status=201)
 
 
 class AdminDailyPoemDetailView(_AdminView):
@@ -338,12 +414,26 @@ class AdminDailyPoemDetailView(_AdminView):
         return Response(AdminDailyPoemSerializer(self._get(pk)).data)
 
     def patch(self, request, pk):
-        obj = self._get(pk)
-        ser = AdminDailyPoemSerializer(obj, data=request.data, partial=True)
-        ser.is_valid(raise_exception=True)
-        obj = ser.save()
-        if obj.status == CONTENT_STATUS_PUBLISHED:
-            schedule_revalidate(["moyun:daily-poem"])
+        try:
+            with transaction.atomic():
+                obj = DailyPoemCard.objects.select_for_update().filter(tenant=self.moyun_tenant, id=pk).first()
+                if not obj:
+                    raise MoyunBusinessException("CONTENT_NOT_FOUND", "Daily poem not found.", status_code=404)
+                ser = AdminDailyPoemSerializer(obj, data=request.data, partial=True)
+                ser.is_valid(raise_exception=True)
+                obj = ser.save()
+                if obj.status == CONTENT_STATUS_PUBLISHED:
+                    errors = validate_daily_poem_for_publish(obj)
+                    if errors:
+                        raise MoyunBusinessException(
+                            "PUBLISH_VALIDATION_FAILED",
+                            "; ".join(errors),
+                            status_code=400,
+                            extra={"errors": errors},
+                        )
+                    schedule_revalidate(["moyun:daily-poem"])
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A daily poem card for this date already exists.", status_code=409)
         return Response(AdminDailyPoemSerializer(obj).data)
 
     def delete(self, request, pk):
@@ -393,7 +483,12 @@ class AdminGuideListCreateView(_AdminView):
     def post(self, request):
         ser = AdminGuideArticleSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        return Response(AdminGuideArticleSerializer(ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)).data, status=201)
+        try:
+            with transaction.atomic():
+                obj = ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A guide article with this slug already exists.", status_code=409)
+        return Response(AdminGuideArticleSerializer(obj).data, status=201)
 
 
 class AdminGuideDetailView(_AdminView):
@@ -407,12 +502,26 @@ class AdminGuideDetailView(_AdminView):
         return Response(AdminGuideArticleSerializer(self._get(pk)).data)
 
     def patch(self, request, pk):
-        obj = self._get(pk)
-        ser = AdminGuideArticleSerializer(obj, data=request.data, partial=True)
-        ser.is_valid(raise_exception=True)
-        obj = ser.save()
-        if obj.status == CONTENT_STATUS_PUBLISHED:
-            schedule_revalidate(["moyun:guides", f"moyun:guide:{obj.slug}", "moyun:status"])
+        try:
+            with transaction.atomic():
+                obj = GuideArticle.objects.select_for_update().filter(tenant=self.moyun_tenant, id=pk).first()
+                if not obj:
+                    raise MoyunBusinessException("CONTENT_NOT_FOUND", "Guide not found.", status_code=404)
+                ser = AdminGuideArticleSerializer(obj, data=request.data, partial=True)
+                ser.is_valid(raise_exception=True)
+                obj = ser.save()
+                if obj.status == CONTENT_STATUS_PUBLISHED:
+                    errors = validate_guide_for_publish(obj)
+                    if errors:
+                        raise MoyunBusinessException(
+                            "PUBLISH_VALIDATION_FAILED",
+                            "; ".join(errors),
+                            status_code=400,
+                            extra={"errors": errors},
+                        )
+                    schedule_revalidate(["moyun:guides", f"moyun:guide:{obj.slug}", "moyun:status"])
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A guide article with this slug already exists.", status_code=409)
         return Response(AdminGuideArticleSerializer(obj).data)
 
     def delete(self, request, pk):
@@ -464,7 +573,11 @@ class AdminWordlistListCreateView(_AdminView):
         ser = AdminPresetWordlistSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         chars = list(dict.fromkeys(c for c in ser.validated_data["characters_text"] if not c.isspace()))
-        obj = ser.save(tenant=self.moyun_tenant, unique_char_count=len(chars))
+        try:
+            with transaction.atomic():
+                obj = ser.save(tenant=self.moyun_tenant, unique_char_count=len(chars))
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A wordlist with this code already exists.", status_code=409)
         schedule_revalidate(["moyun:wordlists"])
         return Response(AdminPresetWordlistSerializer(obj).data, status=201)
 
@@ -480,7 +593,11 @@ class AdminWordlistDetailView(_AdminView):
         obj = self._get(pk)
         ser = AdminPresetWordlistSerializer(obj, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
-        obj = ser.save()
+        try:
+            with transaction.atomic():
+                obj = ser.save()
+        except IntegrityError:
+            raise MoyunBusinessException("CONFLICT", "A wordlist with this code already exists.", status_code=409)
         chars = list(dict.fromkeys(c for c in obj.characters_text if not c.isspace()))
         if obj.unique_char_count != len(chars):
             obj.unique_char_count = len(chars)
@@ -543,7 +660,7 @@ class AdminOpsExportsView(_OpsView):
                 "masked_email": mask_email(e.member.email if e.member else ""),
                 "status": e.status,
                 "zip_size_bytes": e.zip_size_bytes,
-                "error_message": e.error_message[:200],
+                "error_message": _sanitize_ops_error(e.error_message),
                 "created_at": e.created_at.isoformat().replace("+00:00", "Z"),
             },
         )
@@ -561,7 +678,7 @@ class AdminOpsDeletionsView(_OpsView):
                 "retry_count": d.retry_count,
                 "scheduled_execute_at": d.scheduled_execute_at.isoformat().replace("+00:00", "Z") if d.scheduled_execute_at else None,
                 "completed_at": d.completed_at.isoformat().replace("+00:00", "Z") if d.completed_at else None,
-                "failure_reason": d.failure_reason[:200],
+                "failure_reason": _sanitize_ops_error(d.failure_reason),
                 "created_at": d.created_at.isoformat().replace("+00:00", "Z"),
             },
         )

@@ -9,7 +9,7 @@ from users.models import User
 
 
 @pytest.mark.django_db
-def test_admin_upload_stays_staged_and_ops_masks_email(tmp_path):
+def test_admin_upload_stays_staged_and_ops_masks_email(tmp_path, django_capture_on_commit_callbacks):
     tenant = Tenant.objects.create(name="MOYUN", code="moyun")
     tenant.quota.max_admins = 5
     tenant.quota.save()
@@ -56,9 +56,10 @@ def test_admin_upload_stays_staged_and_ops_masks_email(tmp_path):
         # Cannot delete published work directly
         assert client.delete(f"/api/v1/moyun/admin/works/{wid}/").status_code == 409
 
-        # Unpublish requires reason and demotes public files
+        # Unpublish requires reason and demotes public files on commit
         assert client.post(f"/api/v1/moyun/admin/works/{wid}/unpublish/", {"reason": ""}, format="json").status_code == 400
-        ru2 = client.post(f"/api/v1/moyun/admin/works/{wid}/unpublish/", {"reason": "Updating audio"}, format="json")
+        with django_capture_on_commit_callbacks(execute=True):
+            ru2 = client.post(f"/api/v1/moyun/admin/works/{wid}/unpublish/", {"reason": "Updating audio"}, format="json")
         assert ru2.status_code == 200
         assert not os.path.exists(tmp_path / "pub" / "moyun" / "public" / "pdf" / wid)
 

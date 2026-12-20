@@ -21,27 +21,37 @@ def _resolve_work_asset(rel: str) -> str | None:
     return None
 
 
+def _is_real_number(val) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+
 def _check_timing_monotonic(lines: list[dict], speed: str) -> list[str]:
     errs = []
     prev_line_end = -1
     for idx, line in enumerate(lines):
+        if not isinstance(line, dict):
+            errs.append(f"Line {idx} must be an object.")
+            continue
         lt = (line.get("timing") or {}).get(speed)
         if not isinstance(lt, dict):
             errs.append(f"Line {idx} missing timing.{speed}")
             continue
         ls, le = lt.get("start_ms"), lt.get("end_ms")
-        if not (isinstance(ls, (int, float)) and isinstance(le, (int, float)) and 0 <= ls < le and ls >= prev_line_end):
+        if not (_is_real_number(ls) and _is_real_number(le) and 0 <= ls < le and ls >= prev_line_end):
             errs.append(f"Line {idx} invalid monotonic timing.{speed}")
             continue
         prev_line_end = le
         prev_char_end = ls
         for cidx, ch in enumerate(line.get("chars") or []):
+            if not isinstance(ch, dict):
+                errs.append(f"Line {idx} char {cidx} must be an object.")
+                continue
             ct = (ch.get("timing") or {}).get(speed)
             if not isinstance(ct, dict):
                 errs.append(f"Line {idx} char {cidx} missing timing.{speed}")
                 continue
             cs, ce = ct.get("start_ms"), ct.get("end_ms")
-            if not (isinstance(cs, (int, float)) and isinstance(ce, (int, float)) and prev_char_end <= cs < ce <= le):
+            if not (_is_real_number(cs) and _is_real_number(ce) and prev_char_end <= cs < ce <= le):
                 errs.append(f"Line {idx} char {cidx} invalid monotonic timing.{speed}")
                 continue
             prev_char_end = ce
@@ -54,10 +64,16 @@ def validate_work_for_publish(work) -> list[str]:
     if not lines:
         errors.append("lines_json must not be empty.")
     for idx, line in enumerate(lines):
+        if not isinstance(line, dict):
+            errors.append(f"Line {idx} must be an object.")
+            continue
         chars = line.get("chars") or []
         if not chars:
             errors.append(f"Line {idx} has no chars.")
         for cidx, ch in enumerate(chars):
+            if not isinstance(ch, dict):
+                errors.append(f"Line {idx} char {cidx} must be an object.")
+                continue
             if not (ch.get("hans") or "").strip() or not (ch.get("hant") or "").strip():
                 errors.append(f"Line {idx} char {cidx} missing hans/hant alignment.")
             if not (ch.get("pinyin") or "").strip() or not (ch.get("zhuyin") or "").strip():
@@ -99,11 +115,14 @@ def validate_work_for_publish(work) -> list[str]:
 
 def validate_hanzi_for_publish(entry) -> list[str]:
     errors: list[str] = []
+    char_hans = (entry.char_hans or "").strip()
+    if len(char_hans) != 1:
+        errors.append("char_hans must be a single Unicode character.")
     if not _HEX_CP_RE.match(entry.codepoint_hex or ""):
         errors.append("codepoint_hex must be 4-6 lowercase hex chars.")
-    else:
-        expected = f"{ord(entry.char_hans[0]):x}" if entry.char_hans else ""
-        if expected and entry.codepoint_hex != expected:
+    elif len(char_hans) == 1:
+        expected = f"{ord(char_hans):x}"
+        if entry.codepoint_hex != expected:
             errors.append(f"codepoint_hex does not match char_hans ({expected}).")
     if not entry.ancient_modern_meanings_json:
         errors.append("ancient_modern_meanings_json must not be empty.")

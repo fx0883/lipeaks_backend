@@ -7,6 +7,7 @@ import logging
 from django.conf import settings
 from django.core.cache import cache
 from common.utils.error_response_builder import TenantErrorResponseBuilder, TenantErrorTypes
+from common.utils.sensitive import sanitize_moyun_path
 from common.utils.tenant_context import set_current_tenant
 
 logger = logging.getLogger(__name__)
@@ -180,7 +181,7 @@ class TenantPathChecker:
 
         # MOYUN 域内视图通过 MoyunTenantMixin 显式绑定 moyun 租户，豁免外部 X-Tenant-ID
         if path.startswith('/api/v1/moyun/'):
-            self.logger.debug(f"MOYUN API路径，跳过外部租户头验证: {path}")
+            self.logger.debug(f"MOYUN API路径，跳过外部租户头验证: {sanitize_moyun_path(path)}")
             return False
         
         # 从配置中获取公开API路径（不需要租户验证）

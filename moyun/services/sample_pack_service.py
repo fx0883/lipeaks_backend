@@ -43,6 +43,8 @@ def confirm_sample_pack(tenant, raw_token: str) -> dict:
     token_hash = hmac_token_hash(raw_token)
     now = timezone.now()
 
+    pending_exc = None
+    result = None
     with transaction.atomic():
         sp = SamplePackRequest.objects.select_for_update().select_related("work").filter(
             tenant=tenant, confirm_token_hash=token_hash
@@ -54,68 +56,99 @@ def confirm_sample_pack(tenant, raw_token: str) -> dict:
             if now > sp.confirm_expires_at:
                 sp.status = SAMPLE_PACK_EXPIRED
                 sp.save(update_fields=["status", "updated_at"])
-                raise MoyunBusinessException("CONFIRM_EXPIRED", "Confirmation link has expired. Please request a new sample pack.", status_code=410)
-
-            rel_path = f"sample_packs/{sp.id}/sample-pack.pdf"
-            abs_path = resolve_private_path(rel_path)
-            try:
-                render_sample_pack_pdf(sp.work, abs_path)
-            except Exception:
-                sp.status = SAMPLE_PACK_UNAVAILABLE
-                sp.save(update_fields=["status", "updated_at"])
-                raise MoyunBusinessException("SAMPLE_PACK_UNAVAILABLE", "Sample pack PDF could not be generated. Please request again.", status_code=500)
-
-            dl_token = generate_opaque_token()
-            sp.status = SAMPLE_PACK_CONFIRMED
-            sp.confirmed_at = now
-            sp.download_token_hash = hmac_token_hash(dl_token)
-            sp.download_token_encrypted = encrypt_token(dl_token)
-            sp.download_expires_at = now + timedelta(days=settings.MOYUN_SAMPLE_PACK_TTL_DAYS)
-            sp.pdf_path = rel_path
-            sp.save(
-                update_fields=[
-                    "status", "confirmed_at", "download_token_hash", "download_token_encrypted",
-                    "download_expires_at", "pdf_path", "updated_at",
-                ]
+                pending_exc = MoyunBusinessException(
+                    "CONFIRM_EXPIRED",
+                    "Confirmation link has expired. Please request a new sample pack.",
+                    status_code=410,
+                )
+            else:
+                rel_path = f"sample_packs/{sp.id}/sample-pack.pdf"
+                abs_path = resolve_private_path(rel_path)
+                try:
+                    render_sample_pack_pdf(sp.work, abs_path)
+                except Exception:
+                    sp.status = SAMPLE_PACK_UNAVAILABLE
+                    sp.save(update_fields=["status", "updated_at"])
+                    pending_exc = MoyunBusinessException(
+                        "SAMPLE_PACK_UNAVAILABLE",
+                        "Sample pack PDF could not be generated. Please request again.",
+                        status_code=500,
+                    )
+                else:
+                    dl_token = generate_opaque_token()
+                    sp.status = SAMPLE_PACK_CONFIRMED
+                    sp.confirmed_at = now
+                    sp.download_token_hash = hmac_token_hash(dl_token)
+                    sp.download_token_encrypted = encrypt_token(dl_token)
+                    sp.download_expires_at = now + timedelta(days=settings.MOYUN_SAMPLE_PACK_TTL_DAYS)
+                    sp.pdf_path = rel_path
+                    sp.save(
+                        update_fields=[
+                            "status", "confirmed_at", "download_token_hash", "download_token_encrypted",
+                            "download_expires_at", "pdf_path", "updated_at",
+                        ]
+                    )
+                    result = {
+                        "outcome": "confirmed",
+                        "pack_name": sp.pack_name,
+                        "scope": sp.pack_scope_en,
+                        "download_url": f"{settings.MOYUN_WEB_URL}/sample-packs/download/{dl_token}/",
+                        "download_expires_at": sp.download_expires_at.isoformat().replace("+00:00", "Z"),
+                    }
+        elif sp.status == SAMPLE_PACK_UNAVAILABLE:
+            pending_exc = MoyunBusinessException(
+                "SAMPLE_PACK_UNAVAILABLE",
+                "Sample pack PDF could not be generated. Please request again.",
+                status_code=410,
             )
-            return {
-                "outcome": "confirmed",
-                "pack_name": sp.pack_name,
-                "scope": sp.pack_scope_en,
-                "download_url": f"{settings.MOYUN_WEB_URL}/sample-packs/download/{dl_token}/",
-                "download_expires_at": sp.download_expires_at.isoformat().replace("+00:00", "Z"),
-            }
-
-        # Already confirmed path — never regenerate PDF or extend TTL (PRD FR-STATE-05)
-        if sp.download_expires_at and now > sp.download_expires_at:
+        elif sp.confirmed_at is None:
+            pending_exc = MoyunBusinessException(
+                "CONFIRM_EXPIRED",
+                "Confirmation link has expired. Please request a new sample pack.",
+                status_code=410,
+            )
+        elif sp.download_expires_at and now > sp.download_expires_at:
+            # Already confirmed path — never regenerate PDF or extend TTL (PRD FR-STATE-05)
             if sp.status != SAMPLE_PACK_EXPIRED:
                 sp.status = SAMPLE_PACK_EXPIRED
                 sp.save(update_fields=["status", "updated_at"])
-            return {
+            result = {
                 "outcome": "ALREADY_CONFIRMED_EXPIRED",
                 "pack_name": sp.pack_name,
                 "scope": sp.pack_scope_en,
                 "download_url": None,
                 "download_expires_at": sp.download_expires_at.isoformat().replace("+00:00", "Z"),
             }
-        if sp.status == SAMPLE_PACK_CONFIRMED and sp.pdf_path and sp.download_token_encrypted:
-            abs_path = resolve_private_path(sp.pdf_path)
-            if os.path.isfile(abs_path):
-                orig_dl_token = decrypt_token(sp.download_token_encrypted)
-                return {
-                    "outcome": "ALREADY_CONFIRMED_VALID",
-                    "pack_name": sp.pack_name,
-                    "scope": sp.pack_scope_en,
-                    "download_url": f"{settings.MOYUN_WEB_URL}/sample-packs/download/{orig_dl_token}/",
-                    "download_expires_at": sp.download_expires_at.isoformat().replace("+00:00", "Z") if sp.download_expires_at else None,
-                }
-        return {
-            "outcome": "ALREADY_CONFIRMED_EXPIRED",
-            "pack_name": sp.pack_name,
-            "scope": sp.pack_scope_en,
-            "download_url": None,
-            "download_expires_at": sp.download_expires_at.isoformat().replace("+00:00", "Z") if sp.download_expires_at else None,
-        }
+        elif sp.status == SAMPLE_PACK_CONFIRMED:
+            if sp.pdf_path and sp.download_token_encrypted:
+                abs_path = resolve_private_path(sp.pdf_path)
+                if os.path.isfile(abs_path):
+                    orig_dl_token = decrypt_token(sp.download_token_encrypted)
+                    result = {
+                        "outcome": "ALREADY_CONFIRMED_VALID",
+                        "pack_name": sp.pack_name,
+                        "scope": sp.pack_scope_en,
+                        "download_url": f"{settings.MOYUN_WEB_URL}/sample-packs/download/{orig_dl_token}/",
+                        "download_expires_at": sp.download_expires_at.isoformat().replace("+00:00", "Z") if sp.download_expires_at else None,
+                    }
+            if result is None:
+                pending_exc = MoyunBusinessException(
+                    "SAMPLE_PACK_UNAVAILABLE",
+                    "Sample pack file is unavailable.",
+                    status_code=410,
+                )
+        else:
+            result = {
+                "outcome": "ALREADY_CONFIRMED_EXPIRED",
+                "pack_name": sp.pack_name,
+                "scope": sp.pack_scope_en,
+                "download_url": None,
+                "download_expires_at": sp.download_expires_at.isoformat().replace("+00:00", "Z") if sp.download_expires_at else None,
+            }
+
+    if pending_exc is not None:
+        raise pending_exc
+    return result
 
 
 def resolve_sample_pack_download(tenant, raw_download_token: str) -> tuple[str, str]:

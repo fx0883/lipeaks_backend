@@ -80,6 +80,20 @@ def save_staged_file(tenant, member, session_id, uploaded_file, meta: dict) -> W
     if not verify_pdf_magic(uploaded_file):
         raise MoyunBusinessException("INVALID_PDF", "Uploaded file is not a valid PDF.", status_code=400)
 
+    # Pre-check deletion guard, ownership, status, and expiration BEFORE writing any bytes to disk
+    now = timezone.now()
+    with transaction.atomic():
+        lock_profile_and_assert_not_deleting(tenant, member)
+        pre_sess = WorksheetUploadSession.objects.filter(
+            id=session_id, tenant=tenant, member=member
+        ).first()
+        if not pre_sess:
+            raise MoyunBusinessException("SESSION_NOT_FOUND", "Upload session not found.", status_code=404)
+        if pre_sess.status != SESSION_STATUS_STAGING:
+            raise MoyunBusinessException("SESSION_NOT_STAGING", "Upload session is no longer active.", status_code=409)
+        if pre_sess.expires_at and now > pre_sess.expires_at:
+            raise MoyunBusinessException("SESSION_EXPIRED", "Upload session has expired.", status_code=410)
+
     file_uuid = uuid.uuid4().hex
     rel_path = f"uploads_staging/{session_id}/{file_uuid}.pdf"
     abs_path = resolve_private_path(rel_path)
@@ -108,6 +122,8 @@ def save_staged_file(tenant, member, session_id, uploaded_file, meta: dict) -> W
             ).first()
             if not sess or sess.status != SESSION_STATUS_STAGING:
                 raise MoyunBusinessException("SESSION_NOT_STAGING", "Upload session is no longer active.", status_code=409)
+            if sess.expires_at and timezone.now() > sess.expires_at:
+                raise MoyunBusinessException("SESSION_EXPIRED", "Upload session has expired.", status_code=410)
 
             file_type = meta["file_type"]
             unit_code = (meta.get("unit_code") or "")[:120]
@@ -165,6 +181,8 @@ def commit_session(tenant, member, session_id, idempotency_key: str | None = Non
             return existing_rec
         if sess.status != SESSION_STATUS_STAGING:
             raise MoyunBusinessException("SESSION_NOT_STAGING", "Upload session cannot be committed.", status_code=409)
+        if sess.expires_at and timezone.now() > sess.expires_at:
+            raise MoyunBusinessException("SESSION_EXPIRED", "Upload session has expired.", status_code=410)
 
         staged_files = list(WorksheetFile.objects.filter(session=sess).order_by("sort_order", "created_at"))
         if not staged_files:

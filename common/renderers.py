@@ -70,8 +70,13 @@ class StandardJSONRenderer(JSONRenderer):
     
     def _get_business_code(self, status_code, data):
         """获取业务状态码"""
-        # 如果响应数据中包含code字段，优先使用
-        if isinstance(data, dict) and 'code' in data:
+        # 仅当响应体本身已是标准信封结构（整数 code 且包含 success/message）时复用其 code，防止覆盖业务字段（如 PresetWordlist.code）
+        if (
+            isinstance(data, dict)
+            and isinstance(data.get('code'), int)
+            and not isinstance(data.get('code'), bool)
+            and ('success' in data or 'message' in data)
+        ):
             return data['code']
             
         # 根据HTTP状态码映射业务状态码

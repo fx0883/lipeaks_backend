@@ -46,7 +46,9 @@ def validate_safe_next_path(next_path: str | None, fallback: str = "/account/") 
     candidate = next_path.strip()
     if len(candidate) > 200:
         return fallback
-    if candidate.startswith("//") or "\\" in candidate or "\x00" in candidate:
+    if any(ord(c) < 32 or ord(c) == 127 for c in candidate):
+        return fallback
+    if candidate.startswith("//") or "\\" in candidate:
         return fallback
     if ":" in candidate.split("?", 1)[0]:
         return fallback

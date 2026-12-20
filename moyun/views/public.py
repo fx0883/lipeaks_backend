@@ -44,8 +44,10 @@ def _resolve_status_for_path(tenant, path: str) -> dict:
     obj = None
     if len(parts) == 2 and parts[0] == "poetry":
         obj = ReadingWork.objects.filter(tenant=tenant, channel="poetry", slug=parts[1]).only("status", "unpublish_reason").first()
-    elif len(parts) == 3 and parts[0] == "mengxue" and parts[1] == "san-zi-jing":
-        obj = ReadingWork.objects.filter(tenant=tenant, channel="mengxue", slug=parts[2]).only("status", "unpublish_reason").first()
+    elif len(parts) == 3 and parts[0] == "mengxue":
+        obj = ReadingWork.objects.filter(
+            tenant=tenant, channel="mengxue", series_slug=parts[1], slug=parts[2]
+        ).only("status", "unpublish_reason").first()
     elif len(parts) == 2 and parts[0] == "hanzi" and parts[1].startswith("u"):
         obj = HanziEntry.objects.filter(tenant=tenant, codepoint_hex=parts[1][1:]).only("status", "unpublish_reason").first()
     elif len(parts) == 2 and parts[0] == "guides":
@@ -162,15 +164,19 @@ class HanziDetailView(_PublicView):
     def get(self, request, hex_code: str):
         if not _HEX_CP_RE.match(hex_code):
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Invalid Unicode codepoint.", status_code=404)
-        try:
-            chr(int(hex_code, 16))
-        except ValueError:
+        cp = int(hex_code, 16)
+        if cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF:
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Invalid Unicode scalar.", status_code=404)
         entry = HanziEntry.objects.filter(tenant=self.moyun_tenant, codepoint_hex=hex_code).first()
         if not entry or entry.status == "draft":
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Character entry not found.", status_code=404)
         if entry.status == "unpublished":
-            raise MoyunBusinessException("CONTENT_UNPUBLISHED", entry.unpublish_reason or "This entry is unpublished.", status_code=410)
+            raise MoyunBusinessException(
+                "CONTENT_UNPUBLISHED",
+                entry.unpublish_reason or "This entry is unpublished.",
+                status_code=410,
+                extra={"alternatives": _alternatives(self.moyun_tenant)},
+            )
         return Response(HanziDetailSerializer(entry).data)
 
 
@@ -268,7 +274,12 @@ class GuideDetailView(_PublicView):
         if not guide or guide.status == "draft":
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Guide not found.", status_code=404)
         if guide.status == "unpublished":
-            raise MoyunBusinessException("CONTENT_UNPUBLISHED", guide.unpublish_reason or "This guide is unpublished.", status_code=410)
+            raise MoyunBusinessException(
+                "CONTENT_UNPUBLISHED",
+                guide.unpublish_reason or "This guide is unpublished.",
+                status_code=410,
+                extra={"alternatives": _alternatives(self.moyun_tenant)},
+            )
         return Response(GuideDetailSerializer(guide).data)
 
 

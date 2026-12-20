@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -63,12 +64,14 @@ class _MemberPrivacyView(MoyunTenantMixin, APIView):
 class PrivacyStatusView(_MemberPrivacyView):
     def get(self, request):
         exp = DataExportRequest.objects.filter(tenant=self.moyun_tenant, member=request.user).order_by("-created_at").first()
+        now = timezone.now()
         active_dele = (
             AccountDeletionRequest.objects.filter(
                 tenant=self.moyun_tenant,
                 member=request.user,
                 status__in=[DELETE_PENDING, DELETE_PROCESSING, DELETE_FAILED],
             )
+            .exclude(Q(status=DELETE_PENDING) & Q(confirm_expires_at__lte=now))
             .order_by("-created_at")
             .first()
         )
