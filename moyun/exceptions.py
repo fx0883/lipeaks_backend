@@ -16,4 +16,5 @@ class MoyunBusinessException(BusinessException):
         self.business_code = business_code if business_code is not None else HTTP_TO_BUSINESS_CODE.get(status_code, 4000)
         self.error_code = error_code
         merged = {**(data or {}), **(extra or {})}
+        self.response_data = merged or None
         super().__init__(detail=detail, error_code=error_code, **merged)

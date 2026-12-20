@@ -1,0 +1,278 @@
+import re
+from datetime import date, timedelta
+from django.conf import settings
+from django.shortcuts import redirect
+from django.utils import timezone
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from moyun.constants import HANZI_LOOKUP_MAX_CHARS, PDF_VARIANTS
+from moyun.exceptions import MoyunBusinessException
+from moyun.mixins import MoyunBinaryResponseMixin, MoyunTenantMixin
+from moyun.models import DailyPoemCard, GuideArticle, HanziEntry, PresetWordlist, ReadingWork, ZhuyinLexiconEntry
+from moyun.serializers.public import (
+    GuideDetailSerializer,
+    GuideListSerializer,
+    HanziDetailSerializer,
+    HanziListSerializer,
+    PresetWordlistSerializer,
+    ReadingWorkDetailSerializer,
+    ReadingWorkListSerializer,
+)
+from moyun.throttles import LookupIPThrottle
+
+_HEX_CP_RE = re.compile(r"^[0-9a-f]{4,6}$")
+
+
+class _PublicView(MoyunTenantMixin, APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+
+def _alternatives(tenant) -> list[dict]:
+    return [
+        {"title": "Poems", "href": "/poetry/"},
+        {"title": "Primers", "href": "/mengxue/"},
+        {"title": "Characters", "href": "/hanzi/"},
+        {"title": "Guides", "href": "/guides/"},
+    ]
+
+
+def _resolve_status_for_path(tenant, path: str) -> dict:
+    norm = "/" + path.strip("/") + "/" if path.strip("/") else "/"
+    parts = [p for p in norm.split("/") if p]
+    obj = None
+    if len(parts) == 2 and parts[0] == "poetry":
+        obj = ReadingWork.objects.filter(tenant=tenant, channel="poetry", slug=parts[1]).only("status", "unpublish_reason").first()
+    elif len(parts) == 3 and parts[0] == "mengxue" and parts[1] == "san-zi-jing":
+        obj = ReadingWork.objects.filter(tenant=tenant, channel="mengxue", slug=parts[2]).only("status", "unpublish_reason").first()
+    elif len(parts) == 2 and parts[0] == "hanzi" and parts[1].startswith("u"):
+        obj = HanziEntry.objects.filter(tenant=tenant, codepoint_hex=parts[1][1:]).only("status", "unpublish_reason").first()
+    elif len(parts) == 2 and parts[0] == "guides":
+        obj = GuideArticle.objects.filter(tenant=tenant, slug=parts[1]).only("status", "unpublish_reason").first()
+    if not obj:
+        return {"status": "not_found"}
+    if obj.status == "unpublished":
+        return {"status": "unpublished", "unpublish_reason": obj.unpublish_reason, "alternatives": _alternatives(tenant)}
+    return {"status": obj.status}
+
+
+class ContentStatusView(_PublicView):
+    def get(self, request):
+        path = request.GET.get("path", "")
+        return Response(_resolve_status_for_path(self.moyun_tenant, path))
+
+
+class DailyPoemView(_PublicView):
+    def get(self, request):
+        raw_date = request.GET.get("date", "")
+        max_date = timezone.now().date() + timedelta(days=1)
+        try:
+            req_date = date.fromisoformat(raw_date) if raw_date else timezone.now().date()
+        except ValueError:
+            req_date = timezone.now().date()
+        clamped = min(req_date, max_date)
+
+        card = (
+            DailyPoemCard.objects.select_related("linked_work")
+            .filter(tenant=self.moyun_tenant, status="published", display_date__lte=clamped)
+            .order_by("-display_date")
+            .first()
+        )
+        if not card:
+            resp = Response({"poem": None})
+            resp["Cache-Control"] = "no-store"
+            return resp
+        linked_path = None
+        if card.linked_work and card.linked_work.status == "published":
+            w = card.linked_work
+            linked_path = f"/poetry/{w.slug}/" if w.channel == "poetry" else f"/mengxue/{w.series_slug or 'san-zi-jing'}/{w.slug}/"
+        resp = Response({
+            "poem": {
+                "title_hans": card.poem_title_hans,
+                "title_hant": card.poem_title_hant,
+                "title_en": card.poem_title_en,
+                "dynasty_hans": card.dynasty_hans,
+                "dynasty_hant": card.dynasty_hant,
+                "dynasty_en": card.dynasty_en,
+                "author_hans": card.author_hans,
+                "author_hant": card.author_hant,
+                "author_en": card.author_en,
+                "lines_hans": card.lines_hans,
+                "lines_hant": card.lines_hant,
+                "micro_note_en": card.micro_note_en,
+                "original_date": card.display_date.isoformat(),
+                "is_fallback": card.display_date < clamped,
+                "linked_work_path": linked_path,
+            },
+        })
+        resp["Cache-Control"] = "no-store"
+        return resp
+
+
+class WorkListView(_PublicView):
+    def get(self, request):
+        channel = request.GET.get("channel")
+        qs = ReadingWork.objects.filter(tenant=self.moyun_tenant, status="published").order_by("-published_at", "slug")
+        if channel in ("poetry", "mengxue"):
+            qs = qs.filter(channel=channel)
+        return Response(ReadingWorkListSerializer(qs, many=True).data)
+
+
+class WorkDetailView(_PublicView):
+    def get(self, request, channel: str, slug: str):
+        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, channel=channel, slug=slug).first()
+        if not work or work.status == "draft":
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        if work.status == "unpublished":
+            raise MoyunBusinessException(
+                "CONTENT_UNPUBLISHED",
+                work.unpublish_reason or "This work has been unpublished.",
+                status_code=410,
+                extra={"alternatives": _alternatives(self.moyun_tenant)},
+            )
+        return Response(ReadingWorkDetailSerializer(work).data)
+
+
+class WorkPdfView(MoyunBinaryResponseMixin, _PublicView):
+    def get(self, request, channel: str, slug: str, variant: str):
+        if variant not in PDF_VARIANTS:
+            raise MoyunBusinessException("INVALID_PDF_VARIANT", "Unsupported PDF variant.", status_code=400)
+        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, channel=channel, slug=slug, status="published").first()
+        if not work:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Published PDF not found.", status_code=404)
+        attr = f"pdf_{variant.replace('-', '_')}_path"
+        rel = getattr(work, attr) or ""
+        if not rel or rel.startswith("admin_staging/"):
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "PDF file is not published.", status_code=404)
+        media_base = settings.MEDIA_URL.rstrip("/")
+        if not media_base.startswith(("http://", "https://")):
+            origin = getattr(settings, "MOYUN_PUBLIC_MEDIA_ORIGIN", "").rstrip("/")
+            media_base = f"{origin}/{media_base.lstrip('/')}" if origin else request.build_absolute_uri(f"/{media_base.lstrip('/')}").rstrip("/")
+        return redirect(f"{media_base}/{rel.lstrip('/')}")
+
+
+class HanziListView(_PublicView):
+    def get(self, request):
+        qs = HanziEntry.objects.filter(tenant=self.moyun_tenant, status="published").order_by("codepoint_hex")
+        return Response(HanziListSerializer(qs, many=True).data)
+
+
+class HanziDetailView(_PublicView):
+    def get(self, request, hex_code: str):
+        if not _HEX_CP_RE.match(hex_code):
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Invalid Unicode codepoint.", status_code=404)
+        try:
+            chr(int(hex_code, 16))
+        except ValueError:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Invalid Unicode scalar.", status_code=404)
+        entry = HanziEntry.objects.filter(tenant=self.moyun_tenant, codepoint_hex=hex_code).first()
+        if not entry or entry.status == "draft":
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Character entry not found.", status_code=404)
+        if entry.status == "unpublished":
+            raise MoyunBusinessException("CONTENT_UNPUBLISHED", entry.unpublish_reason or "This entry is unpublished.", status_code=410)
+        return Response(HanziDetailSerializer(entry).data)
+
+
+class HanziLookupView(_PublicView):
+    throttle_classes = [LookupIPThrottle]
+
+    def get(self, request):
+        raw = (request.GET.get("chars") or "").strip()
+        chars = list(dict.fromkeys(c for c in raw if not c.isspace()))
+        if len(chars) > HANZI_LOOKUP_MAX_CHARS:
+            raise MoyunBusinessException("TOO_MANY_CHARS", f"Maximum {HANZI_LOOKUP_MAX_CHARS} characters per request.", status_code=400)
+        entries = list(
+            HanziEntry.objects.filter(tenant=self.moyun_tenant, status="published")
+            .filter(char_hans__in=chars)
+        ) + list(
+            HanziEntry.objects.filter(tenant=self.moyun_tenant, status="published")
+            .filter(char_hant__in=chars)
+        )
+        by_char = {}
+        for e in entries:
+            by_char.setdefault(e.char_hans, e)
+            by_char.setdefault(e.char_hant, e)
+        items = []
+        for ch in chars:
+            e = by_char.get(ch)
+            if e:
+                meanings = e.ancient_modern_meanings_json or {}
+                comps = e.components_json or {}
+                items.append({
+                    "char": ch,
+                    "codepoint_hex": e.codepoint_hex,
+                    "primary_pinyin": e.primary_pinyin,
+                    "primary_zhuyin": e.primary_zhuyin,
+                    "ancient_meaning": meanings.get("ancient", ""),
+                    "modern_meaning": meanings.get("modern", ""),
+                    "components_summary": comps.get("summary") or ", ".join(comps.get("parts") or []),
+                    "components_tree": comps.get("tree") or comps.get("parts") or [],
+                    "stroke_available": e.stroke_available,
+                    "published_codepoint_hex": e.codepoint_hex,
+                    "entry_path": f"/hanzi/u{e.codepoint_hex}/",
+                })
+            else:
+                items.append({
+                    "char": ch,
+                    "codepoint_hex": f"{ord(ch):x}",
+                    "primary_pinyin": "",
+                    "primary_zhuyin": "",
+                    "ancient_meaning": "",
+                    "modern_meaning": "",
+                    "components_summary": "",
+                    "components_tree": [],
+                    "stroke_available": False,
+                    "published_codepoint_hex": None,
+                    "entry_path": None,
+                })
+        return Response(items)
+
+
+class ZhuyinLookupView(_PublicView):
+    throttle_classes = [LookupIPThrottle]
+
+    def get(self, request):
+        raw = (request.GET.get("chars") or "").strip()
+        chars = list(dict.fromkeys(c for c in raw if not c.isspace()))
+        if len(chars) > HANZI_LOOKUP_MAX_CHARS:
+            raise MoyunBusinessException("TOO_MANY_CHARS", f"Maximum {HANZI_LOOKUP_MAX_CHARS} characters per request.", status_code=400)
+        rows = {
+            r.char: r
+            for r in ZhuyinLexiconEntry.objects.filter(tenant=self.moyun_tenant, is_verified=True, char__in=chars)
+        }
+        lexicon_version = next(iter(rows.values())).lexicon_version if rows else "v1"
+        entries = []
+        missing = []
+        for ch in chars:
+            if ch in rows:
+                entries.append({
+                    "char": ch,
+                    "zhuyin": rows[ch].primary_zhuyin,
+                    "is_proofread": bool(rows[ch].is_verified),
+                })
+            else:
+                missing.append(ch)
+        return Response({"lexicon_version": lexicon_version, "entries": entries, "missing_chars": missing})
+
+
+class GuideListView(_PublicView):
+    def get(self, request):
+        qs = GuideArticle.objects.filter(tenant=self.moyun_tenant, status="published").order_by("-published_at", "slug")
+        return Response(GuideListSerializer(qs, many=True).data)
+
+
+class GuideDetailView(_PublicView):
+    def get(self, request, slug: str):
+        guide = GuideArticle.objects.filter(tenant=self.moyun_tenant, slug=slug).first()
+        if not guide or guide.status == "draft":
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Guide not found.", status_code=404)
+        if guide.status == "unpublished":
+            raise MoyunBusinessException("CONTENT_UNPUBLISHED", guide.unpublish_reason or "This guide is unpublished.", status_code=410)
+        return Response(GuideDetailSerializer(guide).data)
+
+
+class WordlistListView(_PublicView):
+    def get(self, request):
+        qs = PresetWordlist.objects.filter(tenant=self.moyun_tenant).order_by("textbook_name", "sort_order", "code")
+        return Response(PresetWordlistSerializer(qs, many=True).data)

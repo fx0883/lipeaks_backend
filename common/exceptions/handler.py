@@ -109,7 +109,7 @@ def _handle_business_exception(exc, request, view):
         'success': False,
         'code': business_code,
         'message': detail,
-        'data': None,
+        'data': getattr(exc, 'response_data', None),
         'error_code': error_code
     }
     
