@@ -1,0 +1,166 @@
+import json
+import os
+import zipfile
+from datetime import timedelta
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+from moyun.constants import EXPORT_EXPIRED, EXPORT_FAILED, EXPORT_INVALIDATED, EXPORT_PROCESSING, EXPORT_READY
+from moyun.exceptions import MoyunBusinessException
+from moyun.models import DataExportRequest, MoyunMemberProfile, WorksheetFile, WorksheetRecord
+from .storage import resolve_private_path, sanitize_download_filename
+from .worksheet_service import lock_profile_and_assert_not_deleting
+
+
+def _dedup_zip_filename(name: str, used: set[str]) -> str:
+    clean = sanitize_download_filename(name)
+    if clean not in used:
+        used.add(clean)
+        return clean
+    stem, ext = os.path.splitext(clean)
+    n = 2
+    while True:
+        cand = f"{stem} ({n}){ext}"
+        if cand not in used:
+            used.add(cand)
+            return cand
+        n += 1
+
+
+def request_data_export(tenant, member) -> DataExportRequest:
+    with transaction.atomic():
+        lock_profile_and_assert_not_deleting(tenant, member)
+        existing = DataExportRequest.objects.filter(
+            tenant=tenant, member=member, status=EXPORT_PROCESSING
+        ).first()
+        if existing:
+            return existing
+        exp = DataExportRequest.objects.create(tenant=tenant, member=member, status=EXPORT_PROCESSING)
+
+        def _enqueue():
+            from moyun.tasks import generate_export_zip
+            res = generate_export_zip.delay(str(exp.id))
+            if getattr(res, "id", None):
+                DataExportRequest.objects.filter(id=exp.id).update(celery_task_id=str(res.id))
+
+        transaction.on_commit(_enqueue)
+        return exp
+
+
+def retry_data_export(tenant, member, export_id) -> DataExportRequest:
+    with transaction.atomic():
+        lock_profile_and_assert_not_deleting(tenant, member)
+        exp = DataExportRequest.objects.select_for_update().filter(id=export_id, tenant=tenant, member=member).first()
+        if not exp or exp.status != EXPORT_FAILED:
+            raise MoyunBusinessException("EXPORT_NOT_RETRYABLE", "Only failed exports can be retried.", status_code=409)
+        exp.status = EXPORT_PROCESSING
+        exp.error_message = ""
+        exp.save(update_fields=["status", "error_message", "updated_at"])
+
+        def _enqueue():
+            from moyun.tasks import generate_export_zip
+            generate_export_zip.delay(str(exp.id))
+
+        transaction.on_commit(_enqueue)
+        return exp
+
+
+def build_export_zip(export_id) -> None:
+    exp = DataExportRequest.objects.select_related("member", "tenant").filter(id=export_id).first()
+    if not exp or exp.status != EXPORT_PROCESSING:
+        return
+
+    now = timezone.now()
+    expires = now + timedelta(days=settings.MOYUN_DATA_EXPORT_TTL_DAYS)
+    rel_zip = f"exports/{exp.member_id}/{exp.id}/moyun-data-export.zip"
+    abs_zip = resolve_private_path(rel_zip)
+    os.makedirs(os.path.dirname(abs_zip), exist_ok=True)
+    tmp_zip = f"{abs_zip}.tmp"
+
+    try:
+        profile = MoyunMemberProfile.objects.get(tenant=exp.tenant, member=exp.member)
+        records = list(
+            WorksheetRecord.objects.filter(tenant=exp.tenant, member=exp.member).order_by("-created_at", "-id")
+        )
+        ws_records_payload = []
+        ws_files_payload = []
+        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for rec in records:
+                ws_records_payload.append({
+                    "record_id": str(rec.id),
+                    "name": rec.title,
+                    "created_at": rec.created_at.isoformat().replace("+00:00", "Z"),
+                    "unique_char_count": rec.unique_char_count,
+                    "layout": rec.layout,
+                    "result_summary": rec.result_summary,
+                    "export_mode": rec.export_mode,
+                    "re_edit_params": rec.params_snapshot_json or {},
+                })
+                used_names: set[str] = set()
+                for wf in WorksheetFile.objects.filter(record=rec).order_by("sort_order", "created_at"):
+                    dedup_name = _dedup_zip_filename(wf.display_filename, used_names)
+                    zip_path = f"worksheets/{rec.id}/{dedup_name}"
+                    abs_src = resolve_private_path(wf.storage_path)
+                    if not os.path.isfile(abs_src):
+                        raise FileNotFoundError(f"Missing worksheet file on disk for export: {wf.storage_path}")
+                    zf.write(abs_src, arcname=zip_path)
+                    ws_files_payload.append({
+                        "filename": dedup_name,
+                        "record_id": str(rec.id),
+                        "file_type": wf.file_type,
+                        "zip_path": zip_path,
+                    })
+
+            # Strict 6 top-level keys only (FR-ACCT-08)
+            data_json = {
+                "export_generated_at": now.isoformat().replace("+00:00", "Z"),
+                "download_expires_at": expires.isoformat().replace("+00:00", "Z"),
+                "account_email": exp.member.email,
+                "preferences": {
+                    "default_script": profile.default_script,
+                    "default_annotation": profile.default_annotation,
+                },
+                "worksheet_records": ws_records_payload,
+                "worksheet_files": ws_files_payload,
+            }
+            zf.writestr("data.json", json.dumps(data_json, ensure_ascii=False, indent=2))
+
+        os.replace(tmp_zip, abs_zip)
+        zip_size = os.path.getsize(abs_zip)
+
+        # Conditional update WHERE status='processing' so deletion invalidation always wins
+        updated = DataExportRequest.objects.filter(id=exp.id, status=EXPORT_PROCESSING).update(
+            status=EXPORT_READY,
+            export_generated_at=now,
+            download_expires_at=expires,
+            zip_path=rel_zip,
+            zip_size_bytes=zip_size,
+            error_message="",
+        )
+        if not updated:
+            if os.path.exists(abs_zip):
+                os.unlink(abs_zip)
+    except Exception as exc:
+        if os.path.exists(tmp_zip):
+            os.unlink(tmp_zip)
+        DataExportRequest.objects.filter(id=exp.id, status=EXPORT_PROCESSING).update(
+            status=EXPORT_FAILED,
+            error_message=str(exc)[:500],
+        )
+        raise
+
+
+def resolve_export_download(tenant, member, export_id) -> tuple[str, str]:
+    exp = DataExportRequest.objects.filter(id=export_id, tenant=tenant, member=member).first()
+    if not exp:
+        raise MoyunBusinessException("EXPORT_NOT_FOUND", "Export request not found.", status_code=404)
+    if exp.status == EXPORT_INVALIDATED:
+        raise MoyunBusinessException("EXPORT_INVALIDATED", "This export link was invalidated by account deletion.", status_code=410)
+    if exp.status != EXPORT_READY or not exp.download_expires_at or timezone.now() > exp.download_expires_at:
+        if exp.status == EXPORT_READY:
+            DataExportRequest.objects.filter(id=exp.id).update(status=EXPORT_EXPIRED)
+        raise MoyunBusinessException("EXPORT_EXPIRED", "This export link has expired.", status_code=410)
+    abs_zip = resolve_private_path(exp.zip_path)
+    if not os.path.isfile(abs_zip):
+        raise MoyunBusinessException("EXPORT_EXPIRED", "Export archive is no longer available.", status_code=410)
+    return exp.zip_path, "moyun-data-export.zip"
