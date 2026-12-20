@@ -141,6 +141,9 @@ urlpatterns = [
         path('wechat/', include('wechat.urls', namespace='wechat')),
         path('we-rss/', include('we_rss.urls', namespace='we-rss')),
 
+        # 墨韵文心 (MOYUN) 路由
+        path('moyun/', include('moyun.urls', namespace='moyun')),
+
         # API 文档
         path('schema/', LoggingSpectacularAPIView.as_view(), name='schema'),
         path('docs/', LoggingSpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),

@@ -126,6 +126,7 @@ INSTALLED_APPS = [
     'notifications',  # 通知系统
     'wechat',  # 微信小程序登录
     'we_rss',
+    'moyun',  # 墨韵文心 (MOYUN)
 ]
 
 MIDDLEWARE = [
@@ -458,6 +459,23 @@ CSRF_TRUSTED_ORIGINS = [
     "https://stg.compressx.online",
 ]
 
+_moyun_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        'MOYUN_ALLOWED_ORIGINS',
+        'https://moyun.cloud,https://www.moyun.cloud,https://admin.lipeaks.cloud',
+    ).split(',')
+    if origin.strip()
+]
+for _origin in _moyun_origins:
+    if _origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_origin)
+    if _origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_origin)
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
+
 CSRF_USE_SESSIONS = False
 
 # Spectacular API 文档设置
@@ -608,10 +626,10 @@ except ImportError:
 # 支持通过环境变量控制：EMAIL_USE_CONSOLE=true 使用控制台模式（仅调试）
 USE_CONSOLE_EMAIL = os.getenv('EMAIL_USE_CONSOLE', 'false').lower() == 'true'
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend' if USE_CONSOLE_EMAIL else 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.qq.com'
-EMAIL_PORT = 587  # 改为TLS端口
-EMAIL_USE_SSL = False  # 使用TLS而不是SSL
-EMAIL_USE_TLS = True  # 启用TLS
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.qq.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_USE_SSL = os.getenv('EMAIL_USE_SSL', 'false').lower() == 'true'
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'true').lower() == 'true'
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')  # QQ邮箱地址
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')  # QQ邮箱授权码
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER if EMAIL_HOST_USER else 'noreply@example.com')  # 发件人邮箱
@@ -678,6 +696,30 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
+MOYUN_DELETE_BEAT_SECONDS = int(os.getenv('MOYUN_DELETE_BEAT_SECONDS', '60'))
+CELERY_BEAT_SCHEDULE.update({
+    'moyun-execute-due-deletions': {
+        'task': 'moyun.tasks.execute_due_deletions',
+        'schedule': MOYUN_DELETE_BEAT_SECONDS,
+    },
+    'moyun-cleanup-stale-staging': {
+        'task': 'moyun.tasks.cleanup_stale_staging',
+        'schedule': 3600,
+    },
+    'moyun-cleanup-expired-exports': {
+        'task': 'moyun.tasks.cleanup_expired_exports',
+        'schedule': 3600,
+    },
+    'moyun-cleanup-expired-sample-packs': {
+        'task': 'moyun.tasks.cleanup_expired_sample_packs',
+        'schedule': 3600,
+    },
+    'moyun-reconcile-quarantine': {
+        'task': 'moyun.tasks.reconcile_quarantine',
+        'schedule': 900,
+    },
+})
+
 # ============================================================================
 # Django Parler Configuration (多语言支持)
 # ============================================================================
@@ -711,7 +753,10 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 20971520  # 20MB
 # 请求体最大大小限制（包括文件上传）
 # 设置为 50MB，防止恶意请求
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000  # 表单字段数量限制
-FILE_UPLOAD_MAX_MEMORY_SIZE = 20971520  # 20MB - 在内存中处理的最大文件大小
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024  # 2MB; stream larger PDFs to disk temp files
+FILE_UPLOAD_HANDLERS = [
+    'django.core.files.uploadhandler.TemporaryFileUploadHandler',
+]
 
 # ============================================================================
 # 租户隔离配置 (Tenant Isolation Configuration)
@@ -745,6 +790,7 @@ TENANT_PUBLIC_API_PATHS = [
     '/api/v1/feedbacks/submit/',     # 反馈提交页面（公开HTML表单）
     '/api/v1/feedbacks/health/',     # 健康检查
     '/api/v1/members/password-reset/',  # Member密码重置页面（公开HTML表单）
+    '/api/v1/moyun/',  # MOYUN 域内视图通过 MoyunTenantMixin 显式绑定租户
 ]
 
 # ============================================================================
@@ -837,4 +883,34 @@ TENANT_CACHE_TIMEOUT = int(os.getenv('TENANT_CACHE_TIMEOUT', '1800'))
 # API 日志线程池配置
 API_LOG_MAX_WORKERS = int(os.getenv('API_LOG_MAX_WORKERS', '4'))
 API_LOG_SYNC = os.getenv('API_LOG_SYNC', 'False').lower() in ('true', '1')
+
+# ============================================================================
+# MOYUN (墨韵文心) Configuration
+# ============================================================================
+MOYUN_TENANT_CODE = os.getenv('MOYUN_TENANT_CODE', 'moyun')
+MOYUN_APP_CODE = os.getenv('MOYUN_APP_CODE', 'moyun_web')
+MOYUN_WEB_URL = os.getenv('MOYUN_WEB_URL', 'https://moyun.cloud').rstrip('/')
+MOYUN_WEB_INTERNAL_URL = os.getenv('MOYUN_WEB_INTERNAL_URL', 'http://moyun-web:3000').rstrip('/')
+MOYUN_PUBLIC_MEDIA_ORIGIN = os.getenv('MOYUN_PUBLIC_MEDIA_ORIGIN', 'https://api.lipeaks.cloud').rstrip('/')
+MOYUN_REVALIDATE_SECRET = os.getenv('MOYUN_REVALIDATE_SECRET', '')
+MOYUN_TOKEN_PEPPER = os.getenv('MOYUN_TOKEN_PEPPER', SECRET_KEY if DEBUG else '')
+MOYUN_PRIVATE_MEDIA_ROOT = os.getenv(
+    'MOYUN_PRIVATE_MEDIA_ROOT',
+    os.path.join(BASE_DIR, 'media_private', 'moyun'),
+)
+MOYUN_PUBLIC_MEDIA_SUBDIR = 'moyun/public'
+MOYUN_USE_ACCEL_REDIRECT = os.getenv('MOYUN_USE_ACCEL_REDIRECT', 'False').lower() in ('true', '1')
+MOYUN_ACCEL_INTERNAL_PREFIX = '/internal-media/moyun-private/'
+MOYUN_MAGIC_LINK_TTL_SECONDS = int(os.getenv('MOYUN_MAGIC_LINK_TTL_SECONDS', '900'))
+MOYUN_SAMPLE_PACK_CONFIRM_TTL_SECONDS = int(os.getenv('MOYUN_SAMPLE_PACK_CONFIRM_TTL_SECONDS', '86400'))
+MOYUN_SAMPLE_PACK_TTL_DAYS = int(os.getenv('MOYUN_SAMPLE_PACK_TTL_DAYS', '7'))
+MOYUN_DATA_EXPORT_TTL_DAYS = int(os.getenv('MOYUN_DATA_EXPORT_TTL_DAYS', '7'))
+MOYUN_DELETE_CONFIRM_TTL_SECONDS = int(os.getenv('MOYUN_DELETE_CONFIRM_TTL_SECONDS', '86400'))
+MOYUN_DELETE_GRACE_SECONDS = int(os.getenv('MOYUN_DELETE_GRACE_SECONDS', '86400'))
+MOYUN_SUPPORT_EMAIL = os.getenv('MOYUN_SUPPORT_EMAIL', 'hello@moyun.cloud')
+MOYUN_ACCESS_TOKEN_TTL_SECONDS = int(os.getenv('MOYUN_ACCESS_TOKEN_TTL_SECONDS', '900'))
+MOYUN_REFRESH_TOKEN_TTL_SECONDS = int(os.getenv('MOYUN_REFRESH_TOKEN_TTL_SECONDS', str(14 * 86400)))
+MOYUN_UPLOAD_MAX_BYTES = 50 * 1024 * 1024
+MOYUN_ADMIN_AUDIO_MAX_BYTES = 25 * 1024 * 1024
+MOYUN_ADMIN_PDF_MAX_BYTES = 20 * 1024 * 1024
 

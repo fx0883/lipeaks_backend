@@ -136,6 +136,20 @@ CSRF_TRUSTED_ORIGINS = [
     'http://43.142.76.105:8848',
 ]
 
+_moyun_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        'MOYUN_ALLOWED_ORIGINS',
+        'https://moyun.cloud,https://www.moyun.cloud,https://admin.lipeaks.cloud',
+    ).split(',')
+    if origin.strip()
+]
+for _origin in _moyun_origins:
+    if _origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_origin)
+    if _origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_origin)
+
 
 # 反向代理（Traefik）终止 TLS 后以 HTTP 转发给 Django，
 # 需要信任 X-Forwarded-Proto，否则 request.is_secure() 恒为 False，
