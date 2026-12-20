@@ -175,6 +175,11 @@ def test_p0_2_p0_4_p0_5_admin_patch_lock_m4a_and_wordlist_code(tmp_path, django_
         pdf2 = SimpleUploadedFile("x.pdf", b"%PDF-1.7 test", content_type="application/pdf")
         assert client.post(f"/api/v1/moyun/admin/works/{wid}/upload-media/", {"kind": "hans-a4", "file": pdf2}, format="multipart").status_code == 409
 
+        # NEW-P1-1: Read-only /validate/ must STILL return 200 valid=True on a published work
+        r_val = client.post(f"/api/v1/moyun/admin/works/{wid}/validate/")
+        assert r_val.status_code == 200
+        assert r_val.json()["data"] == {"valid": True, "errors": []}
+
         # Breaking validation on published work via PATCH returns 400 and rolls back
         bad_patch = client.patch(f"/api/v1/moyun/admin/works/{wid}/", {"modern_translation_en": ""}, format="json")
         assert bad_patch.status_code == 400
@@ -219,12 +224,13 @@ def test_p1_1_p1_2_redaction_and_ops_error_sanitization(tmp_path, caplog):
     body = mw._get_response_body(HttpResponse(json.dumps({"data": {"email": "secret_reader@example.com"}}), content_type="application/json"), req.path)
     assert "secret_reader@example.com" not in str(body)
 
-    # TenantPathChecker & exception handler redact raw download token path
+    # TenantPathChecker & exception handler redact raw download token path (both text & record.path extra)
     with caplog.at_level(logging.DEBUG):
         assert TenantPathChecker().requires_tenant_verification("/api/v1/moyun/sample-packs/download/RAW_DL_SECRET/") is False
         client = APIClient()
         client.get("/api/v1/moyun/sample-packs/download/RAW_DL_SECRET/")
     assert "RAW_DL_SECRET" not in caplog.text
+    assert all("RAW_DL_SECRET" not in str(getattr(rec, "path", "")) for rec in caplog.records)
 
     # Ops monitor sanitizes filesystem paths from export/deletion error messages
     DataExportRequest.objects.create(
@@ -304,3 +310,18 @@ def test_p1_4_p1_5_p1_6_p2_edge_cases(tmp_path):
         assert client.get("/api/v1/moyun/worksheets/?limit=abc").status_code == 400
         assert client.get("/api/v1/moyun/worksheets/?date_from=not-a-date").status_code == 400
         assert client.get("/api/v1/moyun/worksheets/?cursor=bad-cursor").status_code == 400
+
+        # Missing backing file on worksheet download returns 404 FILE_NOT_FOUND
+        from moyun.models import WorksheetFile
+        rec = WorksheetRecord.objects.create(
+            tenant=tenant, member=member, idempotency_key="miss-1",
+            title="Missing", export_mode="normal", status="complete", layout="a4",
+        )
+        wf = WorksheetFile.objects.create(
+            record=rec, file_type="worksheet", display_filename="missing.pdf",
+            storage_path="worksheets/missing/file.pdf", mime_type="application/pdf",
+            size_bytes=10, sha256="0" * 64,
+        )
+        r_miss = client.get(f"/api/v1/moyun/worksheets/{rec.id}/files/{wf.id}/download/")
+        assert r_miss.status_code == 404
+        assert r_miss.json()["error_code"] == "FILE_NOT_FOUND"

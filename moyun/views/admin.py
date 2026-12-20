@@ -158,12 +158,6 @@ class AdminWorkValidateView(_AdminView):
         work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
         if not work:
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
-        if work.status == CONTENT_STATUS_PUBLISHED:
-            raise MoyunBusinessException(
-                "WORK_PUBLISHED_LOCKED",
-                "Unpublish this work before replacing its media assets.",
-                status_code=409,
-            )
         errors = validate_work_for_publish(work)
         return Response({"valid": not errors, "errors": errors})
 

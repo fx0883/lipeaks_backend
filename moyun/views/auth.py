@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from common.utils.network import get_client_ip
 from moyun.authentication import MoyunMemberJWTAuthentication, issue_moyun_tokens, verify_moyun_refresh_token
 from moyun.constants import DELETE_PROCESSING
 from moyun.exceptions import MoyunBusinessException
@@ -47,10 +48,7 @@ class MagicLinkRequestView(MoyunTenantMixin, APIView):
                 token_hash=hmac_token_hash(raw_token),
                 next_path=next_path,
                 expires_at=now + timedelta(seconds=settings.MOYUN_MAGIC_LINK_TTL_SECONDS),
-                ip_address=(
-                    (request.META.get("HTTP_X_FORWARDED_FOR") or "").split(",")[0].strip()
-                    or request.META.get("REMOTE_ADDR", "")
-                )[:64],
+                ip_address=(get_client_ip(request) or "")[:64],
             )
             send_magic_link_email(email, raw_token, next_path)
         return Response({"sent": True, "expires_in": settings.MOYUN_MAGIC_LINK_TTL_SECONDS})
