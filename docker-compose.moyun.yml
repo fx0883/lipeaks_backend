@@ -1,0 +1,75 @@
+x-backend-env: &backend-env
+  DJANGO_SETTINGS_MODULE: core.settings_docker
+  CELERY_ENABLED: "true"
+  DB_HOST: ${DB_HOST:-db}
+  DB_PORT: ${DB_PORT:-3306}
+  DB_NAME: ${DB_NAME:-lipeaks}
+  DB_USER: ${DB_USER:-root}
+  DB_PASSWORD: ${DB_PASSWORD:-}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+  CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
+  MOYUN_WEB_URL: ${MOYUN_WEB_URL:-https://moyun.cloud}
+  MOYUN_WEB_INTERNAL_URL: ${MOYUN_WEB_INTERNAL_URL:-http://moyun-web:3000}
+  MOYUN_ALLOWED_ORIGINS: ${MOYUN_ALLOWED_ORIGINS:-https://moyun.cloud,https://www.moyun.cloud,https://admin.lipeaks.cloud}
+  MOYUN_PUBLIC_MEDIA_ORIGIN: ${MOYUN_PUBLIC_MEDIA_ORIGIN:-https://api.lipeaks.cloud}
+  MOYUN_TOKEN_PEPPER: ${MOYUN_TOKEN_PEPPER}
+  MOYUN_REVALIDATE_SECRET: ${MOYUN_REVALIDATE_SECRET}
+  MOYUN_PRIVATE_MEDIA_ROOT: /app/media_private/moyun
+  MOYUN_USE_ACCEL_REDIRECT: "True"
+
+services:
+  lipeaks-backend:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120
+    environment: *backend-env
+    volumes:
+      - moyun_media_public:/app/media/moyun/public
+      - moyun_media_private:/app/media_private/moyun
+
+  celery-worker:
+    build: .
+    # Override entrypoint.sh so worker does NOT race migrate/collectstatic/superuser creation
+    entrypoint: []
+    env_file:
+      - path: .env
+        required: false
+    command: celery -A core worker --loglevel=info --concurrency=2
+    environment: *backend-env
+    volumes:
+      - moyun_media_public:/app/media/moyun/public
+      - moyun_media_private:/app/media_private/moyun
+    depends_on:
+      - lipeaks-backend
+
+  celery-beat:
+    build: .
+    # Uses default PersistentScheduler (schedule file stored on celerybeat_data volume);
+    # django-celery-beat is optional if switching to DatabaseScheduler later.
+    entrypoint: []
+    env_file:
+      - path: .env
+        required: false
+    command: celery -A core beat --loglevel=info --schedule=/var/lib/celerybeat/celerybeat-schedule
+    environment: *backend-env
+    volumes:
+      - moyun_celerybeat_data:/var/lib/celerybeat
+    depends_on:
+      - lipeaks-backend
+
+  moyun-nginx-internal:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./deploy/nginx-moyun-internal.conf:/etc/nginx/conf.d/default.conf:ro
+      - moyun_media_public:/app/media/moyun/public:ro
+      - moyun_media_private:/app/media_private/moyun:ro
+    depends_on:
+      - lipeaks-backend
+
+volumes:
+  moyun_media_public:
+  moyun_media_private:
+  moyun_celerybeat_data:
