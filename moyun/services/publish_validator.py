@@ -1,0 +1,133 @@
+import os
+import re
+from django.conf import settings
+from moyun.constants import ALLOWED_BADGES
+from .storage import resolve_private_path, resolve_public_path, verify_pdf_magic
+
+_HEX_CP_RE = re.compile(r"^[0-9a-f]{4,6}$")
+
+
+def _resolve_work_asset(rel: str) -> str | None:
+    if not rel:
+        return None
+    try:
+        if rel.startswith("admin_staging/"):
+            return resolve_private_path(rel)
+        prefix = f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/"
+        if rel.startswith(prefix):
+            return resolve_public_path(rel[len(prefix):])
+    except ValueError:
+        return None
+    return None
+
+
+def _check_timing_monotonic(lines: list[dict], speed: str) -> list[str]:
+    errs = []
+    prev_line_end = -1
+    for idx, line in enumerate(lines):
+        lt = (line.get("timing") or {}).get(speed)
+        if not isinstance(lt, dict):
+            errs.append(f"Line {idx} missing timing.{speed}")
+            continue
+        ls, le = lt.get("start_ms"), lt.get("end_ms")
+        if not (isinstance(ls, (int, float)) and isinstance(le, (int, float)) and 0 <= ls < le and ls >= prev_line_end):
+            errs.append(f"Line {idx} invalid monotonic timing.{speed}")
+            continue
+        prev_line_end = le
+        prev_char_end = ls
+        for cidx, ch in enumerate(line.get("chars") or []):
+            ct = (ch.get("timing") or {}).get(speed)
+            if not isinstance(ct, dict):
+                errs.append(f"Line {idx} char {cidx} missing timing.{speed}")
+                continue
+            cs, ce = ct.get("start_ms"), ct.get("end_ms")
+            if not (isinstance(cs, (int, float)) and isinstance(ce, (int, float)) and prev_char_end <= cs < ce <= le):
+                errs.append(f"Line {idx} char {cidx} invalid monotonic timing.{speed}")
+                continue
+            prev_char_end = ce
+    return errs
+
+
+def validate_work_for_publish(work) -> list[str]:
+    errors: list[str] = []
+    lines = work.lines_json or []
+    if not lines:
+        errors.append("lines_json must not be empty.")
+    for idx, line in enumerate(lines):
+        chars = line.get("chars") or []
+        if not chars:
+            errors.append(f"Line {idx} has no chars.")
+        for cidx, ch in enumerate(chars):
+            if not (ch.get("hans") or "").strip() or not (ch.get("hant") or "").strip():
+                errors.append(f"Line {idx} char {cidx} missing hans/hant alignment.")
+            if not (ch.get("pinyin") or "").strip() or not (ch.get("zhuyin") or "").strip():
+                errors.append(f"Line {idx} char {cidx} missing verified pinyin/zhuyin.")
+            badge = ch.get("badge")
+            if badge is not None:
+                if badge not in ALLOWED_BADGES:
+                    errors.append(f"Line {idx} char {cidx} invalid badge '{badge}'.")
+                elif not (ch.get("badge_note_en") or "").strip():
+                    errors.append(f"Line {idx} char {cidx} requires badge_note_en.")
+
+    if not work.literal_translation_json:
+        errors.append("literal_translation_json must not be empty.")
+    if not (work.modern_translation_en or "").strip():
+        errors.append("modern_translation_en must not be empty.")
+    if not work.cultural_story_json:
+        errors.append("cultural_story_json must not be empty.")
+    if not work.faq_json:
+        errors.append("faq_json must not be empty.")
+
+    if work.channel == "mengxue" and work.series_slug == "san-zi-jing" and not work.cultural_note_json:
+        errors.append("cultural_note_json is required for San Zi Jing works.")
+
+    if work.audio_normal_path:
+        errors.extend(_check_timing_monotonic(lines, "normal"))
+    if work.audio_slow_path:
+        errors.extend(_check_timing_monotonic(lines, "slow"))
+
+    for attr in ("pdf_hans_letter_path", "pdf_hans_a4_path", "pdf_hant_letter_path", "pdf_hant_a4_path"):
+        rel = getattr(work, attr) or ""
+        if not rel:
+            errors.append(f"{attr} is required before publishing.")
+            continue
+        abs_p = _resolve_work_asset(rel)
+        if not abs_p or not os.path.isfile(abs_p) or not verify_pdf_magic(abs_p):
+            errors.append(f"{attr} is missing or not a valid PDF.")
+    return errors
+
+
+def validate_hanzi_for_publish(entry) -> list[str]:
+    errors: list[str] = []
+    if not _HEX_CP_RE.match(entry.codepoint_hex or ""):
+        errors.append("codepoint_hex must be 4-6 lowercase hex chars.")
+    else:
+        expected = f"{ord(entry.char_hans[0]):x}" if entry.char_hans else ""
+        if expected and entry.codepoint_hex != expected:
+            errors.append(f"codepoint_hex does not match char_hans ({expected}).")
+    if not entry.ancient_modern_meanings_json:
+        errors.append("ancient_modern_meanings_json must not be empty.")
+    if not entry.components_json:
+        errors.append("components_json must not be empty.")
+    etym = entry.etymology_json or {}
+    if any(k in etym for k in ("shuowen", "middle_chinese", "old_chinese", "ancient_forms")) and not etym.get("verified"):
+        errors.append("etymology_json with historical/phonological data must set verified: true.")
+    return errors
+
+
+def validate_daily_poem_for_publish(card) -> list[str]:
+    errors: list[str] = []
+    if not card.lines_hans or not card.lines_hant or len(card.lines_hans) != len(card.lines_hant):
+        errors.append("lines_hans and lines_hant must be non-empty and have matching lengths.")
+    if not (card.micro_note_en or "").strip():
+        errors.append("micro_note_en must not be empty.")
+    return errors
+
+
+def validate_guide_for_publish(guide) -> list[str]:
+    errors: list[str] = []
+    if not (guide.title_en or "").strip():
+        errors.append("title_en must not be empty.")
+    if not (guide.body_markdown or "").strip():
+        errors.append("body_markdown must not be empty.")
+    return errors
