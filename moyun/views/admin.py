@@ -1,0 +1,586 @@
+import json
+import os
+import uuid
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import BasePermission
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from common.authentication.api_auth import APIJWTAuthentication
+from common.pagination import StandardResultsSetPagination
+from moyun.constants import ALLOWED_AUDIO_MIMES, CONTENT_STATUS_DRAFT, CONTENT_STATUS_PUBLISHED, CONTENT_STATUS_UNPUBLISHED
+from moyun.exceptions import MoyunBusinessException
+from moyun.mixins import MoyunTenantMixin
+from moyun.models import (
+    AccountDeletionRequest,
+    DailyPoemCard,
+    DataExportRequest,
+    GuideArticle,
+    HanziEntry,
+    PresetWordlist,
+    ReadingWork,
+    SamplePackRequest,
+    ZhuyinLexiconEntry,
+)
+from moyun.permissions import IsMoyunAdmin
+from moyun.serializers.admin import (
+    AdminDailyPoemSerializer,
+    AdminGuideArticleSerializer,
+    AdminHanziEntrySerializer,
+    AdminPresetWordlistSerializer,
+    AdminReadingWorkSerializer,
+    AdminZhuyinLexiconSerializer,
+)
+from moyun.services.crypto import mask_email
+from moyun.services.publish_validator import (
+    validate_daily_poem_for_publish,
+    validate_guide_for_publish,
+    validate_hanzi_for_publish,
+    validate_work_for_publish,
+)
+from moyun.services.revalidate import schedule_revalidate
+from moyun.services.storage import (
+    demote_work_media_to_staging,
+    private_root,
+    promote_work_media_to_public,
+    resolve_private_path,
+    verify_pdf_magic,
+)
+
+_MEDIA_KIND_ATTR = {
+    "audio-normal": ("audio_normal_path", "audio"),
+    "audio-slow": ("audio_slow_path", "audio"),
+    "hans-letter": ("pdf_hans_letter_path", "pdf"),
+    "hans-a4": ("pdf_hans_a4_path", "pdf"),
+    "hant-letter": ("pdf_hant_letter_path", "pdf"),
+    "hant-a4": ("pdf_hant_a4_path", "pdf"),
+}
+
+
+class IsMoyunOpsViewer(BasePermission):
+    def has_permission(self, request, view):
+        user = getattr(request, "user", None)
+        if not IsMoyunAdmin().has_permission(request, view):
+            return False
+        return bool(getattr(user, "is_super_admin", False) or getattr(user, "is_tenant_owner", False))
+
+
+class _AdminView(MoyunTenantMixin, APIView):
+    authentication_classes = [APIJWTAuthentication]
+    permission_classes = [IsMoyunAdmin]
+
+
+def _paginate(request, qs, transform_fn):
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(qs, request)
+    return paginator.get_paginated_response([transform_fn(item) for item in page])
+
+
+# --- Reading Works ---
+class AdminWorkListCreateView(_AdminView):
+    def get(self, request):
+        qs = ReadingWork.objects.filter(tenant=self.moyun_tenant).order_by("-updated_at")
+        if request.GET.get("channel") in ("poetry", "mengxue"):
+            qs = qs.filter(channel=request.GET["channel"])
+        if request.GET.get("status") in ("draft", "published", "unpublished"):
+            qs = qs.filter(status=request.GET["status"])
+        return _paginate(request, qs, lambda w: AdminReadingWorkSerializer(w).data)
+
+    def post(self, request):
+        ser = AdminReadingWorkSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        work = ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)
+        return Response(AdminReadingWorkSerializer(work).data, status=201)
+
+
+class AdminWorkDetailView(_AdminView):
+    def _get(self, pk):
+        w = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not w:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        return w
+
+    def get(self, request, pk):
+        return Response(AdminReadingWorkSerializer(self._get(pk)).data)
+
+    def patch(self, request, pk):
+        work = self._get(pk)
+        ser = AdminReadingWorkSerializer(work, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        work = ser.save()
+        if work.status == CONTENT_STATUS_PUBLISHED:
+            schedule_revalidate(["moyun:works", f"moyun:work:{work.channel}:{work.slug}", "moyun:daily-poem", "moyun:status"])
+        return Response(AdminReadingWorkSerializer(work).data)
+
+    def delete(self, request, pk):
+        work = self._get(pk)
+        if work.status != CONTENT_STATUS_DRAFT:
+            raise MoyunBusinessException("ONLY_DRAFT_DELETABLE", "Unpublish this work before deleting.", status_code=409)
+        work.delete()
+        return Response({"deleted": True})
+
+
+class AdminWorkValidateView(_AdminView):
+    def post(self, request, pk):
+        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not work:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        errors = validate_work_for_publish(work)
+        return Response({"valid": not errors, "errors": errors})
+
+
+class AdminWorkPublishView(_AdminView):
+    def post(self, request, pk):
+        with transaction.atomic():
+            work = ReadingWork.objects.select_for_update().filter(tenant=self.moyun_tenant, id=pk).first()
+            if not work:
+                raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+            errors = validate_work_for_publish(work)
+            if errors:
+                raise MoyunBusinessException("PUBLISH_VALIDATION_FAILED", "; ".join(errors), status_code=400, extra={"errors": errors})
+            work.status = CONTENT_STATUS_PUBLISHED
+            work.unpublish_reason = ""
+            work.published_at = work.published_at or timezone.now()
+            work.save(update_fields=["status", "unpublish_reason", "published_at", "updated_at"])
+            promote_work_media_to_public(work)
+            schedule_revalidate(["moyun:works", f"moyun:work:{work.channel}:{work.slug}", "moyun:daily-poem", "moyun:status"])
+        return Response(AdminReadingWorkSerializer(work).data)
+
+
+class AdminWorkUnpublishView(_AdminView):
+    def post(self, request, pk):
+        reason = (request.data.get("reason") or "").strip()
+        if not reason:
+            raise MoyunBusinessException("REASON_REQUIRED", "Unpublish reason is required.", status_code=400)
+        with transaction.atomic():
+            work = ReadingWork.objects.select_for_update().filter(tenant=self.moyun_tenant, id=pk).first()
+            if not work:
+                raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+            work.status = CONTENT_STATUS_UNPUBLISHED
+            work.unpublish_reason = reason
+            work.save(update_fields=["status", "unpublish_reason", "updated_at"])
+            demote_work_media_to_staging(work)
+            schedule_revalidate(["moyun:works", f"moyun:work:{work.channel}:{work.slug}", "moyun:daily-poem", "moyun:status"])
+        return Response(AdminReadingWorkSerializer(work).data)
+
+
+class AdminWorkUploadMediaView(_AdminView):
+    parser_classes = [MultiPartParser]
+
+    def post(self, request, pk):
+        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not work:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        kind = (request.POST.get("kind") or "").strip()
+        if kind not in _MEDIA_KIND_ATTR:
+            raise MoyunBusinessException("INVALID_MEDIA_KIND", "Unsupported media kind.", status_code=400)
+        f = request.FILES.get("file")
+        if not f:
+            raise MoyunBusinessException("FILE_REQUIRED", "Missing file field.", status_code=400)
+        attr, cat = _MEDIA_KIND_ATTR[kind]
+        if cat == "audio":
+            if f.size > settings.MOYUN_ADMIN_AUDIO_MAX_BYTES:
+                raise MoyunBusinessException("FILE_TOO_LARGE", "Audio exceeds 25 MB.", status_code=400)
+            if (f.content_type or "").lower() not in ALLOWED_AUDIO_MIMES:
+                raise MoyunBusinessException("INVALID_AUDIO_MIME", "Unsupported audio MIME type.", status_code=400)
+            ext = ".mp3" if "mpeg" in (f.content_type or "").lower() else ".m4a"
+        else:
+            if f.size > settings.MOYUN_ADMIN_PDF_MAX_BYTES:
+                raise MoyunBusinessException("FILE_TOO_LARGE", "PDF exceeds 20 MB.", status_code=400)
+            if not verify_pdf_magic(f):
+                raise MoyunBusinessException("INVALID_PDF", "Uploaded file is not a valid PDF.", status_code=400)
+            ext = ".pdf"
+
+        rel_staging = f"admin_staging/{work.id}/{kind}-{uuid.uuid4().hex[:8]}{ext}"
+        abs_dst = resolve_private_path(rel_staging)
+        os.makedirs(os.path.dirname(abs_dst), exist_ok=True)
+        with open(abs_dst, "wb") as out:
+            for chunk in f.chunks():
+                out.write(chunk)
+
+        old = getattr(work, attr) or ""
+        if old.startswith("admin_staging/") and old != rel_staging:
+            old_abs = resolve_private_path(old)
+            if os.path.isfile(old_abs):
+                os.unlink(old_abs)
+        setattr(work, attr, rel_staging)
+        work.save(update_fields=[attr, "updated_at"])
+        return Response({"kind": kind, "storage_path": rel_staging, "size_bytes": f.size})
+
+
+# --- Hanzi & Zhuyin ---
+class AdminHanziListCreateView(_AdminView):
+    def get(self, request):
+        qs = HanziEntry.objects.filter(tenant=self.moyun_tenant).order_by("codepoint_hex")
+        return _paginate(request, qs, lambda h: AdminHanziEntrySerializer(h).data)
+
+    def post(self, request):
+        ser = AdminHanziEntrySerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        obj = ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)
+        return Response(AdminHanziEntrySerializer(obj).data, status=201)
+
+
+class AdminHanziDetailView(_AdminView):
+    def _get(self, pk):
+        obj = HanziEntry.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Hanzi entry not found.", status_code=404)
+        return obj
+
+    def get(self, request, pk):
+        return Response(AdminHanziEntrySerializer(self._get(pk)).data)
+
+    def patch(self, request, pk):
+        obj = self._get(pk)
+        ser = AdminHanziEntrySerializer(obj, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        obj = ser.save()
+        if obj.status == CONTENT_STATUS_PUBLISHED:
+            schedule_revalidate(["moyun:hanzi", f"moyun:hanzi:u{obj.codepoint_hex}", "moyun:works", "moyun:status"])
+        return Response(AdminHanziEntrySerializer(obj).data)
+
+    def delete(self, request, pk):
+        obj = self._get(pk)
+        if obj.status != CONTENT_STATUS_DRAFT:
+            raise MoyunBusinessException("ONLY_DRAFT_DELETABLE", "Unpublish before deleting.", status_code=409)
+        obj.delete()
+        return Response({"deleted": True})
+
+
+class AdminHanziPublishView(_AdminView):
+    def post(self, request, pk):
+        obj = HanziEntry.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Hanzi entry not found.", status_code=404)
+        errors = validate_hanzi_for_publish(obj)
+        if errors:
+            raise MoyunBusinessException("PUBLISH_VALIDATION_FAILED", "; ".join(errors), status_code=400, extra={"errors": errors})
+        obj.status = CONTENT_STATUS_PUBLISHED
+        obj.unpublish_reason = ""
+        obj.published_at = obj.published_at or timezone.now()
+        obj.save(update_fields=["status", "unpublish_reason", "published_at", "updated_at"])
+        schedule_revalidate(["moyun:hanzi", f"moyun:hanzi:u{obj.codepoint_hex}", "moyun:works", "moyun:status"])
+        return Response(AdminHanziEntrySerializer(obj).data)
+
+
+class AdminHanziUnpublishView(_AdminView):
+    def post(self, request, pk):
+        reason = (request.data.get("reason") or "").strip()
+        if not reason:
+            raise MoyunBusinessException("REASON_REQUIRED", "Unpublish reason is required.", status_code=400)
+        obj = HanziEntry.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Hanzi entry not found.", status_code=404)
+        obj.status = CONTENT_STATUS_UNPUBLISHED
+        obj.unpublish_reason = reason
+        obj.save(update_fields=["status", "unpublish_reason", "updated_at"])
+        schedule_revalidate(["moyun:hanzi", f"moyun:hanzi:u{obj.codepoint_hex}", "moyun:works", "moyun:status"])
+        return Response(AdminHanziEntrySerializer(obj).data)
+
+
+class AdminZhuyinListCreateView(_AdminView):
+    def get(self, request):
+        qs = ZhuyinLexiconEntry.objects.filter(tenant=self.moyun_tenant).order_by("char")
+        return _paginate(request, qs, lambda z: AdminZhuyinLexiconSerializer(z).data)
+
+    def post(self, request):
+        ser = AdminZhuyinLexiconSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        return Response(AdminZhuyinLexiconSerializer(ser.save(tenant=self.moyun_tenant)).data, status=201)
+
+
+class AdminZhuyinDetailView(_AdminView):
+    def patch(self, request, pk):
+        obj = ZhuyinLexiconEntry.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Zhuyin entry not found.", status_code=404)
+        ser = AdminZhuyinLexiconSerializer(obj, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        return Response(AdminZhuyinLexiconSerializer(ser.save()).data)
+
+
+class AdminZhuyinExportSnapshotView(_AdminView):
+    def post(self, request):
+        version = timezone.now().strftime("v%Y%m%d%H%M%S")
+        entries = ZhuyinLexiconEntry.objects.filter(tenant=self.moyun_tenant, is_verified=True).order_by("char")
+        data = {e.char: {"primary": e.primary_zhuyin, "readings": e.readings_json} for e in entries}
+        rel = f"admin_staging/zhuyin_snapshots/{version}.json"
+        abs_p = resolve_private_path(rel)
+        os.makedirs(os.path.dirname(abs_p), exist_ok=True)
+        with open(abs_p, "w", encoding="utf-8") as fh:
+            json.dump({"version": version, "entries": data}, fh, ensure_ascii=False)
+        return Response({"version": version, "count": len(data), "snapshot_path": rel})
+
+
+# --- Daily Poems ---
+class AdminDailyPoemListCreateView(_AdminView):
+    def get(self, request):
+        qs = DailyPoemCard.objects.filter(tenant=self.moyun_tenant).order_by("-display_date")
+        return _paginate(request, qs, lambda c: AdminDailyPoemSerializer(c).data)
+
+    def post(self, request):
+        ser = AdminDailyPoemSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        return Response(AdminDailyPoemSerializer(ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)).data, status=201)
+
+
+class AdminDailyPoemDetailView(_AdminView):
+    def _get(self, pk):
+        obj = DailyPoemCard.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Daily poem not found.", status_code=404)
+        return obj
+
+    def get(self, request, pk):
+        return Response(AdminDailyPoemSerializer(self._get(pk)).data)
+
+    def patch(self, request, pk):
+        obj = self._get(pk)
+        ser = AdminDailyPoemSerializer(obj, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        obj = ser.save()
+        if obj.status == CONTENT_STATUS_PUBLISHED:
+            schedule_revalidate(["moyun:daily-poem"])
+        return Response(AdminDailyPoemSerializer(obj).data)
+
+    def delete(self, request, pk):
+        obj = self._get(pk)
+        if obj.status != CONTENT_STATUS_DRAFT:
+            raise MoyunBusinessException("ONLY_DRAFT_DELETABLE", "Unpublish before deleting.", status_code=409)
+        obj.delete()
+        return Response({"deleted": True})
+
+
+class AdminDailyPoemPublishView(_AdminView):
+    def post(self, request, pk):
+        obj = DailyPoemCard.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Daily poem not found.", status_code=404)
+        errors = validate_daily_poem_for_publish(obj)
+        if errors:
+            raise MoyunBusinessException("PUBLISH_VALIDATION_FAILED", "; ".join(errors), status_code=400, extra={"errors": errors})
+        obj.status = CONTENT_STATUS_PUBLISHED
+        obj.unpublish_reason = ""
+        obj.save(update_fields=["status", "unpublish_reason", "updated_at"])
+        schedule_revalidate(["moyun:daily-poem"])
+        return Response(AdminDailyPoemSerializer(obj).data)
+
+
+class AdminDailyPoemUnpublishView(_AdminView):
+    def post(self, request, pk):
+        reason = (request.data.get("reason") or "").strip()
+        if not reason:
+            raise MoyunBusinessException("REASON_REQUIRED", "Unpublish reason is required.", status_code=400)
+        obj = DailyPoemCard.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Daily poem not found.", status_code=404)
+        obj.status = CONTENT_STATUS_UNPUBLISHED
+        obj.unpublish_reason = reason
+        obj.save(update_fields=["status", "unpublish_reason", "updated_at"])
+        schedule_revalidate(["moyun:daily-poem"])
+        return Response(AdminDailyPoemSerializer(obj).data)
+
+
+# --- Guides ---
+class AdminGuideListCreateView(_AdminView):
+    def get(self, request):
+        qs = GuideArticle.objects.filter(tenant=self.moyun_tenant).order_by("-updated_at")
+        return _paginate(request, qs, lambda g: AdminGuideArticleSerializer(g).data)
+
+    def post(self, request):
+        ser = AdminGuideArticleSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        return Response(AdminGuideArticleSerializer(ser.save(tenant=self.moyun_tenant, status=CONTENT_STATUS_DRAFT)).data, status=201)
+
+
+class AdminGuideDetailView(_AdminView):
+    def _get(self, pk):
+        obj = GuideArticle.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Guide not found.", status_code=404)
+        return obj
+
+    def get(self, request, pk):
+        return Response(AdminGuideArticleSerializer(self._get(pk)).data)
+
+    def patch(self, request, pk):
+        obj = self._get(pk)
+        ser = AdminGuideArticleSerializer(obj, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        obj = ser.save()
+        if obj.status == CONTENT_STATUS_PUBLISHED:
+            schedule_revalidate(["moyun:guides", f"moyun:guide:{obj.slug}", "moyun:status"])
+        return Response(AdminGuideArticleSerializer(obj).data)
+
+    def delete(self, request, pk):
+        obj = self._get(pk)
+        if obj.status != CONTENT_STATUS_DRAFT:
+            raise MoyunBusinessException("ONLY_DRAFT_DELETABLE", "Unpublish before deleting.", status_code=409)
+        obj.delete()
+        return Response({"deleted": True})
+
+
+class AdminGuidePublishView(_AdminView):
+    def post(self, request, pk):
+        obj = GuideArticle.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Guide not found.", status_code=404)
+        errors = validate_guide_for_publish(obj)
+        if errors:
+            raise MoyunBusinessException("PUBLISH_VALIDATION_FAILED", "; ".join(errors), status_code=400, extra={"errors": errors})
+        obj.status = CONTENT_STATUS_PUBLISHED
+        obj.unpublish_reason = ""
+        obj.published_at = obj.published_at or timezone.now()
+        obj.save(update_fields=["status", "unpublish_reason", "published_at", "updated_at"])
+        schedule_revalidate(["moyun:guides", f"moyun:guide:{obj.slug}", "moyun:status"])
+        return Response(AdminGuideArticleSerializer(obj).data)
+
+
+class AdminGuideUnpublishView(_AdminView):
+    def post(self, request, pk):
+        reason = (request.data.get("reason") or "").strip()
+        if not reason:
+            raise MoyunBusinessException("REASON_REQUIRED", "Unpublish reason is required.", status_code=400)
+        obj = GuideArticle.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Guide not found.", status_code=404)
+        obj.status = CONTENT_STATUS_UNPUBLISHED
+        obj.unpublish_reason = reason
+        obj.save(update_fields=["status", "unpublish_reason", "updated_at"])
+        schedule_revalidate(["moyun:guides", f"moyun:guide:{obj.slug}", "moyun:status"])
+        return Response(AdminGuideArticleSerializer(obj).data)
+
+
+# --- Wordlists ---
+class AdminWordlistListCreateView(_AdminView):
+    def get(self, request):
+        qs = PresetWordlist.objects.filter(tenant=self.moyun_tenant).order_by("textbook_name", "sort_order")
+        return _paginate(request, qs, lambda wl: AdminPresetWordlistSerializer(wl).data)
+
+    def post(self, request):
+        ser = AdminPresetWordlistSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        chars = list(dict.fromkeys(c for c in ser.validated_data["characters_text"] if not c.isspace()))
+        obj = ser.save(tenant=self.moyun_tenant, unique_char_count=len(chars))
+        schedule_revalidate(["moyun:wordlists"])
+        return Response(AdminPresetWordlistSerializer(obj).data, status=201)
+
+
+class AdminWordlistDetailView(_AdminView):
+    def _get(self, pk):
+        obj = PresetWordlist.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Wordlist not found.", status_code=404)
+        return obj
+
+    def patch(self, request, pk):
+        obj = self._get(pk)
+        ser = AdminPresetWordlistSerializer(obj, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        obj = ser.save()
+        chars = list(dict.fromkeys(c for c in obj.characters_text if not c.isspace()))
+        if obj.unique_char_count != len(chars):
+            obj.unique_char_count = len(chars)
+            obj.save(update_fields=["unique_char_count", "updated_at"])
+        schedule_revalidate(["moyun:wordlists"])
+        return Response(AdminPresetWordlistSerializer(obj).data)
+
+    def delete(self, request, pk):
+        self._get(pk).delete()
+        schedule_revalidate(["moyun:wordlists"])
+        return Response({"deleted": True})
+
+
+class AdminWordlistScanStrokesView(_AdminView):
+    def post(self, request):
+        known = set(
+            HanziEntry.objects.filter(tenant=self.moyun_tenant, stroke_available=True).values_list("char_hans", flat=True)
+        )
+        updated = 0
+        for wl in PresetWordlist.objects.filter(tenant=self.moyun_tenant):
+            chars = list(dict.fromkeys(c for c in wl.characters_text if not c.isspace()))
+            missing = [c for c in chars if c not in known]
+            wl.unique_char_count = len(chars)
+            wl.missing_stroke_chars_json = missing
+            wl.save(update_fields=["unique_char_count", "missing_stroke_chars_json", "updated_at"])
+            updated += 1
+        return Response({"scanned": updated})
+
+
+# --- Ops Monitor (Strictly Read-Only & Masked) ---
+class _OpsView(_AdminView):
+    permission_classes = [IsMoyunOpsViewer]
+
+
+class AdminOpsSamplePacksView(_OpsView):
+    def get(self, request):
+        qs = SamplePackRequest.objects.filter(tenant=self.moyun_tenant).order_by("-created_at")
+        return _paginate(
+            request,
+            qs,
+            lambda s: {
+                "id": str(s.id),
+                "masked_email": mask_email(s.email),
+                "pack_name": s.pack_name,
+                "status": s.status,
+                "download_count": s.download_count,
+                "created_at": s.created_at.isoformat().replace("+00:00", "Z"),
+            },
+        )
+
+
+class AdminOpsExportsView(_OpsView):
+    def get(self, request):
+        qs = DataExportRequest.objects.filter(tenant=self.moyun_tenant).select_related("member").order_by("-created_at")
+        return _paginate(
+            request,
+            qs,
+            lambda e: {
+                "id": str(e.id),
+                "masked_email": mask_email(e.member.email if e.member else ""),
+                "status": e.status,
+                "zip_size_bytes": e.zip_size_bytes,
+                "error_message": e.error_message[:200],
+                "created_at": e.created_at.isoformat().replace("+00:00", "Z"),
+            },
+        )
+
+
+class AdminOpsDeletionsView(_OpsView):
+    def get(self, request):
+        qs = AccountDeletionRequest.objects.filter(tenant=self.moyun_tenant).order_by("-created_at")
+        return _paginate(
+            request,
+            qs,
+            lambda d: {
+                "id": str(d.id),
+                "status": d.status,
+                "retry_count": d.retry_count,
+                "scheduled_execute_at": d.scheduled_execute_at.isoformat().replace("+00:00", "Z") if d.scheduled_execute_at else None,
+                "completed_at": d.completed_at.isoformat().replace("+00:00", "Z") if d.completed_at else None,
+                "failure_reason": d.failure_reason[:200],
+                "created_at": d.created_at.isoformat().replace("+00:00", "Z"),
+            },
+        )
+
+
+class AdminOpsQuarantineLogsView(_OpsView):
+    def get(self, request):
+        q_root = os.path.join(private_root(), "quarantine")
+        entries = []
+        if os.path.isdir(q_root):
+            for name in sorted(os.listdir(q_root)):
+                mp = os.path.join(q_root, name, "manifest.json")
+                if os.path.isfile(mp):
+                    with open(mp, "r", encoding="utf-8") as fh:
+                        m = json.load(fh)
+                    entries.append({
+                        "deletion_id": m.get("deletion_id", name),
+                        "state": m.get("state", "unknown"),
+                        "move_count": len(m.get("moves") or []),
+                        "created_at": m.get("created_at"),
+                    })
+        return _paginate(request, entries, lambda item: item)

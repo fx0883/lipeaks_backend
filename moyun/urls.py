@@ -49,3 +49,36 @@ urlpatterns = [
     path("privacy/delete/cancel/", privacy.PrivacyDeleteCancelView.as_view(), name="privacy-delete-cancel"),
     path("privacy/delete/retry/", privacy.PrivacyDeleteRetryView.as_view(), name="privacy-delete-retry"),
 ]
+
+from moyun.views import admin as moyun_admin
+
+urlpatterns += [
+    path("admin/works/", moyun_admin.AdminWorkListCreateView.as_view(), name="admin-work-list"),
+    path("admin/works/<uuid:pk>/", moyun_admin.AdminWorkDetailView.as_view(), name="admin-work-detail"),
+    path("admin/works/<uuid:pk>/validate/", moyun_admin.AdminWorkValidateView.as_view(), name="admin-work-validate"),
+    path("admin/works/<uuid:pk>/publish/", moyun_admin.AdminWorkPublishView.as_view(), name="admin-work-publish"),
+    path("admin/works/<uuid:pk>/unpublish/", moyun_admin.AdminWorkUnpublishView.as_view(), name="admin-work-unpublish"),
+    path("admin/works/<uuid:pk>/upload-media/", moyun_admin.AdminWorkUploadMediaView.as_view(), name="admin-work-upload-media"),
+    path("admin/hanzi/", moyun_admin.AdminHanziListCreateView.as_view(), name="admin-hanzi-list"),
+    path("admin/hanzi/<uuid:pk>/", moyun_admin.AdminHanziDetailView.as_view(), name="admin-hanzi-detail"),
+    path("admin/hanzi/<uuid:pk>/publish/", moyun_admin.AdminHanziPublishView.as_view(), name="admin-hanzi-publish"),
+    path("admin/hanzi/<uuid:pk>/unpublish/", moyun_admin.AdminHanziUnpublishView.as_view(), name="admin-hanzi-unpublish"),
+    path("admin/zhuyin-lexicon/", moyun_admin.AdminZhuyinListCreateView.as_view(), name="admin-zhuyin-list"),
+    path("admin/zhuyin-lexicon/<uuid:pk>/", moyun_admin.AdminZhuyinDetailView.as_view(), name="admin-zhuyin-detail"),
+    path("admin/zhuyin-lexicon/export-snapshot/", moyun_admin.AdminZhuyinExportSnapshotView.as_view(), name="admin-zhuyin-export"),
+    path("admin/daily-poems/", moyun_admin.AdminDailyPoemListCreateView.as_view(), name="admin-daily-poem-list"),
+    path("admin/daily-poems/<uuid:pk>/", moyun_admin.AdminDailyPoemDetailView.as_view(), name="admin-daily-poem-detail"),
+    path("admin/daily-poems/<uuid:pk>/publish/", moyun_admin.AdminDailyPoemPublishView.as_view(), name="admin-daily-poem-publish"),
+    path("admin/daily-poems/<uuid:pk>/unpublish/", moyun_admin.AdminDailyPoemUnpublishView.as_view(), name="admin-daily-poem-unpublish"),
+    path("admin/guides/", moyun_admin.AdminGuideListCreateView.as_view(), name="admin-guide-list"),
+    path("admin/guides/<uuid:pk>/", moyun_admin.AdminGuideDetailView.as_view(), name="admin-guide-detail"),
+    path("admin/guides/<uuid:pk>/publish/", moyun_admin.AdminGuidePublishView.as_view(), name="admin-guide-publish"),
+    path("admin/guides/<uuid:pk>/unpublish/", moyun_admin.AdminGuideUnpublishView.as_view(), name="admin-guide-unpublish"),
+    path("admin/wordlists/", moyun_admin.AdminWordlistListCreateView.as_view(), name="admin-wordlist-list"),
+    path("admin/wordlists/<uuid:pk>/", moyun_admin.AdminWordlistDetailView.as_view(), name="admin-wordlist-detail"),
+    path("admin/wordlists/scan-strokes/", moyun_admin.AdminWordlistScanStrokesView.as_view(), name="admin-wordlist-scan"),
+    path("admin/ops/sample-packs/", moyun_admin.AdminOpsSamplePacksView.as_view(), name="admin-ops-sample-packs"),
+    path("admin/ops/exports/", moyun_admin.AdminOpsExportsView.as_view(), name="admin-ops-exports"),
+    path("admin/ops/deletions/", moyun_admin.AdminOpsDeletionsView.as_view(), name="admin-ops-deletions"),
+    path("admin/ops/quarantine-logs/", moyun_admin.AdminOpsQuarantineLogsView.as_view(), name="admin-ops-quarantine"),
+]
