@@ -1,0 +1,111 @@
+from django.conf import settings
+from django.core.management.base import BaseCommand
+from applications.models import Application
+from common.models import Config
+from menus.models import Menu
+from moyun.services.tenant import invalidate_moyun_tenant_cache
+from tenants.models import Tenant, TenantQuota
+
+MOYUN_MENUS = [
+    ("moyun_works", "MoyunWorks", "/moyun/works", "/src/views/moyun/works/index.vue", "精读管理", 10, True, None),
+    ("moyun_works_editor", "MoyunWorksEditor", "/moyun/works/editor", "/src/views/moyun/works/editor.vue", "精读编辑器", 11, False, "/moyun/works"),
+    ("moyun_hanzi", "MoyunHanzi", "/moyun/hanzi", "/src/views/moyun/hanzi/index.vue", "汉字专论", 20, True, None),
+    ("moyun_daily_poems", "MoyunDailyPoems", "/moyun/daily-poems", "/src/views/moyun/daily-poems/index.vue", "每日诗签", 30, True, None),
+    ("moyun_guides", "MoyunGuides", "/moyun/guides", "/src/views/moyun/guides/index.vue", "指南管理", 40, True, None),
+    ("moyun_wordlists", "MoyunWordlists", "/moyun/wordlists", "/src/views/moyun/wordlists/index.vue", "预置词表", 50, True, None),
+    ("moyun_ops_monitor", "MoyunOpsMonitor", "/moyun/ops-monitor", "/src/views/moyun/ops-monitor/index.vue", "运维监控", 60, True, None),
+]
+
+
+def _moyun_route_tree() -> dict:
+    return {
+        "path": "/moyun",
+        "name": "Moyun",
+        "component": "/src/layout/index.vue",
+        "redirect": "/moyun/works",
+        "meta": {"title": "墨韵文心", "icon": "ep:reading", "rank": 60, "showLink": True},
+        "children": [
+            {
+                "path": path,
+                "name": name,
+                "component": comp,
+                "meta": {
+                    "title": title,
+                    "rank": rank,
+                    "showLink": show_link,
+                    **({"activePath": active_path} if active_path else {}),
+                },
+            }
+            for _code, name, path, comp, title, rank, show_link, active_path in MOYUN_MENUS
+        ],
+    }
+
+
+class Command(BaseCommand):
+    help = "Idempotently initialize MOYUN tenant, quota, application, and admin menus."
+
+    def handle(self, *args, **options):
+        tenant, _ = Tenant.objects.update_or_create(
+            code=settings.MOYUN_TENANT_CODE,
+            defaults={"name": "墨韵文心", "status": "active", "is_deleted": False},
+        )
+        quota, _ = TenantQuota.objects.get_or_create(tenant=tenant)
+        quota.max_users = 1000000
+        quota.max_storage_mb = 102400
+        quota.save(update_fields=["max_users", "max_storage_mb", "updated_at"])
+        invalidate_moyun_tenant_cache()
+
+        Application.original_objects.update_or_create(
+            tenant=tenant,
+            code=settings.MOYUN_APP_CODE,
+            defaults={"name": "MOYUN Web", "status": "active", "is_active": True, "is_deleted": False},
+        )
+
+        root, _ = Menu.objects.update_or_create(
+            code="moyun_root",
+            defaults={
+                "name": "Moyun",
+                "path": "/moyun",
+                "component": "/src/layout/index.vue",
+                "redirect": "/moyun/works",
+                "title": "墨韵文心",
+                "icon": "ep:reading",
+                "rank": 60,
+                "show_link": True,
+                "is_active": True,
+                "parent": None,
+            },
+        )
+        for code, name, path, comp, title, rank, show_link, active_path in MOYUN_MENUS:
+            Menu.objects.update_or_create(
+                code=code,
+                defaults={
+                    "name": name,
+                    "path": path,
+                    "component": comp,
+                    "title": title,
+                    "rank": rank,
+                    "show_link": show_link,
+                    "active_path": active_path,
+                    "parent": root,
+                    "is_active": True,
+                },
+            )
+
+        cfg = Config.objects.filter(key="super_admin_menu", is_active=True).first()
+        if cfg and isinstance(cfg.value, list):
+            tree = _moyun_route_tree()
+            updated = False
+            new_routes = []
+            for item in cfg.value:
+                if item.get("path") == "/moyun":
+                    new_routes.append(tree)
+                    updated = True
+                else:
+                    new_routes.append(item)
+            if not updated:
+                new_routes.append(tree)
+            cfg.value = new_routes
+            cfg.save(update_fields=["value", "updated_at"])
+
+        self.stdout.write(self.style.SUCCESS(f"Initialized MOYUN tenant ({tenant.id}), app, and menus."))
