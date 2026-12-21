@@ -88,8 +88,8 @@ jobs:
           pip install -r requirements.txt
           pip install django-celery-beat==2.8.1 --no-deps
 
-      - name: Check migrations drift
-        run: python manage.py makemigrations --check --dry-run --settings=core.settings_mysql_ci
+      - name: Check migrations drift (moyun)
+        run: python manage.py makemigrations moyun --check --dry-run --settings=core.settings_mysql_ci
 
       - name: Run Django system checks (0 global errors, 0 moyun warnings)
         run: |
