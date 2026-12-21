@@ -3,35 +3,28 @@ x-backend-env: &backend-env
   CELERY_ENABLED: "true"
   DB_HOST: ${DB_HOST:-db}
   DB_PORT: ${DB_PORT:-3306}
-  DB_NAME: ${DB_NAME:-lipeaks}
+  DB_NAME: ${DB_NAME:-multi_tenant_db}
   DB_USER: ${DB_USER:-root}
   DB_PASSWORD: ${DB_PASSWORD:-}
-  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/1}
   CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
   CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
   MOYUN_WEB_URL: ${MOYUN_WEB_URL:-https://moyun.cloud}
-  MOYUN_WEB_INTERNAL_URL: ${MOYUN_WEB_INTERNAL_URL:-http://moyun-web:3000}
+  MOYUN_WEB_INTERNAL_URL: ${MOYUN_WEB_INTERNAL_URL:-http://lipeaks_moyun_web:3000}
   MOYUN_ALLOWED_ORIGINS: ${MOYUN_ALLOWED_ORIGINS:-https://moyun.cloud,https://www.moyun.cloud,https://admin.lipeaks.cloud}
   MOYUN_PUBLIC_MEDIA_ORIGIN: ${MOYUN_PUBLIC_MEDIA_ORIGIN:-https://api.lipeaks.cloud}
   MOYUN_TOKEN_PEPPER: ${MOYUN_TOKEN_PEPPER}
   MOYUN_REVALIDATE_SECRET: ${MOYUN_REVALIDATE_SECRET}
   MOYUN_PRIVATE_MEDIA_ROOT: /app/media_private/moyun
-  MOYUN_USE_ACCEL_REDIRECT: "True"
+  MOYUN_USE_ACCEL_REDIRECT: ${MOYUN_USE_ACCEL_REDIRECT:-True}
 
+# Companion stack attached to the existing /opt/lipeaks docker-compose topology
+# (reuses existing lipeaks_mysql `db`, lipeaks_redis `redis`, and lipeaks_backend `backend`).
 services:
-  lipeaks-backend:
-    build: .
-    env_file:
-      - path: .env
-        required: false
-    command: gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120
-    environment: *backend-env
-    volumes:
-      - moyun_media_public:/app/media/moyun/public
-      - moyun_media_private:/app/media_private/moyun
-
   celery-worker:
     build: .
+    container_name: moyun_celery_worker
+    restart: unless-stopped
     # Override entrypoint.sh so worker does NOT race migrate/collectstatic/superuser creation
     entrypoint: []
     env_file:
@@ -40,15 +33,16 @@ services:
     command: celery -A core worker --loglevel=info --concurrency=2
     environment: *backend-env
     volumes:
-      - moyun_media_public:/app/media/moyun/public
-      - moyun_media_private:/app/media_private/moyun
-    depends_on:
-      - lipeaks-backend
+      - ./media:/app/media
+      - ./media_private/moyun:/app/media_private/moyun
+    networks:
+      - lipeaks_default
 
   celery-beat:
     build: .
-    # Uses default PersistentScheduler (schedule file stored on celerybeat_data volume);
-    # django-celery-beat is optional if switching to DatabaseScheduler later.
+    container_name: moyun_celery_beat
+    restart: unless-stopped
+    # Uses default PersistentScheduler (schedule file stored on moyun_celerybeat_data volume)
     entrypoint: []
     env_file:
       - path: .env
@@ -57,19 +51,25 @@ services:
     environment: *backend-env
     volumes:
       - moyun_celerybeat_data:/var/lib/celerybeat
-    depends_on:
-      - lipeaks-backend
+    networks:
+      - lipeaks_default
 
   moyun-nginx-internal:
     image: nginx:1.27-alpine
+    container_name: moyun_nginx_internal
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./deploy/nginx-moyun-internal.conf:/etc/nginx/conf.d/default.conf:ro
-      - moyun_media_public:/app/media/moyun/public:ro
-      - moyun_media_private:/app/media_private/moyun:ro
-    depends_on:
-      - lipeaks-backend
+      - ./media/moyun/public:/app/media/moyun/public:ro
+      - ./media_private/moyun:/app/media_private/moyun:ro
+    networks:
+      - lipeaks_default
 
 volumes:
-  moyun_media_public:
-  moyun_media_private:
   moyun_celerybeat_data:
+
+networks:
+  lipeaks_default:
+    external: true
