@@ -4,10 +4,12 @@
 """
 
 import json
+import logging
 import re
 from typing import Any
 
 _MOYUN_DOWNLOAD_PATH_RE = re.compile(r"^(/api/v1/moyun/sample-packs/download/)[^/]+(/.*)?$")
+_MOYUN_DOWNLOAD_TEXT_RE = re.compile(r"(/api/v1/moyun/sample-packs/download/)[^/\s'\"?]+")
 
 
 def sanitize_moyun_path(path: str) -> str:
@@ -15,6 +17,32 @@ def sanitize_moyun_path(path: str) -> str:
     if not path or not path.startswith("/api/v1/moyun/"):
         return path
     return _MOYUN_DOWNLOAD_PATH_RE.sub(r"\1<redacted>\2", path)
+
+
+def sanitize_moyun_text(text: str) -> str:
+    """脱敏任意日志文本中出现的 MOYUN 样例包下载一次性令牌"""
+    if not text or "/api/v1/moyun/sample-packs/download/" not in text:
+        return text
+    return _MOYUN_DOWNLOAD_TEXT_RE.sub(r"\1<redacted>", text)
+
+
+class MoyunPathSanitizeFilter(logging.Filter):
+    """Logging filter that redacts MOYUN sample-pack download tokens on django.request records."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = sanitize_moyun_text(record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                sanitize_moyun_text(arg) if isinstance(arg, str) else arg
+                for arg in record.args
+            )
+        elif isinstance(record.args, dict):
+            record.args = {
+                k: (sanitize_moyun_text(v) if isinstance(v, str) else v)
+                for k, v in record.args.items()
+            }
+        return True
 
 # 明确的直接凭证敏感键（全小写精确匹配）
 DIRECT_SENSITIVE_KEYS = {

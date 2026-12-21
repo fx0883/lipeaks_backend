@@ -160,3 +160,39 @@ def test_app_admin_route_allowlist_excludes_ops_monitor():
     assert is_route_allowed_for_app_admin({"path": "/moyun/works", "name": "MoyunWorks"}) is True
     assert is_route_allowed_for_app_admin({"path": "/moyun/ops-monitor", "name": "MoyunOpsMonitor"}) is False
     assert is_route_allowed_for_app_admin({"path": "/system/users", "name": "SystemUsers"}) is False
+
+
+def test_moyun_path_sanitize_filter_redacts_django_request_record():
+    from common.utils.sensitive import MoyunPathSanitizeFilter
+
+    filt = MoyunPathSanitizeFilter()
+    rec = logging.LogRecord(
+        name="django.request",
+        level=logging.WARNING,
+        pathname=__file__,
+        lineno=1,
+        msg="Not Found: %s",
+        args=("/api/v1/moyun/sample-packs/download/RAW_SECRET_TOKEN/",),
+        exc_info=None,
+    )
+    assert filt.filter(rec) is True
+    rendered = rec.getMessage()
+    assert "RAW_SECRET_TOKEN" not in rendered
+    assert "/api/v1/moyun/sample-packs/download/<redacted>/" in rendered
+
+
+@pytest.mark.django_db
+@override_settings(API_LOG_SYNC=True)
+def test_sync_logging_middleware_does_not_poison_atomic_transaction():
+    from django.db import connection, transaction
+
+    rf = RequestFactory()
+    mw = EnhancedAPILoggingMiddleware(lambda req: HttpResponse('{"ok": true}', content_type="application/json"))
+    with transaction.atomic():
+        req1 = rf.get("/api/v1/moyun/works/")
+        mw(req1)
+        assert connection.needs_rollback is False
+        req2 = rf.get("/api/v1/moyun/guides/")
+        mw(req2)
+        assert connection.needs_rollback is False
+        assert APILog.original_objects.count() >= 2

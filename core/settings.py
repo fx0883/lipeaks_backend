@@ -561,6 +561,11 @@ def get_log_filename(base_name):
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'filters': {
+        'moyun_path_sanitize': {
+            '()': 'common.utils.sensitive.MoyunPathSanitizeFilter',
+        },
+    },
     'formatters': {
         'verbose': {
             'format': '{levelname} {asctime} {module} {message}',
@@ -596,6 +601,12 @@ LOGGING = {
         'django': {
             # 根据LOG_TO_CONSOLE环境变量决定日志输出方式
             'handlers': ['console'] if LOG_TO_CONSOLE else ['file', 'error_file'],
+            'level': 'INFO',
+            'propagate': True,
+        },
+        'django.request': {
+            'handlers': [],
+            'filters': ['moyun_path_sanitize'],
             'level': 'INFO',
             'propagate': True,
         },

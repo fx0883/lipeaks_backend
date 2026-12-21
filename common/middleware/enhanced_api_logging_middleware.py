@@ -11,7 +11,7 @@ import concurrent.futures
 import atexit
 from datetime import datetime
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 from django.utils.deprecation import MiddlewareMixin
 from django.urls import resolve
 from django.db.models import F
@@ -67,13 +67,20 @@ _log_executor = concurrent.futures.ThreadPoolExecutor(
 atexit.register(lambda: _log_executor.shutdown(wait=False))
 
 
-def _do_save_log_entry(log_data):
+def _do_save_log_entry(log_data, close_connection=True):
     """
-    后台线程执行的物理写库操作，显式管理数据库连接
+    物理写库保存 API 日志。
+    - 后台线程模式 (close_connection=True)：显式回收线程数据库连接，防止连接池泄漏。
+    - 同步模式 (close_connection=False)：复用调用方连接，避免在 atomic/请求生命周期内调用
+      connection.close() 导致 Django 将连接标记为 needs_rollback=True 并抛出 TransactionManagementError。
     """
     try:
+        if not close_connection and connection.needs_rollback:
+            logger.warning("当前数据库连接处于回滚状态，跳过同步写入API日志")
+            return
+
         from common.models import APILog
-        
+
         sanitized_path = log_data.get('request_path') or ''
         log_entry = APILog(
             user_id=None if log_data.get('is_member') else log_data.get('user_id'),
@@ -91,13 +98,18 @@ def _do_save_log_entry(log_data):
             response_body=_redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('response_body'))),
             error_message=log_data.get('error_message')
         )
-        log_entry.save()
+        if not close_connection and connection.in_atomic_block:
+            with transaction.atomic():
+                log_entry.save()
+        else:
+            log_entry.save()
     except Exception as e:
         logger.error(f"保存API日志失败: {str(e)}")
         logger.error(traceback.format_exc())
     finally:
-        # 确保子线程数据库连接被正确回收，防止连接池泄漏
-        connection.close()
+        # 仅在后台独立线程中回收数据库连接，避免破坏调用方事务上下文
+        if close_connection:
+            connection.close()
 
 
 class EnhancedAPILoggingMiddleware(MiddlewareMixin):
@@ -312,9 +324,9 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
         Returns:
             None
         """
-        # 测试环境或配置要求同步执行
+        # 测试环境或配置要求同步执行（不关闭调用方连接，避免破坏 atomic 事务）
         if getattr(settings, 'API_LOG_SYNC', False):
-            _do_save_log_entry(log_data)
+            _do_save_log_entry(log_data, close_connection=False)
             return
 
         # 生产/正常运行环境：非阻塞异步提交到工作线程池
