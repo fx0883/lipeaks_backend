@@ -48,7 +48,11 @@ def test_init_moyun_idempotent_and_merges_super_admin_menu():
 
 @pytest.mark.django_db
 def test_seed_moyun_demo_and_cleanup_tasks(tmp_path):
-    with override_settings(MEDIA_ROOT=str(tmp_path / "pub"), MOYUN_PRIVATE_MEDIA_ROOT=str(tmp_path / "priv")):
+    with override_settings(
+        MEDIA_ROOT=str(tmp_path / "pub"),
+        MOYUN_PRIVATE_MEDIA_ROOT=str(tmp_path / "priv"),
+        MOYUN_ALLOW_PILLOW_PDF_FALLBACK=True,
+    ):
         call_command("init_moyun")
         call_command("seed_moyun_demo")
         assert ReadingWork.objects.filter(channel="poetry", status="published").count() >= 5

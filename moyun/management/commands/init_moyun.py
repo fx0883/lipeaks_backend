@@ -9,6 +9,9 @@ from tenants.models import Tenant, TenantQuota
 MOYUN_MENUS = [
     ("moyun_works", "MoyunWorks", "/moyun/works", "/src/views/moyun/works/index.vue", "精读管理", 10, True, None),
     ("moyun_works_editor", "MoyunWorksEditor", "/moyun/works/editor", "/src/views/moyun/works/editor.vue", "精读编辑器", 11, False, "/moyun/works"),
+    ("moyun_course_levels", "MoyunCourseLevels", "/moyun/course-levels", "/src/views/moyun/course-levels/index.vue", "课程等级", 15, True, None),
+    ("moyun_course_lessons", "MoyunCourseLessons", "/moyun/course-lessons", "/src/views/moyun/course-lessons/index.vue", "课程课节", 16, True, None),
+    ("moyun_course_lessons_editor", "MoyunCourseLessonsEditor", "/moyun/course-lessons/editor", "/src/views/moyun/course-lessons/editor.vue", "课节编辑器", 17, False, "/moyun/course-lessons"),
     ("moyun_hanzi", "MoyunHanzi", "/moyun/hanzi", "/src/views/moyun/hanzi/index.vue", "汉字专论", 20, True, None),
     ("moyun_daily_poems", "MoyunDailyPoems", "/moyun/daily-poems", "/src/views/moyun/daily-poems/index.vue", "每日诗签", 30, True, None),
     ("moyun_guides", "MoyunGuides", "/moyun/guides", "/src/views/moyun/guides/index.vue", "指南管理", 40, True, None),
@@ -43,6 +46,13 @@ def _moyun_route_tree() -> dict:
 
 class Command(BaseCommand):
     help = "Idempotently initialize MOYUN tenant, quota, application, and admin menus."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--grant-existing-app-admins",
+            action="store_true",
+            help="Grant non-ops MOYUN menus via UserMenu to existing tenant_owner/app-admin users.",
+        )
 
     def handle(self, *args, **options):
         tenant, _ = Tenant.objects.update_or_create(
@@ -107,5 +117,35 @@ class Command(BaseCommand):
                 new_routes.append(tree)
             cfg.value = new_routes
             cfg.save(update_fields=["value", "updated_at"])
+
+        if options.get("grant_existing_app_admins"):
+            from menus.models import UserMenu
+            from users.models import User
+            grant_menus = list(
+                Menu.objects.filter(
+                    code__in=[
+                        "moyun_root",
+                        "moyun_works",
+                        "moyun_works_editor",
+                        "moyun_course_levels",
+                        "moyun_course_lessons",
+                        "moyun_course_lessons_editor",
+                        "moyun_hanzi",
+                        "moyun_daily_poems",
+                        "moyun_guides",
+                        "moyun_wordlists",
+                    ]
+                )
+            )
+            admins = User.objects.filter(tenant=tenant, is_active=True, is_deleted=False, is_tenant_admin=True)
+            granted = 0
+            for u in admins:
+                if getattr(u, "is_super_admin", False):
+                    continue
+                for m in grant_menus:
+                    _, created = UserMenu.objects.get_or_create(user=u, menu=m)
+                    if created:
+                        granted += 1
+            self.stdout.write(f"Granted {granted} UserMenu links to existing app admins.")
 
         self.stdout.write(self.style.SUCCESS(f"Initialized MOYUN tenant ({tenant.id}), app, and menus."))

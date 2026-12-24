@@ -924,4 +924,13 @@ MOYUN_REFRESH_TOKEN_TTL_SECONDS = int(os.getenv('MOYUN_REFRESH_TOKEN_TTL_SECONDS
 MOYUN_UPLOAD_MAX_BYTES = 50 * 1024 * 1024
 MOYUN_ADMIN_AUDIO_MAX_BYTES = 25 * 1024 * 1024
 MOYUN_ADMIN_PDF_MAX_BYTES = 20 * 1024 * 1024
+MOYUN_PDF_FONTS_DIR = os.getenv('MOYUN_PDF_FONTS_DIR', '')
+MOYUN_ALLOW_PILLOW_PDF_FALLBACK = os.getenv('MOYUN_ALLOW_PILLOW_PDF_FALLBACK', 'false').lower() == 'true'
+
+# MiniMax T2A V2 TTS Configuration (backend-only; never exposed to frontend)
+MINIMAX_API_KEY = os.getenv('MINIMAX_API_KEY', '')
+MINIMAX_API_URL = os.getenv('MINIMAX_API_URL', 'https://api.minimaxi.com/v1/t2a_v2')
+MINIMAX_MODEL = os.getenv('MINIMAX_MODEL', 'speech-2.8-hd')
+MINIMAX_DEFAULT_VOICE_POETRY = os.getenv('MINIMAX_DEFAULT_VOICE_POETRY', 'Chinese (Mandarin)_Lyrical_Voice')
+MINIMAX_DEFAULT_VOICE_MENGXUE = os.getenv('MINIMAX_DEFAULT_VOICE_MENGXUE', 'Chinese (Mandarin)_Gentleman')
 

@@ -10,6 +10,13 @@ from .auth import MagicLoginToken, MoyunMemberProfile
 from .sample_pack import SamplePackRequest
 from .worksheet import WorksheetFile, WorksheetRecord, WorksheetUploadSession
 from .privacy import AccountDeletionRequest, DataExportRequest
+from .course import (
+    CourseLesson,
+    CourseLevel,
+    CourseProgress,
+    HskSyllabusItem,
+    PinyinAudioClip,
+)
 
 __all__ = [
     "HanziEntry",
@@ -26,4 +33,9 @@ __all__ = [
     "WorksheetFile",
     "DataExportRequest",
     "AccountDeletionRequest",
+    "CourseLevel",
+    "CourseLesson",
+    "HskSyllabusItem",
+    "CourseProgress",
+    "PinyinAudioClip",
 ]

@@ -42,14 +42,17 @@ from moyun.services.publish_validator import (
     validate_work_for_publish,
 )
 from moyun.services.revalidate import schedule_revalidate
+from django.http import FileResponse
 from moyun.services.storage import (
     demote_work_media_to_staging,
     private_root,
     promote_work_media_to_public,
     remove_dir_safe,
     resolve_private_path,
+    resolve_public_path,
     verify_pdf_magic,
 )
+from moyun.services.tts_service import RECOMMENDED_VOICES, default_voice_for_work, generate_work_tts
 
 _OPS_PATH_RE = re.compile(r"(?:/[A-Za-z0-9_.\-]+){2,}|(?:worksheets|exports|quarantine|admin_staging|uploads_staging|sample_packs)/\S+")
 
@@ -193,7 +196,12 @@ class AdminWorkUnpublishView(_AdminView):
             work.unpublish_reason = reason
             work.save(update_fields=["status", "unpublish_reason", "updated_at"])
             demote_work_media_to_staging(work)
-            schedule_revalidate(["moyun:works", f"moyun:work:{work.channel}:{work.slug}", "moyun:daily-poem", "moyun:status"])
+            tags = ["moyun:works", f"moyun:work:{work.channel}:{work.slug}", "moyun:daily-poem", "moyun:status"]
+            linked_lv_slugs = list(work.linked_course_lessons.values_list("level__slug", flat=True).distinct())
+            if linked_lv_slugs:
+                tags.append("moyun:courses")
+                tags.extend(f"moyun:course-level:{s}" for s in linked_lv_slugs)
+            schedule_revalidate(tags)
         return Response(AdminReadingWorkSerializer(work).data)
 
 
@@ -245,6 +253,68 @@ class AdminWorkUploadMediaView(_AdminView):
         setattr(work, attr, rel_staging)
         work.save(update_fields=[attr, "updated_at"])
         return Response({"kind": kind, "storage_path": rel_staging, "size_bytes": f.size})
+
+
+class AdminWorkGenerateTtsView(_AdminView):
+    def post(self, request, pk):
+        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not work:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        if work.status == CONTENT_STATUS_PUBLISHED:
+            raise MoyunBusinessException(
+                "WORK_PUBLISHED_LOCKED",
+                "Unpublish this work before regenerating its audio tracks.",
+                status_code=409,
+            )
+        voice_id = (request.data.get("voice_id") or "").strip() or default_voice_for_work(work)
+        pronunciation_dict = request.data.get("pronunciation_dict")
+        if pronunciation_dict is not None and not isinstance(pronunciation_dict, list):
+            raise MoyunBusinessException("INVALID_PRONUNCIATION_DICT", "pronunciation_dict must be a list of strings.", status_code=400)
+        try:
+            summary = generate_work_tts(
+                work,
+                voice_id=voice_id,
+                speeds=("normal", "slow"),
+                pronunciation_dict=pronunciation_dict,
+                promote_if_published=False,
+            )
+        except ValueError as exc:
+            raise MoyunBusinessException("TTS_INVALID_INPUT", str(exc), status_code=400)
+        except Exception as exc:
+            raise MoyunBusinessException("TTS_GENERATION_FAILED", str(exc), status_code=502)
+        payload = AdminReadingWorkSerializer(work).data
+        payload["tts_summary"] = summary
+        payload["recommended_voices"] = RECOMMENDED_VOICES
+        return Response(payload)
+
+
+class AdminWorkMediaPreviewView(_AdminView):
+    def get(self, request, pk, kind):
+        if kind not in ("audio-normal", "audio-slow"):
+            raise MoyunBusinessException("INVALID_MEDIA_KIND", "Preview supports audio-normal or audio-slow.", status_code=400)
+        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not work:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        attr, _ = _MEDIA_KIND_ATTR[kind]
+        rel = getattr(work, attr) or ""
+        if not rel:
+            raise MoyunBusinessException("MEDIA_NOT_FOUND", "Audio asset not generated yet.", status_code=404)
+        try:
+            if rel.startswith("admin_staging/"):
+                abs_path = resolve_private_path(rel)
+            elif rel.startswith(f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/"):
+                abs_path = resolve_public_path(rel[len(settings.MOYUN_PUBLIC_MEDIA_SUBDIR) + 1:])
+            else:
+                raise MoyunBusinessException("MEDIA_NOT_FOUND", "Audio asset path is invalid.", status_code=404)
+        except ValueError:
+            raise MoyunBusinessException("MEDIA_NOT_FOUND", "Audio asset path is invalid.", status_code=404)
+        if not os.path.isfile(abs_path):
+            raise MoyunBusinessException("MEDIA_NOT_FOUND", "Audio file missing on disk.", status_code=404)
+        content_type = "audio/mp4" if abs_path.lower().endswith(".m4a") else "audio/mpeg"
+        resp = FileResponse(open(abs_path, "rb"), content_type=content_type)
+        resp["Cache-Control"] = "private, no-store"
+        resp["X-Content-Type-Options"] = "nosniff"
+        return resp
 
 
 # --- Hanzi & Zhuyin ---
@@ -332,7 +402,12 @@ class AdminHanziUnpublishView(_AdminView):
         obj.status = CONTENT_STATUS_UNPUBLISHED
         obj.unpublish_reason = reason
         obj.save(update_fields=["status", "unpublish_reason", "updated_at"])
-        schedule_revalidate(["moyun:hanzi", f"moyun:hanzi:u{obj.codepoint_hex}", "moyun:works", "moyun:status"])
+        tags = ["moyun:hanzi", f"moyun:hanzi:u{obj.codepoint_hex}", "moyun:works", "moyun:status"]
+        linked_lv_slugs = list(obj.linked_course_lessons.values_list("level__slug", flat=True).distinct())
+        if linked_lv_slugs:
+            tags.append("moyun:courses")
+            tags.extend(f"moyun:course-level:{s}" for s in linked_lv_slugs)
+        schedule_revalidate(tags)
         return Response(AdminHanziEntrySerializer(obj).data)
 
 

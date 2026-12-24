@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from moyun.constants import HANZI_LOOKUP_MAX_CHARS, PDF_VARIANTS
 from moyun.exceptions import MoyunBusinessException
 from moyun.mixins import MoyunBinaryResponseMixin, MoyunTenantMixin
-from moyun.models import DailyPoemCard, GuideArticle, HanziEntry, PresetWordlist, ReadingWork, ZhuyinLexiconEntry
+from moyun.models import CourseLevel, DailyPoemCard, GuideArticle, HanziEntry, PresetWordlist, ReadingWork, ZhuyinLexiconEntry
 from moyun.serializers.public import (
     GuideDetailSerializer,
     GuideListSerializer,
@@ -31,6 +31,7 @@ class _PublicView(MoyunTenantMixin, APIView):
 
 def _alternatives(tenant) -> list[dict]:
     return [
+        {"title": "Courses", "href": "/courses/"},
         {"title": "Poems", "href": "/poetry/"},
         {"title": "Primers", "href": "/mengxue/"},
         {"title": "Characters", "href": "/hanzi/"},
@@ -41,6 +42,19 @@ def _alternatives(tenant) -> list[dict]:
 def _resolve_status_for_path(tenant, path: str) -> dict:
     norm = "/" + path.strip("/") + "/" if path.strip("/") else "/"
     parts = [p for p in norm.split("/") if p]
+    if len(parts) == 2 and parts[0] == "courses" and parts[1] != "pinyin":
+        lv = CourseLevel.objects.filter(tenant=tenant, slug=parts[1]).only("status", "unpublish_reason").first()
+        if not lv:
+            return {"status": "not_found"}
+        if lv.status == "unpublished":
+            return {"status": "unpublished", "unpublish_reason": lv.unpublish_reason, "alternatives": _alternatives(tenant)}
+        return {"status": lv.status}
+    if len(parts) == 3 and parts[0] == "courses" and parts[1] != "pinyin":
+        from moyun.views.course import resolve_course_lesson_visibility
+        _lesson, vis, reason = resolve_course_lesson_visibility(tenant, parts[1], parts[2])
+        if vis == "unpublished":
+            return {"status": "unpublished", "unpublish_reason": reason, "alternatives": _alternatives(tenant)}
+        return {"status": "published" if vis == "published" else "not_found"}
     obj = None
     if len(parts) == 2 and parts[0] == "poetry":
         obj = ReadingWork.objects.filter(tenant=tenant, channel="poetry", slug=parts[1]).only("status", "unpublish_reason").first()

@@ -110,3 +110,11 @@ class LookupIPThrottle(_BaseKeyThrottle):
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+
+class CourseProgressThrottle(_BaseKeyThrottle):
+    scope = "moyun_course_progress"
+    rate = "60/m"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": str(request.user.pk)}

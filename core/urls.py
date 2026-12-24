@@ -2,10 +2,12 @@
 URL Configuration
 """
 import logging
+import re
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
+from core.media_serve import serve_media_with_range
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from drf_spectacular.utils import extend_schema
 from rest_framework.renderers import JSONRenderer
@@ -154,7 +156,14 @@ urlpatterns = [
 # 在开发环境中提供静态和媒体文件
 if settings.DEBUG:
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    media_prefix = re.escape(settings.MEDIA_URL.lstrip("/"))
+    urlpatterns += [
+        re_path(
+            rf"^{media_prefix}(?P<path>.*)$",
+            serve_media_with_range,
+            {"document_root": settings.MEDIA_ROOT},
+        )
+    ]
 
 # 记录URL模式已加载
 logger.info(f"已加载 {len(urlpatterns)} 个URL模式")

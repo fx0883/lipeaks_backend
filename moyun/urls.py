@@ -59,6 +59,8 @@ urlpatterns += [
     path("admin/works/<uuid:pk>/publish/", moyun_admin.AdminWorkPublishView.as_view(), name="admin-work-publish"),
     path("admin/works/<uuid:pk>/unpublish/", moyun_admin.AdminWorkUnpublishView.as_view(), name="admin-work-unpublish"),
     path("admin/works/<uuid:pk>/upload-media/", moyun_admin.AdminWorkUploadMediaView.as_view(), name="admin-work-upload-media"),
+    path("admin/works/<uuid:pk>/generate-tts/", moyun_admin.AdminWorkGenerateTtsView.as_view(), name="admin-work-generate-tts"),
+    path("admin/works/<uuid:pk>/media-preview/<str:kind>/", moyun_admin.AdminWorkMediaPreviewView.as_view(), name="admin-work-media-preview"),
     path("admin/hanzi/", moyun_admin.AdminHanziListCreateView.as_view(), name="admin-hanzi-list"),
     path("admin/hanzi/<uuid:pk>/", moyun_admin.AdminHanziDetailView.as_view(), name="admin-hanzi-detail"),
     path("admin/hanzi/<uuid:pk>/publish/", moyun_admin.AdminHanziPublishView.as_view(), name="admin-hanzi-publish"),
@@ -81,4 +83,42 @@ urlpatterns += [
     path("admin/ops/exports/", moyun_admin.AdminOpsExportsView.as_view(), name="admin-ops-exports"),
     path("admin/ops/deletions/", moyun_admin.AdminOpsDeletionsView.as_view(), name="admin-ops-deletions"),
     path("admin/ops/quarantine-logs/", moyun_admin.AdminOpsQuarantineLogsView.as_view(), name="admin-ops-quarantine"),
+]
+
+from moyun.views import course as moyun_course
+from moyun.views import course_admin as moyun_course_admin
+
+urlpatterns += [
+    # Courses public & member
+    path("courses/levels/", moyun_course.CourseLevelListView.as_view(), name="course-level-list"),
+    path("courses/levels/<slug:level_slug>/", moyun_course.CourseLevelDetailView.as_view(), name="course-level-detail"),
+    path("courses/levels/<slug:level_slug>/lessons/<slug:lesson_slug>/", moyun_course.CourseLessonDetailView.as_view(), name="course-lesson-detail"),
+    path("courses/levels/<slug:level_slug>/lessons/<slug:lesson_slug>/pdf/<str:variant>/", moyun_course.CourseLessonPdfView.as_view(), name="course-lesson-pdf"),
+    path("courses/pinyin-clips/", moyun_course.PinyinClipListView.as_view(), name="course-pinyin-clips"),
+    path("courses/sitemap-entries/", moyun_course.CourseSitemapEntriesView.as_view(), name="course-sitemap-entries"),
+    path("courses/progress/", moyun_course.CourseProgressListView.as_view(), name="course-progress-list"),
+    path("courses/progress/sync/", moyun_course.CourseProgressSyncView.as_view(), name="course-progress-sync"),
+    path("courses/lessons/<uuid:lesson_id>/progress/", moyun_course.CourseLessonProgressView.as_view(), name="course-lesson-progress"),
+    # Courses admin
+    path("admin/course-levels/", moyun_course_admin.AdminCourseLevelListCreateView.as_view(), name="admin-course-level-list"),
+    path("admin/course-levels/<uuid:pk>/", moyun_course_admin.AdminCourseLevelDetailView.as_view(), name="admin-course-level-detail"),
+    path("admin/course-levels/<uuid:pk>/publish/", moyun_course_admin.AdminCourseLevelPublishView.as_view(), name="admin-course-level-publish"),
+    path("admin/course-levels/<uuid:pk>/unpublish/", moyun_course_admin.AdminCourseLevelUnpublishView.as_view(), name="admin-course-level-unpublish"),
+    path("admin/course-lessons/", moyun_course_admin.AdminCourseLessonListCreateView.as_view(), name="admin-course-lesson-list"),
+    path("admin/course-lessons/<uuid:pk>/", moyun_course_admin.AdminCourseLessonDetailView.as_view(), name="admin-course-lesson-detail"),
+    path("admin/course-lessons/<uuid:pk>/validate/", moyun_course_admin.AdminCourseLessonValidateView.as_view(), name="admin-course-lesson-validate"),
+    path("admin/course-lessons/<uuid:pk>/publish/", moyun_course_admin.AdminCourseLessonPublishView.as_view(), name="admin-course-lesson-publish"),
+    path("admin/course-lessons/<uuid:pk>/unpublish/", moyun_course_admin.AdminCourseLessonUnpublishView.as_view(), name="admin-course-lesson-unpublish"),
+    path("admin/course-lessons/<uuid:pk>/sync-wordlist/", moyun_course_admin.AdminCourseLessonSyncWordlistView.as_view(), name="admin-course-lesson-sync-wordlist"),
+    path("admin/course-lessons/<uuid:pk>/generate-tts/", moyun_course_admin.AdminCourseLessonGenerateTtsView.as_view(), name="admin-course-lesson-generate-tts"),
+    path("admin/course-lessons/<uuid:pk>/generate-vocab-tts/", moyun_course_admin.AdminCourseLessonGenerateVocabTtsView.as_view(), name="admin-course-lesson-generate-vocab-tts"),
+    path("admin/course-lessons/<uuid:pk>/generate-coach-tts/", moyun_course_admin.AdminCourseLessonGenerateCoachTtsView.as_view(), name="admin-course-lesson-generate-coach-tts"),
+    path("admin/course-lessons/<uuid:pk>/generate-pdfs/", moyun_course_admin.AdminCourseLessonGeneratePdfsView.as_view(), name="admin-course-lesson-generate-pdfs"),
+    path("admin/course-lessons/<uuid:pk>/upload-media/", moyun_course_admin.AdminCourseLessonUploadMediaView.as_view(), name="admin-course-lesson-upload-media"),
+    path("admin/course-lessons/<uuid:pk>/media-preview/<str:kind>/", moyun_course_admin.AdminCourseLessonMediaPreviewView.as_view(), name="admin-course-lesson-media-preview"),
+    path("admin/course-lessons/<uuid:pk>/vocab-audio-preview/<str:audio_hash>/", moyun_course_admin.AdminCourseLessonVocabAudioPreviewView.as_view(), name="admin-course-lesson-vocab-audio-preview"),
+    path("admin/course-lessons/<uuid:pk>/coach-audio-preview/<str:step_key>/<str:lang>/", moyun_course_admin.AdminCourseLessonCoachAudioPreviewView.as_view(), name="admin-course-lesson-coach-audio-preview"),
+    path("admin/pinyin-clips/", moyun_course_admin.AdminPinyinClipListCreateView.as_view(), name="admin-pinyin-clip-list"),
+    path("admin/pinyin-clips/<uuid:pk>/", moyun_course_admin.AdminPinyinClipDetailView.as_view(), name="admin-pinyin-clip-detail"),
+    path("admin/pinyin-clips/<uuid:pk>/regenerate-tts/", moyun_course_admin.AdminPinyinClipRegenerateTtsView.as_view(), name="admin-pinyin-clip-regenerate-tts"),
 ]

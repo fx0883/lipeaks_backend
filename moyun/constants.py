@@ -116,6 +116,26 @@ BATCH_MAX_UNITS = 12
 MATCHING_PAIR_LIMIT = 60
 HANZI_LOOKUP_MAX_CHARS = 100
 
+# Courses & HSK 3.0-Aligned (GF0025-2021)
+HSK_SYLLABUS_KIND_CHOICES = (
+    ("word", "Word"),
+    ("char", "Character"),
+    ("grammar", "Grammar"),
+)
+PINYIN_CATEGORY_CHOICES = (
+    ("initial", "Initial"),
+    ("final", "Final"),
+    ("syllable", "Syllable"),
+    ("minimal_pair", "Minimal Pair"),
+)
+COURSE_RESERVED_SLUGS = frozenset(
+    {"pinyin", "levels", "progress", "lessons", "sitemap", "sitemap-entries"}
+)
+COURSE_MAX_CHARS_PARAM = 100
+COURSE_PROGRESS_SYNC_MAX_ITEMS = 200
+COURSE_LEVEL_SLUG_MAX_LEN = 32
+COURSE_LESSON_SLUG_MAX_LEN = 64
+
 # HTTP -> business code (never 4004!)
 HTTP_TO_BUSINESS_CODE = {
     400: 4000,
@@ -126,4 +146,5 @@ HTTP_TO_BUSINESS_CODE = {
     410: 4100,
     429: 4029,
     500: 5000,
+    502: 5004,
 }

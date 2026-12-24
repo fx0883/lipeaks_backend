@@ -25,10 +25,15 @@ _MOYUN_BODY_SKIP_RE = re.compile(
     r"^/api/v1/moyun/(?:"
     r"worksheets/uploads/[^/]+/files/|"
     r"admin/works/[^/]+/upload-media/|"
+    r"admin/course-lessons/[^/]+/upload-media/|"
+    r"admin/course-lessons/[^/]+/media-preview/|"
+    r"admin/course-lessons/[^/]+/vocab-audio-preview/[^/]+/|"
+    r"admin/course-lessons/[^/]+/coach-audio-preview/[^/]+/[^/]+/|"
     r"worksheets/[^/]+/files/[^/]+/download/|"
     r"privacy/exports/[^/]+/download/|"
     r"sample-packs/download/[^/]+/|"
-    r"works/[^/]+/[^/]+/pdf/[^/]+/"
+    r"works/[^/]+/[^/]+/pdf/[^/]+/|"
+    r"courses/levels/[^/]+/lessons/[^/]+/pdf/[^/]+/"
     r")"
 )
 _MOYUN_REDACT_PATHS = (

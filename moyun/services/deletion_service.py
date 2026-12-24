@@ -21,6 +21,7 @@ from moyun.constants import (
 from moyun.exceptions import MoyunBusinessException
 from moyun.models import (
     AccountDeletionRequest,
+    CourseProgress,
     DataExportRequest,
     MagicLoginToken,
     MoyunMemberProfile,
@@ -241,6 +242,7 @@ def execute_deletion_record(deletion_id) -> bool:
                 WorksheetFile.objects.filter(session__member=member).delete()
                 WorksheetRecord.objects.filter(tenant=req.tenant, member=member).delete()
                 WorksheetUploadSession.objects.filter(tenant=req.tenant, member=member).delete()
+                CourseProgress.objects.filter(tenant=req.tenant, member=member).delete()
                 DataExportRequest.objects.filter(tenant=req.tenant, member=member).delete()
                 if email_norm:
                     MagicLoginToken.objects.filter(tenant=req.tenant, email=email_norm).delete()

@@ -7,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from moyun.constants import EXPORT_EXPIRED, EXPORT_FAILED, EXPORT_INVALIDATED, EXPORT_PROCESSING, EXPORT_READY
 from moyun.exceptions import MoyunBusinessException
-from moyun.models import DataExportRequest, MoyunMemberProfile, WorksheetFile, WorksheetRecord
+from moyun.models import CourseProgress, DataExportRequest, MoyunMemberProfile, WorksheetFile, WorksheetRecord
 from .storage import resolve_private_path, sanitize_download_filename
 from .worksheet_service import lock_profile_and_assert_not_deleting
 
@@ -132,6 +132,24 @@ def build_export_zip(export_id) -> None:
                 "worksheet_files": ws_files_payload,
             }
             zf.writestr("data.json", json.dumps(data_json, ensure_ascii=False, indent=2))
+
+            # Sibling course_progress.json (always emitted, [] when empty)
+            progress_rows = [
+                {
+                    "lesson_id": str(cp.lesson_id),
+                    "level_slug": cp.lesson.level.slug,
+                    "lesson_slug": cp.lesson.slug,
+                    "title_en": cp.lesson.title_en,
+                    "completed_at": cp.completed_at.isoformat().replace("+00:00", "Z") if cp.completed_at else None,
+                    "best_quiz_score": cp.best_quiz_score,
+                    "attempts": cp.attempts,
+                    "last_studied_at": cp.last_studied_at.isoformat().replace("+00:00", "Z") if cp.last_studied_at else None,
+                }
+                for cp in CourseProgress.objects.select_related("lesson", "lesson__level")
+                .filter(tenant=exp.tenant, member=exp.member)
+                .order_by("lesson__level__sort_order", "lesson__unit_number", "lesson__lesson_order")
+            ]
+            zf.writestr("course_progress.json", json.dumps(progress_rows, ensure_ascii=False, indent=2))
 
         os.replace(tmp_zip, abs_zip)
         zip_size = os.path.getsize(abs_zip)
