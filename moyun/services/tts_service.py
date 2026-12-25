@@ -61,6 +61,8 @@ class LessonPublishedLockedError(RuntimeError):
 DEFAULT_SPEAKER_VOICES = {
     "A": "Chinese (Mandarin)_Gentleman",
     "B": "Chinese (Mandarin)_News_Anchor",
+    "xiao_lin": "Chinese (Mandarin)_Gentleman",
+    "xiao_mei": "Chinese (Mandarin)_News_Anchor",
     "narrator": "Chinese (Mandarin)_Lyrical_Voice",
 }
 
