@@ -432,12 +432,113 @@ def demote_coach_audio_map(lesson) -> int:
     return demoted
 
 
+def promote_work_commentary_audio_map(work, version: str) -> int:
+    """Promote per-work bilingual commentary MP3s into moyun/public/commentary/<work_id>/<version>/<chapter_key>-<lang>.mp3."""
+    cmap = dict(work.commentary_audio_map_json or {})
+    if not cmap:
+        return 0
+    pub_root_prefix = f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/"
+    staging_prefix = f"admin_staging/{work.id}/"
+    pub_prefix = f"commentary/{work.id}/"
+    allowed_chapters = {"background", "meaning", "imagery"}
+    promoted = 0
+    changed = False
+    for key, meta in list(cmap.items()):
+        if not isinstance(meta, dict) or ":" not in str(key):
+            continue
+        ch_key, lang = str(key).split(":", 1)
+        if ch_key not in allowed_chapters or lang not in ("en", "zh"):
+            continue
+        cur = str(meta.get("path") or "").strip()
+        if not cur:
+            continue
+        try:
+            if cur.startswith(staging_prefix):
+                src = resolve_private_path(cur)
+            elif cur.startswith(f"{pub_root_prefix}{pub_prefix}"):
+                src = resolve_public_path(cur[len(pub_root_prefix):])
+            else:
+                continue
+            dst_rel = f"{pub_prefix}{version}/{ch_key}-{lang}.mp3"
+            dst = resolve_public_path(dst_rel)
+        except ValueError:
+            continue
+        if not os.path.isfile(src):
+            continue
+        if os.path.realpath(src) != os.path.realpath(dst):
+            _atomic_copy(src, dst)
+        new_path = f"{pub_root_prefix}{dst_rel}"
+        if cur != new_path:
+            updated_meta = dict(meta)
+            updated_meta["path"] = new_path
+            cmap[key] = updated_meta
+            changed = True
+        promoted += 1
+    if changed:
+        work.commentary_audio_map_json = cmap
+        work.save(update_fields=["commentary_audio_map_json", "updated_at"])
+    old_dirs: list[str] = []
+    work_dir = os.path.join(public_media_root(), "commentary", str(work.id))
+    if os.path.isdir(work_dir):
+        for entry in os.listdir(work_dir):
+            if entry != version:
+                old_dirs.append(os.path.join(work_dir, entry))
+    if old_dirs:
+        transaction.on_commit(lambda dirs=old_dirs: [remove_dir_safe(d) for d in dirs])
+    return promoted
+
+
+def demote_work_commentary_audio_map(work) -> int:
+    """Copy public work commentary MP3s back into private staging and delete public dir strictly on_commit."""
+    cmap = dict(work.commentary_audio_map_json or {})
+    pub_root_prefix = f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/"
+    pub_prefix = f"commentary/{work.id}/"
+    allowed_chapters = {"background", "meaning", "imagery"}
+    demoted = 0
+    changed = False
+    for key, meta in list(cmap.items()):
+        if not isinstance(meta, dict) or ":" not in str(key):
+            continue
+        ch_key, lang = str(key).split(":", 1)
+        if ch_key not in allowed_chapters or lang not in ("en", "zh"):
+            continue
+        cur = str(meta.get("path") or "").strip()
+        if not cur.startswith(f"{pub_root_prefix}{pub_prefix}"):
+            continue
+        content_hash = str(meta.get("content_hash") or "").strip()[:12]
+        suffix = f"-{content_hash}" if re.fullmatch(r"[0-9a-f]{12}", content_hash) else ""
+        try:
+            src = resolve_public_path(cur[len(pub_root_prefix):])
+            rel_staging = f"admin_staging/{work.id}/commentary-{ch_key}-{lang}{suffix}.mp3"
+            dst = resolve_private_path(rel_staging)
+        except ValueError:
+            continue
+        if os.path.isfile(src):
+            _atomic_copy(src, dst)
+            updated_meta = dict(meta)
+            updated_meta["path"] = rel_staging
+            cmap[key] = updated_meta
+            changed = True
+            demoted += 1
+    if changed:
+        work.commentary_audio_map_json = cmap
+        work.save(update_fields=["commentary_audio_map_json", "updated_at"])
+    pub_dir = os.path.join(public_media_root(), "commentary", str(work.id))
+    transaction.on_commit(lambda d=pub_dir: remove_dir_safe(d))
+    return demoted
+
+
 def promote_work_media_to_public(work) -> str:
-    return promote_entity_media_to_public(work, staging_prefix="admin_staging", public_prefix="")
+    version = promote_entity_media_to_public(work, staging_prefix="admin_staging", public_prefix="")
+    if not version:
+        version = getattr(work, "asset_version", "") or uuid.uuid4().hex[:12]
+    promote_work_commentary_audio_map(work, version)
+    return version
 
 
 def demote_work_media_to_staging(work) -> None:
     demote_entity_media_to_staging(work, staging_prefix="admin_staging", public_prefix="")
+    demote_work_commentary_audio_map(work)
 
 
 def promote_lesson_media_to_public(lesson) -> str:

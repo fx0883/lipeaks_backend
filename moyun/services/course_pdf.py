@@ -62,9 +62,24 @@ _HANT_STROKE_COUNTS: dict[str, int] = {
     # HSK 4 Batch 4 (L19-L24)
     "掃": 11, "葉": 13, "鐘": 20, "畢": 10, "獎": 15, "優": 17, "簡": 18, "鏡": 19,
     # HSK 4 Batch 5 (L25-L30)
-    "傘": 12, "圍": 12, "襪": 20, "鹹": 20, "鹽": 24, "標": 15, "術": 11, "針": 10, "閃": 10, "陸": 10,
+    "傘": 12, "圍": 12, "襪": 19, "鹹": 20, "鹽": 24, "標": 15, "術": 11, "針": 10, "閃": 10, "陸": 10,
     # HSK 3 Batch 3 (L13-L18)
     "褲": 15, "橋": 16, "廣": 15, "隊": 11, "劇": 15, "銀": 14, "長": 8,
+    # HSK 3 Batch 4 (L19-L24)
+    "區": 11, "農": 13, "陽": 11, "種": 14, "臺": 14, "觀": 25, "導": 15, "錄": 16,
+    "廠": 15, "創": 12, "備": 12, "鄉": 11, "團": 14, "結": 12,
+    # HSK 3 Batch 5 (L25-L30)
+    "藝": 19, "龍": 16, "湯": 12, "東": 8, "課": 15, "慶": 15, "勝": 12,
+    # HSK 2 Batch 4 (L19-L24)
+    "場": 12, "雲": 12, "詞": 12, "雞": 18, "報": 12, "紙": 10, "聞": 14,
+    # HSK 2 Batch 5 (L25-L30)
+    "務": 11, "顧": 21, "體": 23, "園": 13, "順": 12, "滿": 14,
+    # HSK 1 Batch A+B (L16-L25)
+    "門": 8, "認": 14, "機": 16, "腦": 13, "爺": 12, "馬": 10, "時": 10, "開": 12, "記": 10,
+    # HSK 3 Batch C + HSK 4 Batch D (L31-L35)
+    "幣": 14, "負": 9, "濟": 17, "緊": 14, "聯": 17, "堅": 11, "親": 16, "強": 11,
+    "銷": 15, "穩": 19, "徹": 15, "構": 14, "縮": 17, "詩": 13, "釋": 20,
+    "鬥": 10, "奮": 16, "敗": 11, "圓": 13,
 }
 
 # Context-safe multi-character phrase mappings (longest matched first, deduplicated)
@@ -154,6 +169,52 @@ _COMMON_HANS_TO_HANT_PHRASES: dict[str, str] = {
     "银牌": "銀牌", "机器": "機器", "衬衫": "襯衫", "短裤": "短褲", "凉水": "涼水",
     "教练": "教練", "选手": "選手", "跳远": "跳遠", "反复": "反覆", "连续": "連續",
     "实际上": "實際上", "据说": "據說",
+    # HSK 3 Batch 4 polysemous-char safe phrases (distinguishing 理髮/發明/電視臺/種子/結婚/團結/進一步)
+    "理发": "理髮", "发明": "發明", "电视台": "電視臺", "电视剧": "電視劇",
+    "导演": "導演", "演员": "演員", "记者": "記者", "观众": "觀眾",
+    "直播": "直播", "录音": "錄音", "农村": "農村", "农民": "農民",
+    "种子": "種子", "苹果": "蘋果", "阳光": "陽光", "沙子": "沙子",
+    "城市": "城市", "警察": "警察", "交警": "交警", "保安": "保安",
+    "海关": "海關", "证件": "證件", "高速公路": "高速公路", "危险": "危險",
+    "房屋": "房屋", "房租": "房租", "玩具": "玩具", "牌子": "牌子",
+    "做客": "做客", "工厂": "工廠", "工程师": "工程師", "设备": "設備",
+    "科技": "科技", "设计": "設計", "作品": "作品", "创业": "創業",
+    "志愿者": "志願者", "爱心": "愛心", "团结": "團結", "握手": "握手",
+    "老百姓": "老百姓", "家乡": "家鄉", "结婚": "結婚", "退休": "退休",
+    "及时": "及時", "任何": "任何", "充满": "充滿", "更加": "更加",
+    "根本": "根本", "恐怕": "恐怕", "曾经": "曾經", "显然": "顯然",
+    "仍然": "仍然", "进一步": "進一步", "互相": "互相", "相互": "相互",
+    "赶紧": "趕緊", "赶快": "趕快",
+    # HSK 3 Batch 5 polysemous-char & core-vocab safe phrases
+    "美术": "美術", "图画": "圖畫", "艺术": "藝術", "文学": "文學", "武术": "武術",
+    "山水画": "山水畫", "红酒": "紅酒", "东部": "東部", "人类": "人類", "时代": "時代",
+    "世纪": "世紀", "课程": "課程", "班级": "班級", "听力": "聽力", "预习": "預習",
+    "题目": "題目", "庆祝": "慶祝", "胜利": "勝利", "决赛": "決賽", "愿望": "願望",
+    "国庆": "國慶", "显得": "顯得", "亲自": "親自", "专门": "專門", "将近": "將近",
+    "主动": "主動", "确实": "確實", "绝对": "絕對",
+    # HSK 2 Batch 4 (L19-L24) polysemous-char & core-vocab safe phrases
+    "手表": "手錶", "多云": "多雲", "阴天": "陰天", "停车场": "停車場",
+    "词典": "詞典", "笔记本": "筆記本", "生词": "生詞", "报纸": "報紙",
+    "新闻": "新聞", "笑话": "笑話", "动物园": "動物園", "海边": "海邊",
+    "湖边": "湖邊", "里边": "裡邊", "外边": "外邊", "前边": "前邊",
+    "后边": "後邊", "热情": "熱情", "随时": "隨時", "随便": "隨便",
+    "到处": "到處", "不过": "不過", "公交车": "公交車", "出租车": "出租車",
+    "司机": "司機", "校园": "校園", "鸡蛋": "雞蛋", "相机": "相機",
+    "小说": "小說", "刚刚": "剛剛", "变得": "變得", "这段": "這段",
+    "公园里": "公園裡", "一只小猫": "一隻小貓", "一只小狗": "一隻小狗",
+    "一只鸡": "一隻雞", "写这篇": "寫這篇", "这本小说": "這本小說",
+    "那本小说": "那本小說", "那只": "那隻", "这只": "這隻", "后天": "後天",
+    # HSK 2 Batch 5 (L25-L30) polysemous-char & core-vocab safe phrases
+    "自行车": "自行車", "银行卡": "銀行卡", "顾客": "顧客", "服务": "服務",
+    "体育馆": "體育館", "球场": "球場", "球队": "球隊", "队长": "隊長",
+    "网球": "網球", "活动": "活動", "药店": "藥店", "药片": "藥片",
+    "药水": "藥水", "中医": "中醫", "西医": "西醫", "花园": "花園",
+    "画家": "畫家", "音乐会": "音樂會", "留学生": "留學生", "校长": "校長",
+    "教师": "教師", "班长": "班長", "课堂": "課堂", "普通话": "普通話",
+    "计算机": "計算機", "游客": "遊客", "国际": "國際", "科学": "科學",
+    "一路顺风": "一路順風", "接着": "接著", "同时": "同時", "同样": "同樣",
+    "平时": "平時", "经过": "經過", "永远": "永遠", "满是": "滿是",
+    "满满": "滿滿", "试一试": "試一試",
 }
 
 # Unambiguous single-character Simplified -> Traditional map (deduplicated).
@@ -185,7 +246,7 @@ _COMMON_HANS_TO_HANT_CHARS: dict[str, str] = {
     "导": "導", "态": "態", "报": "報", "显": "顯", "标": "標", "桥": "橋", "汇": "匯", "温": "溫",
     "级": "級", "线": "線", "组": "組", "终": "終", "绍": "紹", "维": "維", "绿": "綠", "聪": "聰",
     "脚": "腳", "脸": "臉", "营": "營", "装": "裝", "裤": "褲", "规": "規", "视": "視", "认": "認",
-    "识": "識", "诉": "訴", "译": "譯", "试": "試", "详": "詳", "误": "誤", "课": "課", "谁": "誰",
+    "识": "識", "诉": "訴", "译": "譯", "试": "試", "详": "詳", "误": "誤", "课": "課", "谁": "誰", "杰": "傑",
     "谈": "談", "谨": "謹", "贝": "貝", "负": "負", "贡": "貢", "财": "財", "责": "責", "贤": "賢",
     "质": "質", "购": "購", "费": "費", "贺": "賀", "资": "資", "赏": "賞", "赢": "贏", "赶": "趕",
     "跃": "躍", "轻": "輕", "辅": "輔", "辆": "輛", "辈": "輩", "输": "輸", "达": "達", "迁": "遷",
@@ -260,6 +321,8 @@ _COMMON_HANS_TO_HANT_CHARS: dict[str, str] = {
     "历": "歷", "厉": "厲", "压": "壓", "厕": "廁", "厢": "廂", "启": "啟", "吴": "吳", "员": "員",
     "哗": "嘩", "哨": "哨", "壳": "殼", "携": "攜", "讯": "訊", "训": "訓", "记": "記", "访": "訪",
     "围": "圍", "针": "針",
+    # HSK 3 Batch 5 unambiguous single-char additions
+    "丽": "麗", "举": "舉", "团": "團", "邓": "鄧",
 }
 for _amb in ("干", "发", "后", "面", "里", "松", "台", "只", "周", "划", "复"):
     _COMMON_HANS_TO_HANT_CHARS.pop(_amb, None)
@@ -403,9 +466,6 @@ def _sanitize_pillow_text(text: str) -> str:
         (text or "")
         .replace("✓", "•")
         .replace("✗", "[X]")
-        .replace("→", "->")
-        .replace("←", "<-")
-        .replace("↔", "<->")
         .replace("×", "x")
     )
 
@@ -424,10 +484,10 @@ def _draw_mixed_text(
     if not clean:
         return x
     runs: list[tuple[bool, str]] = []
-    cur_is_zh = ord(clean[0]) >= 0x2E80
+    cur_is_zh = ord(clean[0]) >= 0x2E80 or clean[0] in "→←↔"
     buf: list[str] = [clean[0]]
     for ch in clean[1:]:
-        is_zh = ord(ch) >= 0x2E80
+        is_zh = ord(ch) >= 0x2E80 or ch in "→←↔"
         if is_zh == cur_is_zh:
             buf.append(ch)
         else:
@@ -572,15 +632,21 @@ def _build_course_html(lesson, variant: str = "hans-a4") -> str:
 
     grammar_blocks = []
     for g in lesson.grammar_json or []:
-        gtitle = html.escape(_tr_inline(g.get("title_en") or ""))
-        gpat = html.escape(_tr_inline(g.get("pattern") or ""))
+        title_disp = _tr_inline(g.get("title_en") or "").strip()
+        pat_disp = _tr_inline(g.get("pattern") or "").strip()
+        gtitle = html.escape(title_disp)
+        gpat_html = (
+            f"<p class='pat'>{html.escape(pat_disp)}</p>"
+            if pat_disp and pat_disp not in title_disp
+            else ""
+        )
         gexp = html.escape(_tr_inline(g.get("explanation_en") or ""))
         mistake = (
             f"<p class='mistake'><strong>Common mistake:</strong> {html.escape(_tr_inline(g['common_mistake_en']))}</p>"
             if is_v2 and g.get("common_mistake_en")
             else ""
         )
-        grammar_blocks.append(f"<div class='gcard'><h3>{gtitle}</h3><p class='pat'>{gpat}</p><p>{gexp}</p>{mistake}</div>")
+        grammar_blocks.append(f"<div class='gcard'><h3>{gtitle}</h3>{gpat_html}<p>{gexp}</p>{mistake}</div>")
     sec_g_num = "04" if is_v2 else "03"
     sec_g_title = "Grammar Patterns &amp; Common Mistakes" if is_v2 else "Key Rules &amp; Patterns"
     sections.append(f"<h2>{sec_g_num} {sec_g_title}</h2>{''.join(grammar_blocks)}")
@@ -817,10 +883,12 @@ def _render_course_pillow_multipage(lesson, output_abs_path: str, variant: str =
             else []
         )
         ensure_space(60 + 22 * (len(wrapped_exp) + len(wrapped_mis)))
-        _draw_mixed_text(draw, (x_l, y), _tr_inline(g.get("title_en") or ""), ink, f_body, f_body_zh)
+        title_disp = _tr_inline(g.get("title_en") or "").strip()
+        pat_disp = _tr_inline(g.get("pattern") or "").strip()
+        _draw_mixed_text(draw, (x_l, y), title_disp, ink, f_body, f_body_zh)
         y += 26
-        if g.get("pattern"):
-            _draw_mixed_text(draw, (x_l + 16, y), _tr_inline(g["pattern"])[:80], blue, f_body, f_body_zh)
+        if pat_disp and pat_disp not in title_disp:
+            _draw_mixed_text(draw, (x_l + 16, y), pat_disp[:80], blue, f_body, f_body_zh)
             y += 26
         for wline in wrapped_exp:
             _draw_mixed_text(draw, (x_l + 16, y), wline, muted, f_small, f_small_zh)

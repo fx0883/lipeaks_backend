@@ -1,7 +1,16 @@
 import uuid
 from django.db import models
 from django.db.models import Q
-from moyun.constants import CHANNEL_CHOICES, CONTENT_STATUS_CHOICES, CONTENT_STATUS_DRAFT
+from moyun.constants import (
+    CHANNEL_CHOICES,
+    CHANNEL_MENGXUE,
+    CONTENT_STATUS_CHOICES,
+    CONTENT_STATUS_DRAFT,
+    LITERARY_FORM_CHOICES,
+    TRADITION_CHOICES,
+    TRADITION_MENGXUE,
+    TRADITION_TANG_SHI,
+)
 
 
 class HanziEntry(models.Model):
@@ -55,6 +64,32 @@ class ReadingWork(models.Model):
     dynasty_hans = models.CharField(max_length=64, blank=True, default="")
     dynasty_hant = models.CharField(max_length=64, blank=True, default="")
     dynasty_en = models.CharField(max_length=64, blank=True, default="")
+    tradition = models.CharField(max_length=24, choices=TRADITION_CHOICES, default=TRADITION_TANG_SHI)
+    literary_form = models.CharField(max_length=32, choices=LITERARY_FORM_CHOICES, default="jueju_5")
+    cipai_hans = models.CharField(max_length=64, blank=True, default="")
+    cipai_hant = models.CharField(max_length=64, blank=True, default="")
+    cipai_en = models.CharField(max_length=120, blank=True, default="")
+    subtitle_hans = models.CharField(max_length=120, blank=True, default="")
+    subtitle_hant = models.CharField(max_length=120, blank=True, default="")
+    subtitle_en = models.CharField(max_length=160, blank=True, default="")
+    preface_hans = models.TextField(blank=True, default="")
+    preface_hant = models.TextField(blank=True, default="")
+    preface_en = models.TextField(blank=True, default="")
+    theme_tags_json = models.JSONField(default=list, blank=True)
+    difficulty_tier = models.PositiveSmallIntegerField(default=1)
+    sort_order = models.IntegerField(default=100)
+    char_count = models.PositiveSmallIntegerField(default=0)
+    first_line_hans = models.CharField(max_length=120, blank=True, default="")
+    first_line_hant = models.CharField(max_length=120, blank=True, default="")
+    pronunciation_dict_json = models.JSONField(default=list, blank=True)
+    source_edition = models.CharField(max_length=200, blank=True, default="")
+    provenance_json = models.JSONField(default=dict, blank=True)
+    illustration_url = models.CharField(max_length=500, blank=True, default="")
+    illustration_alt_en = models.CharField(max_length=240, blank=True, default="")
+    illustration_caption_zh = models.CharField(max_length=160, blank=True, default="")
+    illustration_focal_point = models.CharField(max_length=32, blank=True, default="60% 50%")
+    commentary_scripts_json = models.JSONField(default=list, blank=True)
+    commentary_audio_map_json = models.JSONField(default=dict, blank=True)
     summary_en = models.TextField(blank=True, default="")
     summary_zh = models.TextField(blank=True, default="")
     reading_card_json = models.JSONField(default=dict, blank=True)
@@ -80,15 +115,71 @@ class ReadingWork(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def _compute_derived_metrics(self) -> None:
+        if isinstance(self.lines_json, list) and self.lines_json:
+            total = 0
+            first_hans = ""
+            first_hant = ""
+            for idx, line in enumerate(self.lines_json):
+                if not isinstance(line, dict):
+                    continue
+                chars = [c for c in (line.get("chars") or []) if isinstance(c, dict)]
+                total += len(chars)
+                if idx == 0 and chars:
+                    first_hans = "".join(
+                        f"{(c.get('hans') or '').strip()}{(c.get('punct_after') or '').strip()}" for c in chars
+                    )[:120]
+                    first_hant = "".join(
+                        f"{(c.get('hant') or c.get('hans') or '').strip()}{(c.get('punct_after') or '').strip()}"
+                        for c in chars
+                    )[:120]
+            self.char_count = total
+            self.first_line_hans = first_hans
+            self.first_line_hant = first_hant
+        elif not self.lines_json:
+            self.char_count = 0
+            self.first_line_hans = ""
+            self.first_line_hant = ""
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        normalized_fields = set(update_fields) if update_fields is not None else None
+        if self.channel == CHANNEL_MENGXUE and self.tradition == TRADITION_TANG_SHI:
+            self.tradition = TRADITION_MENGXUE
+            self.literary_form = "primer"
+            if normalized_fields is not None and (
+                "channel" in normalized_fields or "tradition" in normalized_fields
+            ):
+                normalized_fields.update({"tradition", "literary_form"})
+        if normalized_fields is None or "lines_json" in normalized_fields:
+            self._compute_derived_metrics()
+            if normalized_fields is not None and "lines_json" in normalized_fields:
+                normalized_fields.update({"char_count", "first_line_hans", "first_line_hant"})
+        if normalized_fields is not None:
+            kwargs["update_fields"] = list(normalized_fields)
+        super().save(*args, **kwargs)
+
     class Meta:
         db_table = "moyun_reading_work"
         constraints = [
             models.UniqueConstraint(fields=["tenant", "channel", "slug"], name="uq_moyun_work_tenant_ch_slug"),
             models.CheckConstraint(condition=Q(channel__in=["poetry", "mengxue"]), name="ck_moyun_work_channel"),
             models.CheckConstraint(condition=Q(status__in=["draft", "published", "unpublished"]), name="ck_moyun_work_status"),
+            models.CheckConstraint(condition=Q(tradition__in=["tang_shi", "song_ci", "mengxue"]), name="ck_moyun_work_tradition"),
+            models.CheckConstraint(
+                condition=Q(
+                    literary_form__in=[
+                        "jueju_5", "jueju_7", "lushi_5", "lushi_7", "gushi",
+                        "ci_xiaoling", "ci_zhongdiao", "ci_changdiao", "primer",
+                    ]
+                ),
+                name="ck_moyun_work_form",
+            ),
+            models.CheckConstraint(condition=Q(difficulty_tier__gte=1, difficulty_tier__lte=3), name="ck_moyun_work_tier"),
         ]
         indexes = [
             models.Index(fields=["tenant", "channel", "status", "published_at"], name="idx_moyun_work_list"),
+            models.Index(fields=["tenant", "channel", "status", "tradition", "sort_order"], name="idx_moyun_work_catalog"),
         ]
 
 

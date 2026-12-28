@@ -1,9 +1,11 @@
 import json
+import logging
 import os
 import re
 import uuid
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import BasePermission
@@ -11,7 +13,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from common.authentication.api_auth import APIJWTAuthentication
 from common.pagination import StandardResultsSetPagination
-from moyun.constants import ALLOWED_AUDIO_MIMES, CONTENT_STATUS_DRAFT, CONTENT_STATUS_PUBLISHED, CONTENT_STATUS_UNPUBLISHED
+from moyun.constants import (
+    ALLOWED_AUDIO_MIMES,
+    CONTENT_STATUS_DRAFT,
+    CONTENT_STATUS_PUBLISHED,
+    CONTENT_STATUS_UNPUBLISHED,
+    PDF_VARIANTS,
+)
 from moyun.exceptions import MoyunBusinessException
 from moyun.mixins import MoyunTenantMixin
 from moyun.models import (
@@ -52,7 +60,27 @@ from moyun.services.storage import (
     resolve_public_path,
     verify_pdf_magic,
 )
-from moyun.services.tts_service import RECOMMENDED_VOICES, default_voice_for_work, generate_work_tts
+from moyun.services.tts_service import (
+    RECOMMENDED_VOICES,
+    LessonPublishedLockedError,
+    TtsLockConflictError,
+    default_voice_for_work,
+    generate_work_commentary_tts,
+    generate_work_tts,
+)
+from moyun.services.work_pdf import render_work_pdf
+
+logger = logging.getLogger(__name__)
+
+_LOCKED_PUBLISHED_WORK_FIELDS = frozenset({
+    "channel",
+    "slug",
+    "series_slug",
+    "tradition",
+    "literary_form",
+    "lines_json",
+    "pronunciation_dict_json",
+})
 
 _OPS_PATH_RE = re.compile(r"(?:/[A-Za-z0-9_.\-]+){2,}|(?:worksheets|exports|quarantine|admin_staging|uploads_staging|sample_packs)/\S+")
 
@@ -94,15 +122,30 @@ def _paginate(request, qs, transform_fn):
 # --- Reading Works ---
 class AdminWorkListCreateView(_AdminView):
     def get(self, request):
-        qs = ReadingWork.objects.filter(tenant=self.moyun_tenant).order_by("-updated_at")
+        qs = ReadingWork.objects.filter(tenant=self.moyun_tenant).order_by("sort_order", "-updated_at")
         if request.GET.get("channel") in ("poetry", "mengxue"):
             qs = qs.filter(channel=request.GET["channel"])
+        if request.GET.get("tradition") in ("tang_shi", "song_ci", "mengxue"):
+            qs = qs.filter(tradition=request.GET["tradition"])
+        if request.GET.get("literary_form"):
+            qs = qs.filter(literary_form=request.GET["literary_form"].strip())
         if request.GET.get("status") in ("draft", "published", "unpublished"):
             qs = qs.filter(status=request.GET["status"])
+        q = (request.GET.get("q") or "").strip()
+        if q:
+            qs = qs.filter(
+                Q(title_hans__icontains=q)
+                | Q(title_hant__icontains=q)
+                | Q(title_en__icontains=q)
+                | Q(author_hans__icontains=q)
+                | Q(author_en__icontains=q)
+                | Q(cipai_hans__icontains=q)
+                | Q(slug__icontains=q)
+            )
         return _paginate(request, qs, lambda w: AdminReadingWorkSerializer(w).data)
 
     def post(self, request):
-        ser = AdminReadingWorkSerializer(data=request.data)
+        ser = AdminReadingWorkSerializer(data=request.data, context={"tenant": self.moyun_tenant})
         ser.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
@@ -128,8 +171,23 @@ class AdminWorkDetailView(_AdminView):
                 work = ReadingWork.objects.select_for_update().filter(tenant=self.moyun_tenant, id=pk).first()
                 if not work:
                     raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
-                ser = AdminReadingWorkSerializer(work, data=request.data, partial=True)
+                ser = AdminReadingWorkSerializer(
+                    work, data=request.data, partial=True, context={"tenant": self.moyun_tenant}
+                )
                 ser.is_valid(raise_exception=True)
+                if work.status == CONTENT_STATUS_PUBLISHED:
+                    changed_locked = [
+                        field
+                        for field in _LOCKED_PUBLISHED_WORK_FIELDS
+                        if field in ser.validated_data and ser.validated_data[field] != getattr(work, field)
+                    ]
+                    if changed_locked:
+                        raise MoyunBusinessException(
+                            "WORK_PUBLISHED_LOCKED",
+                            f"Unpublish this work before changing locked fields: {', '.join(sorted(changed_locked))}.",
+                            status_code=409,
+                            extra={"locked_fields": sorted(changed_locked)},
+                        )
                 work = ser.save()
                 if work.status == CONTENT_STATUS_PUBLISHED:
                     errors = validate_work_for_publish(work)
@@ -140,7 +198,7 @@ class AdminWorkDetailView(_AdminView):
                             status_code=400,
                             extra={"errors": errors},
                         )
-                    schedule_revalidate(["moyun:works", f"moyun:work:{work.channel}:{work.slug}", "moyun:daily-poem", "moyun:status"])
+                    schedule_revalidate(["moyun:works", f"moyun:work:{work.channel}:{work.slug}", "moyun:daily-poem"])
         except IntegrityError:
             raise MoyunBusinessException("CONFLICT", "A work with this channel and slug already exists.", status_code=409)
         return Response(AdminReadingWorkSerializer(work).data)
@@ -209,49 +267,50 @@ class AdminWorkUploadMediaView(_AdminView):
     parser_classes = [MultiPartParser]
 
     def post(self, request, pk):
-        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
-        if not work:
-            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
-        if work.status == CONTENT_STATUS_PUBLISHED:
-            raise MoyunBusinessException(
-                "WORK_PUBLISHED_LOCKED",
-                "Unpublish this work before replacing its media assets.",
-                status_code=409,
-            )
-        kind = (request.POST.get("kind") or "").strip()
-        if kind not in _MEDIA_KIND_ATTR:
-            raise MoyunBusinessException("INVALID_MEDIA_KIND", "Unsupported media kind.", status_code=400)
-        f = request.FILES.get("file")
-        if not f:
-            raise MoyunBusinessException("FILE_REQUIRED", "Missing file field.", status_code=400)
-        attr, cat = _MEDIA_KIND_ATTR[kind]
-        if cat == "audio":
-            if f.size > settings.MOYUN_ADMIN_AUDIO_MAX_BYTES:
-                raise MoyunBusinessException("FILE_TOO_LARGE", "Audio exceeds 25 MB.", status_code=400)
-            if (f.content_type or "").lower() not in ALLOWED_AUDIO_MIMES:
-                raise MoyunBusinessException("INVALID_AUDIO_MIME", "Unsupported audio MIME type.", status_code=400)
-            ext = ".mp3" if "mpeg" in (f.content_type or "").lower() else ".m4a"
-        else:
-            if f.size > settings.MOYUN_ADMIN_PDF_MAX_BYTES:
-                raise MoyunBusinessException("FILE_TOO_LARGE", "PDF exceeds 20 MB.", status_code=400)
-            if not verify_pdf_magic(f):
-                raise MoyunBusinessException("INVALID_PDF", "Uploaded file is not a valid PDF.", status_code=400)
-            ext = ".pdf"
+        with transaction.atomic():
+            work = ReadingWork.objects.select_for_update().filter(tenant=self.moyun_tenant, id=pk).first()
+            if not work:
+                raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+            if work.status == CONTENT_STATUS_PUBLISHED:
+                raise MoyunBusinessException(
+                    "WORK_PUBLISHED_LOCKED",
+                    "Unpublish this work before replacing its media assets.",
+                    status_code=409,
+                )
+            kind = (request.POST.get("kind") or "").strip()
+            if kind not in _MEDIA_KIND_ATTR:
+                raise MoyunBusinessException("INVALID_MEDIA_KIND", "Unsupported media kind.", status_code=400)
+            f = request.FILES.get("file")
+            if not f:
+                raise MoyunBusinessException("FILE_REQUIRED", "Missing file field.", status_code=400)
+            attr, cat = _MEDIA_KIND_ATTR[kind]
+            if cat == "audio":
+                if f.size > settings.MOYUN_ADMIN_AUDIO_MAX_BYTES:
+                    raise MoyunBusinessException("FILE_TOO_LARGE", "Audio exceeds 25 MB.", status_code=400)
+                if (f.content_type or "").lower() not in ALLOWED_AUDIO_MIMES:
+                    raise MoyunBusinessException("INVALID_AUDIO_MIME", "Unsupported audio MIME type.", status_code=400)
+                ext = ".mp3" if "mpeg" in (f.content_type or "").lower() else ".m4a"
+            else:
+                if f.size > settings.MOYUN_ADMIN_PDF_MAX_BYTES:
+                    raise MoyunBusinessException("FILE_TOO_LARGE", "PDF exceeds 20 MB.", status_code=400)
+                if not verify_pdf_magic(f):
+                    raise MoyunBusinessException("INVALID_PDF", "Uploaded file is not a valid PDF.", status_code=400)
+                ext = ".pdf"
 
-        rel_staging = f"admin_staging/{work.id}/{kind}-{uuid.uuid4().hex[:8]}{ext}"
-        abs_dst = resolve_private_path(rel_staging)
-        os.makedirs(os.path.dirname(abs_dst), exist_ok=True)
-        with open(abs_dst, "wb") as out:
-            for chunk in f.chunks():
-                out.write(chunk)
+            rel_staging = f"admin_staging/{work.id}/{kind}-{uuid.uuid4().hex[:8]}{ext}"
+            abs_dst = resolve_private_path(rel_staging)
+            os.makedirs(os.path.dirname(abs_dst), exist_ok=True)
+            with open(abs_dst, "wb") as out:
+                for chunk in f.chunks():
+                    out.write(chunk)
 
-        old = getattr(work, attr) or ""
-        if old.startswith("admin_staging/") and old != rel_staging:
-            old_abs = resolve_private_path(old)
-            if os.path.isfile(old_abs):
-                os.unlink(old_abs)
-        setattr(work, attr, rel_staging)
-        work.save(update_fields=[attr, "updated_at"])
+            old = getattr(work, attr) or ""
+            if old.startswith("admin_staging/") and old != rel_staging:
+                old_abs = resolve_private_path(old)
+                if os.path.isfile(old_abs):
+                    os.unlink(old_abs)
+            setattr(work, attr, rel_staging)
+            work.save(update_fields=[attr, "updated_at"])
         return Response({"kind": kind, "storage_path": rel_staging, "size_bytes": f.size})
 
 
@@ -266,26 +325,159 @@ class AdminWorkGenerateTtsView(_AdminView):
                 "Unpublish this work before regenerating its audio tracks.",
                 status_code=409,
             )
-        voice_id = (request.data.get("voice_id") or "").strip() or default_voice_for_work(work)
-        pronunciation_dict = request.data.get("pronunciation_dict")
-        if pronunciation_dict is not None and not isinstance(pronunciation_dict, list):
-            raise MoyunBusinessException("INVALID_PRONUNCIATION_DICT", "pronunciation_dict must be a list of strings.", status_code=400)
+        body = request.data if isinstance(request.data, dict) else {}
+        voice_id = (body.get("voice_id") or "").strip() or default_voice_for_work(work)
+        pronunciation_dict = body.get("pronunciation_dict")
+        if pronunciation_dict is not None:
+            if not isinstance(pronunciation_dict, list) or any(
+                not isinstance(x, str) or "/" not in x or not x.strip() for x in pronunciation_dict
+            ):
+                raise MoyunBusinessException(
+                    "INVALID_PRONUNCIATION_DICT",
+                    "pronunciation_dict must be a list of 'phrase/replacement' strings.",
+                    status_code=400,
+                )
+        raw_speeds = body.get("speeds")
+        if raw_speeds is None:
+            speeds = ("normal", "slow")
+        elif isinstance(raw_speeds, list) and raw_speeds and all(s in ("normal", "slow") for s in raw_speeds):
+            speeds = tuple(dict.fromkeys(raw_speeds))
+        else:
+            raise MoyunBusinessException(
+                "INVALID_SPEEDS",
+                "speeds must be a non-empty list containing 'normal' and/or 'slow'.",
+                status_code=400,
+            )
         try:
             summary = generate_work_tts(
                 work,
                 voice_id=voice_id,
-                speeds=("normal", "slow"),
+                speeds=speeds,
                 pronunciation_dict=pronunciation_dict,
                 promote_if_published=False,
             )
+        except LessonPublishedLockedError as exc:
+            raise MoyunBusinessException("WORK_PUBLISHED_LOCKED", str(exc), status_code=409)
+        except TtsLockConflictError as exc:
+            raise MoyunBusinessException("CONFLICT", str(exc), status_code=409)
         except ValueError as exc:
             raise MoyunBusinessException("TTS_INVALID_INPUT", str(exc), status_code=400)
         except Exception as exc:
-            raise MoyunBusinessException("TTS_GENERATION_FAILED", str(exc), status_code=502)
+            logger.exception("Work TTS generation failed for %s: %s", work.id, exc)
+            raise MoyunBusinessException("TTS_GENERATION_FAILED", "TTS synthesis failed; check server logs.", status_code=502)
+        work.refresh_from_db()
         payload = AdminReadingWorkSerializer(work).data
         payload["tts_summary"] = summary
         payload["recommended_voices"] = RECOMMENDED_VOICES
         return Response(payload)
+
+
+class AdminWorkGenerateCommentaryTtsView(_AdminView):
+    def post(self, request, pk):
+        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not work:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        if work.status == CONTENT_STATUS_PUBLISHED:
+            raise MoyunBusinessException(
+                "WORK_PUBLISHED_LOCKED",
+                "Unpublish this work before regenerating commentary audio.",
+                status_code=409,
+            )
+        body = request.data if isinstance(request.data, dict) else {}
+        raw_langs = body.get("langs")
+        if raw_langs is None:
+            langs = ("en", "zh")
+        elif isinstance(raw_langs, list) and raw_langs and all(lg in ("en", "zh") for lg in raw_langs):
+            langs = tuple(dict.fromkeys(raw_langs))
+        else:
+            raise MoyunBusinessException("INVALID_LANGS", "langs must contain 'en' and/or 'zh'.", status_code=400)
+        try:
+            summary = generate_work_commentary_tts(
+                work,
+                langs=langs,
+                force=bool(body.get("force")),
+                promote_if_published=False,
+            )
+        except LessonPublishedLockedError as exc:
+            raise MoyunBusinessException("WORK_PUBLISHED_LOCKED", str(exc), status_code=409)
+        except TtsLockConflictError as exc:
+            raise MoyunBusinessException("CONFLICT", str(exc), status_code=409)
+        except ValueError as exc:
+            raise MoyunBusinessException("TTS_INVALID_INPUT", str(exc), status_code=400)
+        except Exception as exc:
+            logger.exception("Work commentary TTS failed for %s: %s", work.id, exc)
+            raise MoyunBusinessException("TTS_GENERATION_FAILED", "Commentary TTS synthesis failed.", status_code=502)
+        work.refresh_from_db()
+        payload = AdminReadingWorkSerializer(work).data
+        payload["commentary_tts_summary"] = summary
+        return Response(payload)
+
+
+class AdminWorkGeneratePdfsView(_AdminView):
+    def post(self, request, pk):
+        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not work:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
+        if work.status == CONTENT_STATUS_PUBLISHED:
+            raise MoyunBusinessException(
+                "WORK_PUBLISHED_LOCKED",
+                "Unpublish this work before regenerating its PDFs.",
+                status_code=409,
+            )
+        new_rels: dict[str, str] = {}
+        old_rels: list[str] = []
+        try:
+            for variant in PDF_VARIANTS:
+                rel = f"admin_staging/{work.id}/{variant}-{uuid.uuid4().hex[:8]}.pdf"
+                abs_p = resolve_private_path(rel)
+                render_work_pdf(work, abs_p, variant=variant, sample_pack_footer=False)
+                new_rels[f"pdf_{variant.replace('-', '_')}_path"] = rel
+            with transaction.atomic():
+                locked = ReadingWork.objects.select_for_update().get(id=work.id)
+                if locked.status == CONTENT_STATUS_PUBLISHED:
+                    for rel in new_rels.values():
+                        try:
+                            p = resolve_private_path(rel)
+                            if os.path.isfile(p):
+                                os.unlink(p)
+                        except (ValueError, OSError):
+                            pass
+                    raise MoyunBusinessException(
+                        "WORK_PUBLISHED_LOCKED",
+                        "Work was published concurrently; refusing to overwrite PDFs.",
+                        status_code=409,
+                    )
+                for attr, rel in new_rels.items():
+                    old = getattr(locked, attr) or ""
+                    if old.startswith("admin_staging/") and old != rel:
+                        old_rels.append(old)
+                    setattr(locked, attr, rel)
+                locked.save(update_fields=[*new_rels.keys(), "updated_at"])
+                work = locked
+                if old_rels:
+                    def _cleanup(paths=list(old_rels)):
+                        for old_r in paths:
+                            try:
+                                p = resolve_private_path(old_r)
+                                if os.path.isfile(p):
+                                    os.unlink(p)
+                            except (ValueError, OSError):
+                                pass
+
+                    transaction.on_commit(_cleanup)
+        except MoyunBusinessException:
+            raise
+        except Exception as exc:
+            for rel in new_rels.values():
+                try:
+                    p = resolve_private_path(rel)
+                    if os.path.isfile(p):
+                        os.unlink(p)
+                except (ValueError, OSError):
+                    pass
+            logger.exception("Work PDF generation failed for %s: %s", work.id, exc)
+            raise MoyunBusinessException("PDF_GENERATION_FAILED", "PDF generation failed; check server logs.", status_code=502)
+        return Response(AdminReadingWorkSerializer(work).data)
 
 
 class AdminWorkMediaPreviewView(_AdminView):

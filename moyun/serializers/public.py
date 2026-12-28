@@ -22,35 +22,69 @@ def _work_href(w) -> str:
 class ReadingWorkListSerializer(serializers.ModelSerializer):
     content_type = serializers.SerializerMethodField()
     summary = serializers.CharField(source="summary_en", read_only=True)
+    has_audio = serializers.SerializerMethodField()
+    has_commentary = serializers.SerializerMethodField()
+    illustration_thumb_url = serializers.SerializerMethodField()
 
     class Meta:
         model = ReadingWork
         fields = (
             "id", "content_type", "channel", "series_slug", "slug",
+            "tradition", "literary_form",
+            "cipai_hans", "cipai_hant", "cipai_en",
+            "subtitle_hans", "subtitle_hant", "subtitle_en",
             "title_hans", "title_hant", "title_en",
             "author_hans", "author_hant", "author_en",
             "dynasty_hans", "dynasty_hant", "dynasty_en",
-            "summary_en", "summary", "published_at",
+            "theme_tags_json", "difficulty_tier", "sort_order",
+            "char_count", "first_line_hans", "first_line_hant",
+            "has_audio", "has_commentary",
+            "illustration_url", "illustration_thumb_url",
+            "illustration_alt_en", "illustration_caption_zh", "illustration_focal_point",
+            "summary_en", "summary", "published_at", "updated_at",
         )
 
     def get_content_type(self, obj):
         return obj.channel
 
+    def get_has_audio(self, obj):
+        return bool(_media_url(obj.audio_normal_path) or _media_url(obj.audio_slow_path))
+
+    def get_has_commentary(self, obj):
+        cmap = obj.commentary_audio_map_json or {}
+        if not isinstance(cmap, dict):
+            return False
+        return any(
+            isinstance(meta, dict) and bool(_media_url(str(meta.get("path") or "")))
+            for meta in cmap.values()
+        )
+
+    def get_illustration_thumb_url(self, obj):
+        url = (obj.illustration_url or "").strip()
+        if url.startswith("/images/poetry/") and url.endswith(".webp") and not url.endswith("-thumb.webp"):
+            return f"{url[:-5]}-thumb.webp"
+        return url or None
+
 
 class ReadingWorkDetailSerializer(ReadingWorkListSerializer):
     audio_normal_url = serializers.SerializerMethodField()
     audio_slow_url = serializers.SerializerMethodField()
+    commentary_chapters = serializers.SerializerMethodField()
     pdf_urls = serializers.SerializerMethodField()
     related_hanzi = serializers.SerializerMethodField()
     related_works = serializers.SerializerMethodField()
+    related_courses = serializers.SerializerMethodField()
 
     class Meta(ReadingWorkListSerializer.Meta):
         fields = ReadingWorkListSerializer.Meta.fields + (
+            "preface_hans", "preface_hant", "preface_en",
             "summary_zh", "reading_card_json", "lines_json",
             "literal_translation_json", "modern_translation_en",
             "cultural_story_json", "cultural_note_json", "faq_json",
-            "academic_extension_json", "asset_version",
-            "audio_normal_url", "audio_slow_url", "pdf_urls", "related_hanzi", "related_works",
+            "academic_extension_json", "pronunciation_dict_json",
+            "source_edition", "provenance_json", "asset_version",
+            "audio_normal_url", "audio_slow_url", "commentary_chapters", "pdf_urls",
+            "related_hanzi", "related_works", "related_courses",
         )
 
     def get_audio_normal_url(self, obj):
@@ -59,12 +93,62 @@ class ReadingWorkDetailSerializer(ReadingWorkListSerializer):
     def get_audio_slow_url(self, obj):
         return _media_url(obj.audio_slow_path)
 
+    def get_commentary_chapters(self, obj):
+        scripts = obj.commentary_scripts_json or []
+        cmap = obj.commentary_audio_map_json or {}
+        if not isinstance(scripts, list) or not isinstance(cmap, dict):
+            return []
+        result = []
+        for entry in scripts:
+            if not isinstance(entry, dict):
+                continue
+            ch_key = str(entry.get("chapter_key") or "").strip()
+            if not ch_key:
+                continue
+            zh_meta = cmap.get(f"{ch_key}:zh") if isinstance(cmap.get(f"{ch_key}:zh"), dict) else {}
+            en_meta = cmap.get(f"{ch_key}:en") if isinstance(cmap.get(f"{ch_key}:en"), dict) else {}
+            audio_zh_url = _media_url(str(zh_meta.get("path") or ""))
+            audio_en_url = _media_url(str(en_meta.get("path") or ""))
+            if not audio_zh_url and not audio_en_url:
+                continue
+            segs = entry.get("segments_en") or []
+            script_en = str(entry.get("script_en") or "").strip()
+            if not script_en and isinstance(segs, list):
+                script_en = " ".join(
+                    str(s.get("text") or "").strip()
+                    for s in segs
+                    if isinstance(s, dict) and str(s.get("text") or "").strip()
+                )
+            result.append({
+                "chapter_key": ch_key,
+                "title_en": str(entry.get("title_en") or ch_key),
+                "title_zh": str(entry.get("title_zh") or ch_key),
+                "line_indices": [
+                    i for i in (entry.get("line_indices") or []) if isinstance(i, int) and not isinstance(i, bool)
+                ],
+                "script_zh": str(entry.get("script_zh") or "").strip(),
+                "script_en": script_en,
+                "audio_zh_url": audio_zh_url,
+                "audio_en_url": audio_en_url,
+                "duration_zh_ms": zh_meta.get("duration_ms") if audio_zh_url else None,
+                "duration_en_ms": en_meta.get("duration_ms") if audio_en_url else None,
+            })
+        return result
+
     def get_pdf_urls(self, obj):
+        variants = (
+            ("hans-letter", "pdf_hans_letter_path"),
+            ("hans-a4", "pdf_hans_a4_path"),
+            ("hant-letter", "pdf_hant_letter_path"),
+            ("hant-a4", "pdf_hant_a4_path"),
+        )
         return {
-            "hans-letter": f"/api/bff/works/{obj.channel}/{obj.slug}/pdf/hans-letter/",
-            "hans-a4": f"/api/bff/works/{obj.channel}/{obj.slug}/pdf/hans-a4/",
-            "hant-letter": f"/api/bff/works/{obj.channel}/{obj.slug}/pdf/hant-letter/",
-            "hant-a4": f"/api/bff/works/{obj.channel}/{obj.slug}/pdf/hant-a4/",
+            key: (
+                f"/api/bff/works/{obj.channel}/{obj.slug}/pdf/{key}/"
+                if _media_url(getattr(obj, attr, "") or "")
+                else None
+            )
+            for key, attr in variants
         }
 
     def get_related_hanzi(self, obj):
@@ -77,6 +161,23 @@ class ReadingWorkDetailSerializer(ReadingWorkListSerializer):
         return [
             {"title": w.title_en or w.title_hans, "href": _work_href(w)}
             for w in obj.related_works.filter(status="published")
+        ]
+
+    def get_related_courses(self, obj):
+        lessons = (
+            obj.linked_course_lessons.filter(status="published", level__status="published")
+            .select_related("level")
+            .order_by("level__hsk_band", "lesson_order")
+        )
+        return [
+            {
+                "title_en": ls.title_en,
+                "title_hans": ls.title_hans,
+                "level_slug": ls.level.slug,
+                "lesson_slug": ls.slug,
+                "href": f"/courses/{ls.level.slug}/{ls.slug}/",
+            }
+            for ls in lessons
         ]
 
 

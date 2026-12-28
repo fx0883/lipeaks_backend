@@ -1,10 +1,19 @@
 import os
 import re
 from django.conf import settings
-from moyun.constants import ALLOWED_BADGES
+from moyun.constants import (
+    ALLOWED_BADGES,
+    ALLOWED_POETRY_THEMES,
+    SONG_CI_FORMS,
+    TANG_SHI_FORMS,
+    TRADITION_MENGXUE,
+    TRADITION_SONG_CI,
+    TRADITION_TANG_SHI,
+)
 from .storage import resolve_private_path, resolve_public_path, verify_pdf_magic
 
 _HEX_CP_RE = re.compile(r"^[0-9a-f]{4,6}$")
+_INLINE_PUNCT_RE = re.compile(r"[，。？！、；：,.?!;:'\"“”‘’（）()《》〈〉·—…]")
 
 
 def _resolve_work_asset(rel: str) -> str | None:
@@ -74,8 +83,12 @@ def validate_work_for_publish(work) -> list[str]:
             if not isinstance(ch, dict):
                 errors.append(f"Line {idx} char {cidx} must be an object.")
                 continue
-            if not (ch.get("hans") or "").strip() or not (ch.get("hant") or "").strip():
+            hans_val = (ch.get("hans") or "").strip()
+            hant_val = (ch.get("hant") or "").strip()
+            if not hans_val or not hant_val:
                 errors.append(f"Line {idx} char {cidx} missing hans/hant alignment.")
+            elif _INLINE_PUNCT_RE.search(hans_val) or _INLINE_PUNCT_RE.search(hant_val):
+                errors.append(f"Line {idx} char {cidx} contains punctuation; move it to punct_after.")
             if not (ch.get("pinyin") or "").strip() or not (ch.get("zhuyin") or "").strip():
                 errors.append(f"Line {idx} char {cidx} missing verified pinyin/zhuyin.")
             badge = ch.get("badge")
@@ -84,6 +97,56 @@ def validate_work_for_publish(work) -> list[str]:
                     errors.append(f"Line {idx} char {cidx} invalid badge '{badge}'.")
                 elif not (ch.get("badge_note_en") or "").strip():
                     errors.append(f"Line {idx} char {cidx} requires badge_note_en.")
+
+    # Channel-branched taxonomy validation
+    tradition = getattr(work, "tradition", "") or ""
+    literary_form = getattr(work, "literary_form", "") or ""
+    if work.channel == "mengxue":
+        if tradition != TRADITION_MENGXUE:
+            errors.append("Mengxue works must use tradition 'mengxue'.")
+        if literary_form != "primer":
+            errors.append("Mengxue works must use literary_form 'primer'.")
+    elif work.channel == "poetry":
+        if tradition not in (TRADITION_TANG_SHI, TRADITION_SONG_CI):
+            errors.append("Poetry works must use tradition 'tang_shi' or 'song_ci'.")
+        elif tradition == TRADITION_TANG_SHI and literary_form not in TANG_SHI_FORMS:
+            errors.append(f"Invalid literary_form '{literary_form}' for tang_shi.")
+        elif tradition == TRADITION_SONG_CI:
+            if literary_form not in SONG_CI_FORMS:
+                errors.append(f"Invalid literary_form '{literary_form}' for song_ci.")
+            if not (
+                (getattr(work, "cipai_hans", "") or "").strip()
+                and (getattr(work, "cipai_hant", "") or "").strip()
+                and (getattr(work, "cipai_en", "") or "").strip()
+            ):
+                errors.append("Song Ci works require cipai_hans, cipai_hant, and cipai_en.")
+            prev_stanza = 0
+            for idx, line in enumerate(lines):
+                if not isinstance(line, dict):
+                    continue
+                stanza = line.get("stanza_index")
+                if not isinstance(stanza, int) or isinstance(stanza, bool) or stanza not in (1, 2):
+                    errors.append(f"Song Ci line {idx} requires integer stanza_index (1 or 2).")
+                elif stanza < prev_stanza:
+                    errors.append(f"Song Ci line {idx} stanza_index must be monotonically non-decreasing.")
+                else:
+                    prev_stanza = stanza
+
+        themes = getattr(work, "theme_tags_json", None) or []
+        if not isinstance(themes, list):
+            errors.append("theme_tags_json must be a list of strings.")
+        else:
+            for t in themes:
+                if not isinstance(t, str) or t not in ALLOWED_POETRY_THEMES:
+                    errors.append(f"Invalid theme tag '{t}'.")
+
+    pron_dict = getattr(work, "pronunciation_dict_json", None) or []
+    if not isinstance(pron_dict, list):
+        errors.append("pronunciation_dict_json must be a list of strings.")
+    else:
+        for entry in pron_dict:
+            if not isinstance(entry, str) or "/" not in entry or not entry.strip():
+                errors.append("Each pronunciation_dict_json entry must be a 'phrase/replacement' string.")
 
     if not work.literal_translation_json:
         errors.append("literal_translation_json must not be empty.")

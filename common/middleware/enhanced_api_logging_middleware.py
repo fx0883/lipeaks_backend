@@ -25,6 +25,7 @@ _MOYUN_BODY_SKIP_RE = re.compile(
     r"^/api/v1/moyun/(?:"
     r"worksheets/uploads/[^/]+/files/|"
     r"admin/works/[^/]+/upload-media/|"
+    r"admin/works/[^/]+/media-preview/[^/]+/|"
     r"admin/course-lessons/[^/]+/upload-media/|"
     r"admin/course-lessons/[^/]+/media-preview/|"
     r"admin/course-lessons/[^/]+/vocab-audio-preview/[^/]+/|"

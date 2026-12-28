@@ -1,6 +1,7 @@
 import re
 from datetime import date, timedelta
 from django.conf import settings
+from django.db.models import Q
 from django.shortcuts import redirect
 from django.utils import timezone
 from rest_framework.permissions import AllowAny
@@ -100,9 +101,20 @@ class DailyPoemView(_PublicView):
             resp["Cache-Control"] = "no-store"
             return resp
         linked_path = None
+        ill_url = ""
+        ill_thumb_url = None
+        ill_alt_en = ""
+        ill_focal = "60% 50%"
         if card.linked_work and card.linked_work.status == "published":
             w = card.linked_work
             linked_path = f"/poetry/{w.slug}/" if w.channel == "poetry" else f"/mengxue/{w.series_slug or 'san-zi-jing'}/{w.slug}/"
+            ill_url = (w.illustration_url or "").strip()
+            if ill_url.startswith("/images/poetry/") and ill_url.endswith(".webp") and not ill_url.endswith("-thumb.webp"):
+                ill_thumb_url = f"{ill_url[:-5]}-thumb.webp"
+            else:
+                ill_thumb_url = ill_url or None
+            ill_alt_en = w.illustration_alt_en or ""
+            ill_focal = w.illustration_focal_point or "60% 50%"
         resp = Response({
             "poem": {
                 "title_hans": card.poem_title_hans,
@@ -120,6 +132,10 @@ class DailyPoemView(_PublicView):
                 "original_date": card.display_date.isoformat(),
                 "is_fallback": card.display_date < clamped,
                 "linked_work_path": linked_path,
+                "illustration_url": ill_url or None,
+                "illustration_thumb_url": ill_thumb_url,
+                "illustration_alt_en": ill_alt_en,
+                "illustration_focal_point": ill_focal,
             },
         })
         resp["Cache-Control"] = "no-store"
@@ -128,11 +144,48 @@ class DailyPoemView(_PublicView):
 
 class WorkListView(_PublicView):
     def get(self, request):
-        channel = request.GET.get("channel")
-        qs = ReadingWork.objects.filter(tenant=self.moyun_tenant, status="published").order_by("-published_at", "slug")
+        channel = (request.GET.get("channel") or "").strip()
+        tradition = (request.GET.get("tradition") or "").strip()
+        form = (request.GET.get("form") or "").strip()
+        theme = (request.GET.get("theme") or "").strip().lower()
+        tier_raw = (request.GET.get("tier") or "").strip()
+        q = (request.GET.get("q") or "").strip()
+
+        qs = (
+            ReadingWork.objects.filter(tenant=self.moyun_tenant, status="published")
+            .defer("lines_json")
+            .order_by("sort_order", "-published_at", "slug")
+        )
         if channel in ("poetry", "mengxue"):
             qs = qs.filter(channel=channel)
-        return Response(ReadingWorkListSerializer(qs, many=True).data)
+        if tradition in ("tang_shi", "song_ci", "mengxue"):
+            qs = qs.filter(tradition=tradition)
+        if form:
+            qs = qs.filter(literary_form=form)
+        if tier_raw in ("1", "2", "3"):
+            qs = qs.filter(difficulty_tier=int(tier_raw))
+        if q:
+            qs = qs.filter(
+                Q(title_hans__icontains=q)
+                | Q(title_hant__icontains=q)
+                | Q(title_en__icontains=q)
+                | Q(author_hans__icontains=q)
+                | Q(author_hant__icontains=q)
+                | Q(author_en__icontains=q)
+                | Q(cipai_hans__icontains=q)
+                | Q(cipai_hant__icontains=q)
+                | Q(cipai_en__icontains=q)
+                | Q(first_line_hans__icontains=q)
+                | Q(first_line_hant__icontains=q)
+            )
+        items = list(qs)
+        if theme:
+            items = [
+                w
+                for w in items
+                if isinstance(w.theme_tags_json, list) and theme in [str(t).lower() for t in w.theme_tags_json]
+            ]
+        return Response(ReadingWorkListSerializer(items, many=True).data)
 
 
 class WorkDetailView(_PublicView):

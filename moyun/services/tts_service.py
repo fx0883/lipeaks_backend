@@ -67,9 +67,27 @@ DEFAULT_SPEAKER_VOICES = {
 }
 
 SPEED_PRESETS = {
-    "normal": {"speed": 1.0, "pause_ms": 450, "attr": "audio_normal_path"},
-    "slow": {"speed": 0.72, "pause_ms": 750, "attr": "audio_slow_path"},
+    "normal": {"speed": 1.0, "pause_ms": 450, "stanza_pause_ms": 1150, "attr": "audio_normal_path"},
+    "slow": {"speed": 0.72, "pause_ms": 750, "stanza_pause_ms": 1500, "attr": "audio_slow_path"},
 }
+
+
+def compute_gap_pauses_ms(lines: list[dict], line_pause_ms: int, stanza_pause_ms: int) -> list[int]:
+    if len(lines) <= 1:
+        return []
+    gaps: list[int] = []
+    for idx in range(len(lines) - 1):
+        cur_s = lines[idx].get("stanza_index") if isinstance(lines[idx], dict) else None
+        nxt_s = lines[idx + 1].get("stanza_index") if isinstance(lines[idx + 1], dict) else None
+        is_break = (
+            isinstance(cur_s, int)
+            and not isinstance(cur_s, bool)
+            and isinstance(nxt_s, int)
+            and not isinstance(nxt_s, bool)
+            and nxt_s != cur_s
+        )
+        gaps.append(max(50, int(stanza_pause_ms if is_break else line_pause_ms)))
+    return gaps
 
 _TRANSIENT_MINIMAX_CODES = {1002, 1026, 2013, 2039}
 
@@ -203,7 +221,7 @@ def synthesize_line_mp3(
     return _measure_audio_duration_ms(output_path, fallback_ms=int(extra_info.get("audio_length") or 0))
 
 
-def concat_lines_with_pauses(line_mp3s: list[str], pause_ms: int, output_path: str) -> None:
+def concat_lines_with_pauses(line_mp3s: list[str], pause_ms: int | list[int], output_path: str) -> None:
     if not line_mp3s:
         raise ValueError("line_mp3s must not be empty.")
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
@@ -211,16 +229,23 @@ def concat_lines_with_pauses(line_mp3s: list[str], pause_ms: int, output_path: s
         shutil.copy2(line_mp3s[0], output_path)
         return
 
+    if isinstance(pause_ms, list):
+        if len(pause_ms) != len(line_mp3s) - 1:
+            raise ValueError("pause_ms list length must equal len(line_mp3s) - 1.")
+        gaps = [max(50, int(g)) for g in pause_ms]
+    else:
+        gaps = [max(50, int(pause_ms))] * (len(line_mp3s) - 1)
+
     ffmpeg_bin = shutil.which("ffmpeg")
     if not ffmpeg_bin:
         raise RuntimeError("ffmpeg binary is required for line concatenation.")
 
-    silence_sec = max(0.05, pause_ms / 1000.0)
+    max_silence_sec = max(0.05, max(gaps) / 1000.0)
     cmd = [ffmpeg_bin, "-y", "-hide_banner", "-loglevel", "error"]
     for mp3 in line_mp3s:
         cmd.extend(["-i", mp3])
     silence_idx = len(line_mp3s)
-    cmd.extend(["-f", "lavfi", "-t", f"{silence_sec:.3f}", "-i", "anullsrc=r=32000:cl=mono"])
+    cmd.extend(["-f", "lavfi", "-t", f"{max_silence_sec:.3f}", "-i", "anullsrc=r=32000:cl=mono"])
 
     filter_parts: list[str] = []
     concat_inputs: list[str] = []
@@ -228,6 +253,7 @@ def concat_lines_with_pauses(line_mp3s: list[str], pause_ms: int, output_path: s
         filter_parts.append(f"[{idx}:a]aformat=sample_rates=32000:channel_layouts=mono[a{idx}]")
         concat_inputs.append(f"[a{idx}]")
         if idx < len(line_mp3s) - 1:
+            silence_sec = max(0.05, gaps[idx] / 1000.0)
             filter_parts.append(f"[{silence_idx}:a]atrim=0:{silence_sec:.3f},asetpts=PTS-STARTPTS[s{idx}]")
             concat_inputs.append(f"[s{idx}]")
 
@@ -292,15 +318,27 @@ def _default_pronunciation_dict_for_work(work) -> Optional[list[str]]:
     return None
 
 
+_TERMINAL_OR_CLAUSE_PUNCT = ("。", "？", "！", "?", "!", "；", ";", "，", "、", ",")
+
+
 def _line_spoken_text_for_work(work, line: dict) -> str:
+    explicit = (line.get("spoken_text") or "").strip()
+    if explicit:
+        return explicit if explicit[-1] in _TERMINAL_OR_CLAUSE_PUNCT else f"{explicit}。"
     chars = line.get("chars") or []
     raw = "".join((ch.get("hans") or "").strip() for ch in chars).strip()
     if not raw:
         raise ValueError("Encountered empty line in lines_json.")
-    # Apply 3+3 rhythmic comma split strictly to Mengxue San Zi Jing works only
-    if getattr(work, "channel", "") == "mengxue" and len(raw) == 6:
+    has_punct = any((ch.get("punct_after") or "").strip() for ch in chars)
+    # Apply 3+3 rhythmic comma split strictly to Mengxue San Zi Jing works without explicit punctuation
+    if getattr(work, "channel", "") == "mengxue" and not has_punct and len(raw) == 6:
         return f"{raw[:3]}，{raw[3:]}。"
-    return f"{raw}。"
+    joined = "".join(
+        f"{(ch.get('hans') or '').strip()}{(ch.get('punct_after') or '').strip()}" for ch in chars
+    ).strip()
+    if not joined:
+        raise ValueError("Encountered empty line in lines_json.")
+    return joined if joined[-1] in _TERMINAL_OR_CLAUSE_PUNCT else f"{joined}。"
 
 
 def _line_spoken_text_for_lesson(line: dict) -> str:
@@ -331,6 +369,7 @@ def generate_entity_dual_speed_tts(
     speeds: tuple[str, ...] = ("normal", "slow"),
     pronunciation_dict: Optional[list[str]] = None,
     promote_if_published: bool = False,
+    use_stanza_pauses: bool = False,
 ) -> dict:
     if not (getattr(settings, "MINIMAX_API_KEY", "") or "").strip():
         raise RuntimeError("MINIMAX_API_KEY is not configured in backend settings.")
@@ -365,7 +404,13 @@ def generate_entity_dual_speed_tts(
                 preset = SPEED_PRESETS[speed_key]
                 speed_val = preset["speed"]
                 pause_ms = preset["pause_ms"]
+                stanza_pause_ms = preset.get("stanza_pause_ms", pause_ms)
                 attr = preset["attr"]
+                gap_pauses = (
+                    compute_gap_pauses_ms(lines, pause_ms, stanza_pause_ms)
+                    if use_stanza_pauses
+                    else [max(50, int(pause_ms))] * max(0, len(lines) - 1)
+                )
 
                 line_mp3s: list[str] = []
                 cursor_ms = 0
@@ -385,10 +430,14 @@ def generate_entity_dual_speed_tts(
                     )
                     line_mp3s.append(line_file)
                     line_end_ms = _assign_line_timing(line, speed_key, cursor_ms, dur_ms)
-                    cursor_ms = line_end_ms + (pause_ms if idx < len(lines) - 1 else 0)
+                    cursor_ms = line_end_ms + (gap_pauses[idx] if idx < len(gap_pauses) else 0)
 
                 merged_tmp = os.path.join(tmpdir, f"{speed_key}_merged.mp3")
-                concat_lines_with_pauses(line_mp3s, pause_ms, merged_tmp)
+                concat_lines_with_pauses(
+                    line_mp3s,
+                    gap_pauses if use_stanza_pauses else pause_ms,
+                    merged_tmp,
+                )
                 total_ms = _measure_audio_duration_ms(merged_tmp, fallback_ms=cursor_ms)
 
                 rel_staging = f"{staging_norm}/{entity.id}/audio-{speed_key}-{uuid.uuid4().hex[:8]}.mp3"
@@ -453,12 +502,14 @@ def generate_work_tts(
     promote_if_published: bool = False,
 ) -> dict:
     resolved_voice = (voice_id or "").strip() or default_voice_for_work(work)
-    effective_tone = pronunciation_dict if pronunciation_dict is not None else _default_pronunciation_dict_for_work(work)
+    if pronunciation_dict is not None:
+        effective_tone = pronunciation_dict
+    else:
+        effective_tone = getattr(work, "pronunciation_dict_json", None) or _default_pronunciation_dict_for_work(work)
     tags = [
         "moyun:works",
         f"moyun:work:{work.channel}:{work.slug}",
         "moyun:daily-poem",
-        "moyun:status",
     ]
     return generate_entity_dual_speed_tts(
         work,
@@ -470,6 +521,7 @@ def generate_work_tts(
         speeds=speeds,
         pronunciation_dict=effective_tone,
         promote_if_published=promote_if_published,
+        use_stanza_pauses=True,
     )
 
 
@@ -1063,3 +1115,208 @@ def synthesize_pinyin_clip(clip, voice_id: Optional[str] = None, force: bool = F
         except ValueError:
             pass
     return {"skipped": False, "audio_path": clip.audio_path, "duration_ms": dur_ms}
+
+
+WORK_COMMENTARY_CHAPTER_KEYS = ("background", "meaning", "imagery")
+
+
+def generate_work_commentary_tts(
+    work,
+    *,
+    langs: tuple[str, ...] = ("en", "zh"),
+    chapter_keys: Optional[list[str]] = None,
+    force: bool = False,
+    pause_ms: int = 220,
+    pronunciation_dict: Optional[list[str]] = None,
+    promote_if_published: bool = False,
+) -> dict:
+    """Synthesize bilingual 3-chapter audio commentary for a ReadingWork.
+
+    - EN track splices English_Graceful_Lady (0.96) + Chinese (Mandarin)_News_Anchor (0.92) via ffmpeg.
+    - ZH track uses Chinese (Mandarin)_News_Anchor (0.94) directly with pronunciation_dict.
+    """
+    if not (getattr(settings, "MINIMAX_API_KEY", "") or "").strip():
+        raise RuntimeError("MINIMAX_API_KEY is not configured in backend settings.")
+    if not promote_if_published and work.status == CONTENT_STATUS_PUBLISHED:
+        raise LessonPublishedLockedError("Unpublish this work before regenerating commentary audio.")
+
+    from moyun.models import ReadingWork
+    from moyun.services.revalidate import schedule_revalidate
+    from moyun.services.storage import promote_work_commentary_audio_map
+
+    valid_langs = tuple(lg for lg in langs if lg in ("en", "zh"))
+    if not valid_langs:
+        raise ValueError("langs must include 'en' and/or 'zh'.")
+
+    lock_key = f"moyun:commentary-tts-lock:{work.id}"
+    lock_token = uuid.uuid4().hex
+    if not cache.add(lock_key, lock_token, timeout=300):
+        raise TtsLockConflictError("Another commentary TTS job is already running for this work.")
+
+    pdict = (
+        pronunciation_dict
+        if pronunciation_dict is not None
+        else (work.pronunciation_dict_json or _default_pronunciation_dict_for_work(work))
+    )
+    scripts = work.commentary_scripts_json or []
+    allowed_chapters = set(chapter_keys) if chapter_keys else set(WORK_COMMENTARY_CHAPTER_KEYS)
+    staging_dir_rel = f"admin_staging/{work.id}"
+
+    try:
+        existing_map = dict(work.commentary_audio_map_json or {})
+        updates: dict[str, dict] = {}
+        old_staging_to_delete: list[str] = []
+        generated = 0
+        skipped = 0
+
+        with tempfile.TemporaryDirectory(prefix="moyun_work_commentary_") as tmpdir:
+            for entry in scripts:
+                if not isinstance(entry, dict):
+                    continue
+                ch_key = str(entry.get("chapter_key") or "").strip()
+                if ch_key not in WORK_COMMENTARY_CHAPTER_KEYS or ch_key not in allowed_chapters:
+                    continue
+
+                for lang in valid_langs:
+                    map_key = f"{ch_key}:{lang}"
+                    if lang == "en":
+                        segs = entry.get("segments_en") or []
+                        if not isinstance(segs, list) or not segs:
+                            raise ValueError(f"Commentary chapter '{ch_key}' missing segments_en.")
+                        voices = [COACH_VOICE_EN, COACH_VOICE_ZH]
+                        content_hash = _coach_content_hash(
+                            ch_key,
+                            "en",
+                            json.dumps(segs, ensure_ascii=False, sort_keys=True),
+                            voices,
+                            pronunciation_dict=pdict,
+                            pause_ms=pause_ms,
+                        )
+                    else:
+                        zh_text = str(entry.get("script_zh") or "").strip()
+                        if not zh_text:
+                            raise ValueError(f"Commentary chapter '{ch_key}' missing script_zh.")
+                        voices = [COACH_VOICE_ZH]
+                        content_hash = _coach_content_hash(
+                            ch_key, "zh", zh_text, voices, pronunciation_dict=pdict, pause_ms=pause_ms
+                        )
+
+                    rel_staging = f"{staging_dir_rel}/commentary-{ch_key}-{lang}-{content_hash}.mp3"
+                    prev_meta = existing_map.get(map_key)
+                    if (
+                        not force
+                        and isinstance(prev_meta, dict)
+                        and prev_meta.get("content_hash") == content_hash
+                        and _resolve_vocab_or_coach_file(str(prev_meta.get("path") or ""))
+                    ):
+                        skipped += 1
+                        continue
+
+                    abs_dst = resolve_private_path(rel_staging)
+                    os.makedirs(os.path.dirname(abs_dst), exist_ok=True)
+
+                    if lang == "en":
+                        seg_mp3s: list[str] = []
+                        for sidx, seg in enumerate(entry["segments_en"]):
+                            if sidx > 0:
+                                time.sleep(0.25)
+                            if not isinstance(seg, dict):
+                                raise ValueError(f"Commentary chapter '{ch_key}' segment {sidx} must be an object.")
+                            seg_lang = seg.get("lang")
+                            if seg_lang not in ("en", "zh"):
+                                raise ValueError(
+                                    f"Commentary chapter '{ch_key}' segment {sidx} has invalid lang '{seg_lang}'."
+                                )
+                            seg_text = str(seg.get("text") or "").strip()
+                            if not seg_text:
+                                continue
+                            if seg_lang == "zh":
+                                seg_voice = COACH_VOICE_ZH
+                                seg_speed = 0.92
+                                seg_pdict = pdict or None
+                            else:
+                                if _CJK_RE.search(seg_text):
+                                    raise ValueError(
+                                        f"Commentary chapter '{ch_key}' English segment {sidx} must not contain CJK characters."
+                                    )
+                                seg_voice = COACH_VOICE_EN
+                                seg_speed = 0.96
+                                seg_pdict = None
+                            seg_file = os.path.join(tmpdir, f"{ch_key}_en_{sidx}.mp3")
+                            synthesize_line_mp3(
+                                text=seg_text,
+                                output_path=seg_file,
+                                voice_id=seg_voice,
+                                speed=seg_speed,
+                                pronunciation_dict=seg_pdict,
+                            )
+                            seg_mp3s.append(seg_file)
+                        if not seg_mp3s:
+                            raise ValueError(f"Commentary chapter '{ch_key}' has empty segments_en text.")
+                        merged_tmp = os.path.join(tmpdir, f"{ch_key}_en_merged.mp3")
+                        concat_lines_with_pauses(seg_mp3s, pause_ms, merged_tmp)
+                        _atomic_copy(merged_tmp, abs_dst)
+                        dur_ms = _measure_audio_duration_ms(abs_dst, fallback_ms=0)
+                    else:
+                        if generated > 0:
+                            time.sleep(0.25)
+                        zh_tmp = os.path.join(tmpdir, f"{ch_key}_zh.mp3")
+                        dur_ms = synthesize_line_mp3(
+                            text=entry["script_zh"].strip(),
+                            output_path=zh_tmp,
+                            voice_id=COACH_VOICE_ZH,
+                            speed=0.94,
+                            pronunciation_dict=pdict or None,
+                        )
+                        _atomic_copy(zh_tmp, abs_dst)
+
+                    if isinstance(prev_meta, dict):
+                        old_p = str(prev_meta.get("path") or "")
+                        if old_p.startswith(f"{staging_dir_rel}/") and old_p != rel_staging:
+                            old_staging_to_delete.append(old_p)
+
+                    updates[map_key] = {
+                        "path": rel_staging,
+                        "content_hash": content_hash,
+                        "duration_ms": dur_ms,
+                        "voice_ids": voices,
+                    }
+                    generated += 1
+
+        with transaction.atomic():
+            locked = ReadingWork.objects.select_for_update().get(id=work.id)
+            if not promote_if_published and locked.status == CONTENT_STATUS_PUBLISHED:
+                raise LessonPublishedLockedError("Work was published concurrently; refusing to overwrite commentary audio.")
+            merged_map = dict(locked.commentary_audio_map_json or {})
+            merged_map.update(updates)
+            locked.commentary_audio_map_json = merged_map
+            locked.save(update_fields=["commentary_audio_map_json", "updated_at"])
+            work.commentary_audio_map_json = merged_map
+
+            if old_staging_to_delete:
+                def _cleanup_old_commentary(paths=list(old_staging_to_delete)):
+                    for old_rel in paths:
+                        try:
+                            old_abs = resolve_private_path(old_rel)
+                            if os.path.isfile(old_abs):
+                                os.unlink(old_abs)
+                        except (ValueError, OSError):
+                            pass
+
+                transaction.on_commit(_cleanup_old_commentary)
+
+        if promote_if_published and work.status == CONTENT_STATUS_PUBLISHED:
+            version = getattr(work, "asset_version", "") or uuid.uuid4().hex[:12]
+            promote_work_commentary_audio_map(work, version)
+            schedule_revalidate([f"moyun:work:{work.channel}:{work.slug}", "moyun:works"])
+
+        return {
+            "generated": generated,
+            "skipped": skipped,
+            "langs": list(valid_langs),
+            "chapter_keys": sorted(updates.keys()),
+            "durations_ms": {k: v["duration_ms"] for k, v in updates.items()},
+        }
+    finally:
+        if cache.get(lock_key) == lock_token:
+            cache.delete(lock_key)

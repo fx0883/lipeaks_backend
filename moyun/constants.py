@@ -14,6 +14,38 @@ CHANNEL_CHOICES = (
     (CHANNEL_MENGXUE, "Mengxue"),
 )
 
+TRADITION_TANG_SHI = "tang_shi"
+TRADITION_SONG_CI = "song_ci"
+TRADITION_MENGXUE = "mengxue"
+TRADITION_CHOICES = (
+    (TRADITION_TANG_SHI, "Tang Poetry"),
+    (TRADITION_SONG_CI, "Song Ci"),
+    (TRADITION_MENGXUE, "Mengxue Primer"),
+)
+
+LITERARY_FORM_CHOICES = (
+    ("jueju_5", "5-Char Quatrain"),
+    ("jueju_7", "7-Char Quatrain"),
+    ("lushi_5", "5-Char Regulated"),
+    ("lushi_7", "7-Char Regulated"),
+    ("gushi", "Old-Style Verse"),
+    ("ci_xiaoling", "Ci · Xiaoling"),
+    ("ci_zhongdiao", "Ci · Zhongdiao"),
+    ("ci_changdiao", "Ci · Changdiao"),
+    ("primer", "Primer"),
+)
+TANG_SHI_FORMS = frozenset({"jueju_5", "jueju_7", "lushi_5", "lushi_7", "gushi"})
+SONG_CI_FORMS = frozenset({"ci_xiaoling", "ci_zhongdiao", "ci_changdiao"})
+ALLOWED_POETRY_THEMES = frozenset({
+    "nature", "landscape", "autumn", "spring", "moonlight",
+    "homesickness", "solitude", "family", "farewell", "longing",
+    "history", "aspiration", "resilience", "time", "journey", "festival", "youth",
+})
+RESERVED_WORK_SLUGS = frozenset({
+    "new", "edit", "admin", "api", "pdf", "tang", "song", "song-ci",
+    "collections", "poets", "cipai", "search", "all",
+})
+
 SCRIPT_SIMPLIFIED = "simplified"
 SCRIPT_TRADITIONAL = "traditional"
 SCRIPT_CHOICES = (

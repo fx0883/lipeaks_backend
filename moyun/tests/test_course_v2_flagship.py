@@ -984,3 +984,33 @@ class CourseV2FlagshipTests(APITestCase):
             self.assertEqual(second.unit_number, unit_no)
             self.assertEqual(second.lesson_order, order_no)
             self.assertEqual(second.unit_title_en, unit_title)
+
+    def test_course_pdf_preserves_unicode_arrows_and_dedupes_grammar_pattern(self):
+        from moyun.services.course_pdf import _build_course_html, _sanitize_pillow_text
+
+        self.assertIn("→", _sanitize_pillow_text("A → B"))
+        self.assertIn("←", _sanitize_pillow_text("A ← B"))
+        self.assertIn("↔", _sanitize_pillow_text("A ↔ B"))
+        self.assertNotIn("✓", _sanitize_pillow_text("OK ✓"))
+
+        lesson = self._create_valid_v2_lesson(slug="pdf-p2-dedupe-test")
+        lesson.grammar_json = [
+            {
+                "title_en": "Progressive Layering: 不仅……，并且……",
+                "pattern": "不仅……，并且……",
+                "explanation_en": "Chain two points: A → B.",
+            },
+            {
+                "title_en": "Since a Turning Point",
+                "pattern": "自从 + Past Event + 以来，Clause",
+                "explanation_en": "Track growth over time.",
+            },
+        ]
+        html_hant = _build_course_html(lesson, variant="hant-a4")
+        # Redundant pattern is suppressed when already inside title (only the 2nd grammar card emits .pat)
+        self.assertEqual(html_hant.count("class='pat'"), 1)
+        # Distinct pattern still renders
+        self.assertIn("<p class='pat'>自從 + Past Event + 以來，Clause</p>", html_hant)
+        # Real Unicode arrow preserved
+        self.assertIn("A → B.", html_hant)
+        self.assertNotIn("A -&gt; B.", html_hant)

@@ -477,6 +477,13 @@ class Command(BaseCommand):
             )
             defaults = {
                 "series_slug": spec["series_slug"],
+                "tradition": spec.get("tradition", "mengxue" if spec["channel"] == "mengxue" else "tang_shi"),
+                "literary_form": spec.get("literary_form", "primer" if spec["channel"] == "mengxue" else ("jueju_7" if spec["slug"] == "shan-xing" else "jueju_5")),
+                "theme_tags_json": spec.get("theme_tags_json", []),
+                "difficulty_tier": spec.get("difficulty_tier", 1),
+                "sort_order": spec.get("sort_order", 100),
+                "source_edition": spec.get("source_edition", "San Zi Jing (Song Dynasty standard primer)" if spec["channel"] == "mengxue" else "Quan Tangshi (Zhonghua Book Company)"),
+                "provenance_json": spec.get("provenance_json", {"source": "public_domain", "verified": True}),
                 "title_hans": spec["title_hans"],
                 "title_hant": spec["title_hant"],
                 "title_en": spec["title_en"],
