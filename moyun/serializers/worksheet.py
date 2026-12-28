@@ -31,7 +31,7 @@ class WorksheetFileSerializer(serializers.ModelSerializer):
     def get_download_url(self, obj):
         if not obj.record_id:
             return None
-        return f"/api/bff/worksheets/{obj.record_id}/files/{obj.id}/download/"
+        return f"/api/v1/moyun/worksheets/{obj.record_id}/files/{obj.id}/download/"
 
 
 class WorksheetUploadSessionSerializer(serializers.ModelSerializer):

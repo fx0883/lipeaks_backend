@@ -4,13 +4,24 @@ from django.conf import settings
 from django.db.models import Q
 from django.shortcuts import redirect
 from django.utils import timezone
-from rest_framework.permissions import AllowAny
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from common.authentication.api_auth import APIJWTAuthentication
+from common.viewsets import TenantModelViewSet
 from moyun.constants import HANZI_LOOKUP_MAX_CHARS, PDF_VARIANTS
 from moyun.exceptions import MoyunBusinessException
 from moyun.mixins import MoyunBinaryResponseMixin, MoyunTenantMixin
-from moyun.models import CourseLevel, DailyPoemCard, GuideArticle, HanziEntry, PresetWordlist, ReadingWork, ZhuyinLexiconEntry
+from moyun.models import (
+    CourseLevel,
+    DailyPoemCard,
+    GuideArticle,
+    HanziEntry,
+    PresetWordlist,
+    ReadingWork,
+    ZhuyinLexiconEntry,
+)
+from moyun.permissions import MoyunPublicReadPermission
 from moyun.serializers.public import (
     GuideDetailSerializer,
     GuideListSerializer,
@@ -25,9 +36,19 @@ from moyun.throttles import LookupIPThrottle
 _HEX_CP_RE = re.compile(r"^[0-9a-f]{4,6}$")
 
 
-class _PublicView(MoyunTenantMixin, APIView):
-    authentication_classes = []
-    permission_classes = [AllowAny]
+class _PublicMoyunViewSet(MoyunTenantMixin, TenantModelViewSet):
+    authentication_classes = [APIJWTAuthentication]
+    permission_classes = [MoyunPublicReadPermission]
+    pagination_class = None
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        return self.queryset.filter(tenant=self.moyun_tenant)
+
+
+class _PublicMoyunAPIView(MoyunTenantMixin, APIView):
+    authentication_classes = [APIJWTAuthentication]
+    permission_classes = [MoyunPublicReadPermission]
 
 
 def _alternatives(tenant) -> list[dict]:
@@ -74,14 +95,16 @@ def _resolve_status_for_path(tenant, path: str) -> dict:
     return {"status": obj.status}
 
 
-class ContentStatusView(_PublicView):
+class ContentStatusView(_PublicMoyunAPIView):
     def get(self, request):
         path = request.GET.get("path", "")
         return Response(_resolve_status_for_path(self.moyun_tenant, path))
 
 
-class DailyPoemView(_PublicView):
-    def get(self, request):
+class DailyPoemPublicViewSet(_PublicMoyunViewSet):
+    queryset = DailyPoemCard.objects.select_related("linked_work")
+
+    def list(self, request, *args, **kwargs):
         raw_date = request.GET.get("date", "")
         max_date = timezone.now().date() + timedelta(days=1)
         try:
@@ -91,8 +114,8 @@ class DailyPoemView(_PublicView):
         clamped = min(req_date, max_date)
 
         card = (
-            DailyPoemCard.objects.select_related("linked_work")
-            .filter(tenant=self.moyun_tenant, status="published", display_date__lte=clamped)
+            self.get_queryset()
+            .filter(status="published", display_date__lte=clamped)
             .order_by("-display_date")
             .first()
         )
@@ -142,8 +165,11 @@ class DailyPoemView(_PublicView):
         return resp
 
 
-class WorkListView(_PublicView):
-    def get(self, request):
+class ReadingWorkPublicViewSet(MoyunBinaryResponseMixin, _PublicMoyunViewSet):
+    queryset = ReadingWork.objects.all()
+    serializer_class = ReadingWorkListSerializer
+
+    def list(self, request, *args, **kwargs):
         channel = (request.GET.get("channel") or "").strip()
         tradition = (request.GET.get("tradition") or "").strip()
         form = (request.GET.get("form") or "").strip()
@@ -152,7 +178,8 @@ class WorkListView(_PublicView):
         q = (request.GET.get("q") or "").strip()
 
         qs = (
-            ReadingWork.objects.filter(tenant=self.moyun_tenant, status="published")
+            self.get_queryset()
+            .filter(status="published")
             .defer("lines_json")
             .order_by("sort_order", "-published_at", "slug")
         )
@@ -187,10 +214,8 @@ class WorkListView(_PublicView):
             ]
         return Response(ReadingWorkListSerializer(items, many=True).data)
 
-
-class WorkDetailView(_PublicView):
-    def get(self, request, channel: str, slug: str):
-        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, channel=channel, slug=slug).first()
+    def retrieve(self, request, channel: str = "", slug: str = "", *args, **kwargs):
+        work = self.get_queryset().filter(channel=channel, slug=slug).first()
         if not work or work.status == "draft":
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Work not found.", status_code=404)
         if work.status == "unpublished":
@@ -202,12 +227,11 @@ class WorkDetailView(_PublicView):
             )
         return Response(ReadingWorkDetailSerializer(work).data)
 
-
-class WorkPdfView(MoyunBinaryResponseMixin, _PublicView):
-    def get(self, request, channel: str, slug: str, variant: str):
+    @action(detail=False, methods=["get"])
+    def pdf(self, request, channel: str = "", slug: str = "", variant: str = ""):
         if variant not in PDF_VARIANTS:
             raise MoyunBusinessException("INVALID_PDF_VARIANT", "Unsupported PDF variant.", status_code=400)
-        work = ReadingWork.objects.filter(tenant=self.moyun_tenant, channel=channel, slug=slug, status="published").first()
+        work = self.get_queryset().filter(channel=channel, slug=slug, status="published").first()
         if not work:
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Published PDF not found.", status_code=404)
         attr = f"pdf_{variant.replace('-', '_')}_path"
@@ -217,24 +241,31 @@ class WorkPdfView(MoyunBinaryResponseMixin, _PublicView):
         media_base = settings.MEDIA_URL.rstrip("/")
         if not media_base.startswith(("http://", "https://")):
             origin = getattr(settings, "MOYUN_PUBLIC_MEDIA_ORIGIN", "").rstrip("/")
-            media_base = f"{origin}/{media_base.lstrip('/')}" if origin else request.build_absolute_uri(f"/{media_base.lstrip('/')}").rstrip("/")
+            media_base = (
+                f"{origin}/{media_base.lstrip('/')}"
+                if origin
+                else request.build_absolute_uri(f"/{media_base.lstrip('/')}").rstrip("/")
+            )
         return redirect(f"{media_base}/{rel.lstrip('/')}")
 
 
-class HanziListView(_PublicView):
-    def get(self, request):
-        qs = HanziEntry.objects.filter(tenant=self.moyun_tenant, status="published").order_by("codepoint_hex")
+class HanziPublicViewSet(_PublicMoyunViewSet):
+    queryset = HanziEntry.objects.all()
+    serializer_class = HanziListSerializer
+    lookup_field = "codepoint_hex"
+    lookup_url_kwarg = "hex_code"
+
+    def list(self, request, *args, **kwargs):
+        qs = self.get_queryset().filter(status="published").order_by("codepoint_hex")
         return Response(HanziListSerializer(qs, many=True).data)
 
-
-class HanziDetailView(_PublicView):
-    def get(self, request, hex_code: str):
+    def retrieve(self, request, hex_code: str = "", *args, **kwargs):
         if not _HEX_CP_RE.match(hex_code):
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Invalid Unicode codepoint.", status_code=404)
         cp = int(hex_code, 16)
         if cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF:
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Invalid Unicode scalar.", status_code=404)
-        entry = HanziEntry.objects.filter(tenant=self.moyun_tenant, codepoint_hex=hex_code).first()
+        entry = self.get_queryset().filter(codepoint_hex=hex_code).first()
         if not entry or entry.status == "draft":
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Character entry not found.", status_code=404)
         if entry.status == "unpublished":
@@ -246,21 +277,16 @@ class HanziDetailView(_PublicView):
             )
         return Response(HanziDetailSerializer(entry).data)
 
-
-class HanziLookupView(_PublicView):
-    throttle_classes = [LookupIPThrottle]
-
-    def get(self, request):
+    @action(detail=False, methods=["get"], throttle_classes=[LookupIPThrottle])
+    def lookup(self, request):
         raw = (request.GET.get("chars") or "").strip()
         chars = list(dict.fromkeys(c for c in raw if not c.isspace()))
         if len(chars) > HANZI_LOOKUP_MAX_CHARS:
-            raise MoyunBusinessException("TOO_MANY_CHARS", f"Maximum {HANZI_LOOKUP_MAX_CHARS} characters per request.", status_code=400)
-        entries = list(
-            HanziEntry.objects.filter(tenant=self.moyun_tenant, status="published")
-            .filter(char_hans__in=chars)
-        ) + list(
-            HanziEntry.objects.filter(tenant=self.moyun_tenant, status="published")
-            .filter(char_hant__in=chars)
+            raise MoyunBusinessException(
+                "TOO_MANY_CHARS", f"Maximum {HANZI_LOOKUP_MAX_CHARS} characters per request.", status_code=400
+            )
+        entries = list(self.get_queryset().filter(status="published", char_hans__in=chars)) + list(
+            self.get_queryset().filter(status="published", char_hant__in=chars)
         )
         by_char = {}
         for e in entries:
@@ -302,14 +328,16 @@ class HanziLookupView(_PublicView):
         return Response(items)
 
 
-class ZhuyinLookupView(_PublicView):
+class ZhuyinLookupView(_PublicMoyunAPIView):
     throttle_classes = [LookupIPThrottle]
 
     def get(self, request):
         raw = (request.GET.get("chars") or "").strip()
         chars = list(dict.fromkeys(c for c in raw if not c.isspace()))
         if len(chars) > HANZI_LOOKUP_MAX_CHARS:
-            raise MoyunBusinessException("TOO_MANY_CHARS", f"Maximum {HANZI_LOOKUP_MAX_CHARS} characters per request.", status_code=400)
+            raise MoyunBusinessException(
+                "TOO_MANY_CHARS", f"Maximum {HANZI_LOOKUP_MAX_CHARS} characters per request.", status_code=400
+            )
         rows = {
             r.char: r
             for r in ZhuyinLexiconEntry.objects.filter(tenant=self.moyun_tenant, is_verified=True, char__in=chars)
@@ -329,15 +357,17 @@ class ZhuyinLookupView(_PublicView):
         return Response({"lexicon_version": lexicon_version, "entries": entries, "missing_chars": missing})
 
 
-class GuideListView(_PublicView):
-    def get(self, request):
-        qs = GuideArticle.objects.filter(tenant=self.moyun_tenant, status="published").order_by("-published_at", "slug")
+class GuidePublicViewSet(_PublicMoyunViewSet):
+    queryset = GuideArticle.objects.all()
+    serializer_class = GuideListSerializer
+    lookup_field = "slug"
+
+    def list(self, request, *args, **kwargs):
+        qs = self.get_queryset().filter(status="published").order_by("-published_at", "slug")
         return Response(GuideListSerializer(qs, many=True).data)
 
-
-class GuideDetailView(_PublicView):
-    def get(self, request, slug: str):
-        guide = GuideArticle.objects.filter(tenant=self.moyun_tenant, slug=slug).first()
+    def retrieve(self, request, slug: str = "", *args, **kwargs):
+        guide = self.get_queryset().filter(slug=slug).first()
         if not guide or guide.status == "draft":
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Guide not found.", status_code=404)
         if guide.status == "unpublished":
@@ -350,7 +380,10 @@ class GuideDetailView(_PublicView):
         return Response(GuideDetailSerializer(guide).data)
 
 
-class WordlistListView(_PublicView):
-    def get(self, request):
-        qs = PresetWordlist.objects.filter(tenant=self.moyun_tenant).order_by("textbook_name", "sort_order", "code")
+class PresetWordlistPublicViewSet(_PublicMoyunViewSet):
+    queryset = PresetWordlist.objects.all()
+    serializer_class = PresetWordlistSerializer
+
+    def list(self, request, *args, **kwargs):
+        qs = self.get_queryset().order_by("textbook_name", "sort_order", "code")
         return Response(PresetWordlistSerializer(qs, many=True).data)

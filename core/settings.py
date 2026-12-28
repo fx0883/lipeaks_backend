@@ -319,6 +319,8 @@ CORS_ALLOW_ALL_ORIGINS = get_env_with_validation(
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://localhost:3004",
+    "http://127.0.0.1:3004",
     "http://localhost:8000",
     "http://127.0.0.1:8000",
     "http://localhost:8848",
@@ -786,6 +788,7 @@ TENANT_ISOLATED_API_PATHS = [
     '/api/v1/points/',        # 积分管理
     '/api/v1/check-system/',  # 打卡系统
     '/api/v1/interactions/',  # 社交互动
+    '/api/v1/moyun/',         # 墨韵文心 (MOYUN)
 ]
 
 # 公开API路径（不需要租户验证）
@@ -801,7 +804,13 @@ TENANT_PUBLIC_API_PATHS = [
     '/api/v1/feedbacks/submit/',     # 反馈提交页面（公开HTML表单）
     '/api/v1/feedbacks/health/',     # 健康检查
     '/api/v1/members/password-reset/',  # Member密码重置页面（公开HTML表单）
-    '/api/v1/moyun/',  # MOYUN 域内视图通过 MoyunTenantMixin 显式绑定租户
+    # MOYUN 浏览器直链令牌回调（无自定义 X-Tenant-ID 请求头，视图内固定绑定 moyun 租户）
+    '/api/v1/moyun/sample-packs/download/',
+    '/api/v1/moyun/sample-packs/confirm/',
+    '/api/v1/moyun/privacy/delete/confirm/',
+    # MOYUN 管理端交由 DRF 视图层 APIJWTAuthentication + IsMoyunAdmin 强鉴权并锁定 moyun 租户
+    # （兼容 lipeaks_admin SuperAdmin 默认不带 X-Tenant-ID 发 GET/POST/PATCH/DELETE）
+    '/api/v1/moyun/admin/',
 ]
 
 # ============================================================================

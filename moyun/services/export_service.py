@@ -8,6 +8,7 @@ from django.utils import timezone
 from moyun.constants import EXPORT_EXPIRED, EXPORT_FAILED, EXPORT_INVALIDATED, EXPORT_PROCESSING, EXPORT_READY
 from moyun.exceptions import MoyunBusinessException
 from moyun.models import CourseProgress, DataExportRequest, MoyunMemberProfile, WorksheetFile, WorksheetRecord
+from .profile import get_or_create_moyun_profile
 from .storage import resolve_private_path, sanitize_download_filename
 from .worksheet_service import lock_profile_and_assert_not_deleting
 
@@ -86,7 +87,7 @@ def build_export_zip(export_id) -> None:
     tmp_zip = f"{abs_zip}.tmp"
 
     try:
-        profile = MoyunMemberProfile.objects.get(tenant=exp.tenant, member=exp.member)
+        profile = get_or_create_moyun_profile(exp.tenant, exp.member)
         records = list(
             WorksheetRecord.objects.filter(tenant=exp.tenant, member=exp.member).order_by("-created_at", "-id")
         )

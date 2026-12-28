@@ -38,6 +38,8 @@ def test_3x3_visibility_matrix_and_public_endpoints(tmp_path):
         call_command("generate_course_pdfs", "--slug=greetings-and-names")
 
         client = APIClient()
+        moyun_tenant = CourseLevel.objects.first().tenant
+        client.credentials(HTTP_X_TENANT_ID=str(moyun_tenant.id))
         levels_res = client.get("/api/v1/moyun/courses/levels/")
         assert levels_res.status_code == 200
         levels_data = levels_res.json().get("data", levels_res.json())
@@ -139,6 +141,7 @@ def test_course_progress_idempotency_bool_rejection_export_and_deletion(tmp_path
         MoyunMemberProfile.objects.create(tenant=ls.tenant, member=m)
 
         client = APIClient()
+        client.credentials(HTTP_X_TENANT_ID=str(ls.tenant_id))
         client.force_authenticate(user=m)
         p_url = f"/api/v1/moyun/courses/lessons/{ls.id}/progress/"
 
@@ -359,6 +362,7 @@ def test_security_gates_storage_pdf_fallback_cross_tenant_and_edge_cases(tmp_pat
         draft_ls.unpublish_reason = "QA hold"
         draft_ls.save(update_fields=["status", "unpublish_reason"])
         pub = APIClient()
+        pub.credentials(HTTP_X_TENANT_ID=str(ls.tenant_id))
         r410 = pub.get(f"/api/v1/moyun/courses/levels/{ls.level.slug}/lessons/{draft_ls.slug}/")
         assert r410.status_code == 410
         assert "alternatives" in (r410.json().get("data") or r410.json().get("extra") or r410.json())
@@ -374,6 +378,7 @@ def test_security_gates_storage_pdf_fallback_cross_tenant_and_edge_cases(tmp_pat
 
         # Sync dedupe increments skipped on duplicate client_submission_id
         mc = APIClient()
+        mc.credentials(HTTP_X_TENANT_ID=str(ls.tenant_id))
         mc.force_authenticate(user=m)
         s_res = mc.post(
             "/api/v1/moyun/courses/progress/sync/",

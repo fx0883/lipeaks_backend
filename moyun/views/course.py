@@ -3,16 +3,16 @@ from django.db import transaction
 from django.db.models import Count, F, Q
 from django.shortcuts import redirect
 from django.utils import timezone
-from rest_framework.permissions import AllowAny
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
-from moyun.authentication import MoyunMemberJWTAuthentication
+from common.authentication.api_auth import APIJWTAuthentication
+from common.viewsets import TenantModelViewSet
 from moyun.constants import COURSE_PROGRESS_SYNC_MAX_ITEMS, PDF_VARIANTS
 from moyun.exceptions import MoyunBusinessException
 from moyun.mixins import MoyunBinaryResponseMixin, MoyunTenantMixin
 from moyun.models import CourseLesson, CourseLevel, CourseProgress, PinyinAudioClip
-from moyun.permissions import IsMoyunMember
+from moyun.permissions import IsMoyunMemberTenant, MoyunPublicReadPermission
 from moyun.serializers.course import (
     CourseLessonDetailSerializer,
     CourseLessonSummarySerializer,
@@ -26,14 +26,19 @@ from moyun.throttles import CourseProgressThrottle
 from moyun.views.public import _alternatives
 
 
-class _PublicCourseView(MoyunTenantMixin, APIView):
-    authentication_classes = []
-    permission_classes = [AllowAny]
+class _PublicCourseViewSet(MoyunTenantMixin, TenantModelViewSet):
+    authentication_classes = [APIJWTAuthentication]
+    permission_classes = [MoyunPublicReadPermission]
+    pagination_class = None
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        return self.queryset.filter(tenant=self.moyun_tenant)
 
 
-class _MemberCourseView(MoyunTenantMixin, APIView):
-    authentication_classes = [MoyunMemberJWTAuthentication]
-    permission_classes = [IsMoyunMember]
+class _PublicCourseAPIView(MoyunTenantMixin, APIView):
+    authentication_classes = [APIJWTAuthentication]
+    permission_classes = [MoyunPublicReadPermission]
 
 
 def _validate_quiz_score(raw_score) -> int | None:
@@ -60,15 +65,20 @@ def resolve_course_lesson_visibility(tenant, level_slug: str, lesson_slug: str):
         return None, "not_found", ""
     if level.status == "published" and lesson.status == "published":
         return lesson, "published", ""
-    # Any remaining combination contains 'unpublished'
     reason = lesson.unpublish_reason or level.unpublish_reason or "This lesson is no longer published."
     return lesson, "unpublished", reason
 
 
-class CourseLevelListView(_PublicCourseView):
-    def get(self, request):
+class CourseLevelPublicViewSet(_PublicCourseViewSet):
+    queryset = CourseLevel.objects.all()
+    serializer_class = CourseLevelPublicSerializer
+    lookup_field = "slug"
+    lookup_url_kwarg = "level_slug"
+
+    def list(self, request, *args, **kwargs):
         levels = list(
-            CourseLevel.objects.filter(tenant=self.moyun_tenant, status="published")
+            self.get_queryset()
+            .filter(status="published")
             .annotate(published_lesson_count=Count("lessons", filter=Q(lessons__status="published")))
             .order_by("sort_order", "hsk_band")
         )
@@ -89,11 +99,10 @@ class CourseLevelListView(_PublicCourseView):
             lv._published_lesson_ids = lesson_ids_by_level.get(lv.id, [])
         return Response(CourseLevelPublicSerializer(levels, many=True).data)
 
-
-class CourseLevelDetailView(_PublicCourseView):
-    def get(self, request, level_slug: str):
+    def retrieve(self, request, level_slug: str = "", *args, **kwargs):
         level = (
-            CourseLevel.objects.filter(tenant=self.moyun_tenant, slug=level_slug)
+            self.get_queryset()
+            .filter(slug=level_slug)
             .annotate(published_lesson_count=Count("lessons", filter=Q(lessons__status="published")))
             .first()
         )
@@ -120,8 +129,11 @@ class CourseLevelDetailView(_PublicCourseView):
         )
 
 
-class CourseLessonDetailView(_PublicCourseView):
-    def get(self, request, level_slug: str, lesson_slug: str):
+class CourseLessonPublicViewSet(MoyunBinaryResponseMixin, _PublicCourseViewSet):
+    queryset = CourseLesson.objects.select_related("level", "linked_wordlist")
+    serializer_class = CourseLessonDetailSerializer
+
+    def retrieve(self, request, level_slug: str = "", lesson_slug: str = "", *args, **kwargs):
         lesson, vis, reason = resolve_course_lesson_visibility(self.moyun_tenant, level_slug, lesson_slug)
         if vis == "not_found":
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Course lesson not found.", status_code=404)
@@ -134,9 +146,8 @@ class CourseLessonDetailView(_PublicCourseView):
             )
         return Response(CourseLessonDetailSerializer(lesson).data)
 
-
-class CourseLessonPdfView(MoyunBinaryResponseMixin, _PublicCourseView):
-    def get(self, request, level_slug: str, lesson_slug: str, variant: str):
+    @action(detail=False, methods=["get"])
+    def pdf(self, request, level_slug: str = "", lesson_slug: str = "", variant: str = ""):
         if variant not in PDF_VARIANTS:
             raise MoyunBusinessException("INVALID_VARIANT", "Unsupported PDF variant.", status_code=400)
         lesson, vis, reason = resolve_course_lesson_visibility(self.moyun_tenant, level_slug, lesson_slug)
@@ -156,10 +167,14 @@ class CourseLessonPdfView(MoyunBinaryResponseMixin, _PublicCourseView):
         return redirect(url)
 
 
-class PinyinClipListView(_PublicCourseView):
-    def get(self, request):
+class PinyinClipPublicViewSet(_PublicCourseViewSet):
+    queryset = PinyinAudioClip.objects.all()
+    serializer_class = PinyinAudioClipPublicSerializer
+
+    def list(self, request, *args, **kwargs):
         clips = (
-            PinyinAudioClip.objects.filter(tenant=self.moyun_tenant, is_published=True)
+            self.get_queryset()
+            .filter(is_published=True)
             .exclude(audio_path="")
             .order_by("category", "canonical_syllable", "tone")
         )
@@ -168,7 +183,7 @@ class PinyinClipListView(_PublicCourseView):
         return resp
 
 
-class CourseSitemapEntriesView(_PublicCourseView):
+class CourseSitemapEntriesView(_PublicCourseAPIView):
     def get(self, request):
         levels = list(
             CourseLevel.objects.filter(tenant=self.moyun_tenant, status="published")
@@ -200,7 +215,15 @@ class CourseSitemapEntriesView(_PublicCourseView):
         )
 
 
-def _upsert_progress(tenant, member, lesson: CourseLesson, *, completed: bool | None, quiz_score: int | None, submission_id: str) -> tuple[CourseProgress, bool]:
+def _upsert_progress(
+    tenant,
+    member,
+    lesson: CourseLesson,
+    *,
+    completed: bool | None,
+    quiz_score: int | None,
+    submission_id: str,
+) -> tuple[CourseProgress, bool]:
     now = timezone.now()
     prog, created = CourseProgress.objects.select_for_update().get_or_create(
         tenant=tenant,
@@ -236,20 +259,26 @@ def _upsert_progress(tenant, member, lesson: CourseLesson, *, completed: bool | 
     return prog, True
 
 
-class CourseProgressListView(_MemberCourseView):
-    def get(self, request):
-        rows = (
+class CourseProgressViewSet(MoyunTenantMixin, TenantModelViewSet):
+    authentication_classes = [APIJWTAuthentication]
+    permission_classes = [IsMoyunMemberTenant]
+    queryset = CourseProgress.objects.select_related("lesson", "lesson__level")
+    serializer_class = CourseProgressSerializer
+    pagination_class = None
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        return (
             CourseProgress.objects.select_related("lesson", "lesson__level")
-            .filter(tenant=self.moyun_tenant, member=request.user)
+            .filter(tenant=self.moyun_tenant, member=self.request.user)
             .order_by("lesson__level__sort_order", "lesson__unit_number", "lesson__lesson_order")
         )
-        return Response(CourseProgressSerializer(rows, many=True).data)
 
+    def list(self, request, *args, **kwargs):
+        return Response(CourseProgressSerializer(self.get_queryset(), many=True).data)
 
-class CourseLessonProgressView(_MemberCourseView):
-    throttle_classes = [CourseProgressThrottle]
-
-    def post(self, request, lesson_id):
+    @action(detail=False, methods=["post"], throttle_classes=[CourseProgressThrottle])
+    def upsert_lesson_progress(self, request, lesson_id=None):
         if not isinstance(request.data, dict):
             raise MoyunBusinessException("INVALID_BODY", "JSON object expected.", status_code=400)
         completed = request.data.get("completed")
@@ -280,11 +309,8 @@ class CourseLessonProgressView(_MemberCourseView):
             )
         return Response(CourseProgressSerializer(prog).data)
 
-
-class CourseProgressSyncView(_MemberCourseView):
-    throttle_classes = [CourseProgressThrottle]
-
-    def post(self, request):
+    @action(detail=False, methods=["post"], throttle_classes=[CourseProgressThrottle])
+    def sync(self, request):
         items = request.data.get("items") if isinstance(request.data, dict) else None
         if not isinstance(items, list):
             raise MoyunBusinessException("INVALID_BODY", "items must be a list.", status_code=400)
@@ -328,7 +354,12 @@ class CourseProgressSyncView(_MemberCourseView):
                     continue
                 completed = raw_completed
                 raw_score = item.get("quiz_score")
-                if raw_score is not None and (isinstance(raw_score, bool) or not isinstance(raw_score, int) or raw_score < 0 or raw_score > 100):
+                if raw_score is not None and (
+                    isinstance(raw_score, bool)
+                    or not isinstance(raw_score, int)
+                    or raw_score < 0
+                    or raw_score > 100
+                ):
                     skipped += 1
                     skipped_lesson_ids.append(str(lid))
                     continue
@@ -350,12 +381,8 @@ class CourseProgressSyncView(_MemberCourseView):
                     merged += 1
                 else:
                     skipped += 1
-                merged_lesson_ids.append(str(lid))  # updated or idempotent duplicate already on server
-            rows = (
-                CourseProgress.objects.select_related("lesson", "lesson__level")
-                .filter(tenant=self.moyun_tenant, member=request.user)
-                .order_by("lesson__level__sort_order", "lesson__unit_number", "lesson__lesson_order")
-            )
+                merged_lesson_ids.append(str(lid))
+            rows = self.get_queryset()
             serialized = CourseProgressSerializer(rows, many=True).data
         return Response(
             {

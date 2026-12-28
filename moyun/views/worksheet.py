@@ -2,15 +2,16 @@ import base64
 import uuid
 from datetime import date, datetime
 from django.db.models import Q
+from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
-from rest_framework.views import APIView
-from moyun.authentication import MoyunMemberJWTAuthentication
+from common.authentication.api_auth import APIJWTAuthentication
+from common.viewsets import TenantModelViewSet
 from moyun.constants import FILE_TYPE_CHOICES
 from moyun.exceptions import MoyunBusinessException
 from moyun.mixins import MoyunBinaryResponseMixin, MoyunTenantMixin
 from moyun.models import WorksheetFile, WorksheetRecord, WorksheetUploadSession
-from moyun.permissions import IsMoyunMember
+from moyun.permissions import IsMoyunMemberTenant
 from moyun.serializers.worksheet import (
     SessionCommitSerializer,
     SessionCreateSerializer,
@@ -42,35 +43,40 @@ def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID] | None:
         return None
 
 
-class _MemberView(MoyunTenantMixin, APIView):
-    authentication_classes = [MoyunMemberJWTAuthentication]
-    permission_classes = [IsMoyunMember]
+class _MemberWorksheetViewSet(MoyunTenantMixin, TenantModelViewSet):
+    authentication_classes = [APIJWTAuthentication]
+    permission_classes = [IsMoyunMemberTenant]
 
 
-class WorksheetUploadCreateView(_MemberView):
-    def post(self, request):
+class WorksheetUploadSessionViewSet(_MemberWorksheetViewSet):
+    queryset = WorksheetUploadSession.objects.all()
+    serializer_class = WorksheetUploadSessionSerializer
+    lookup_url_kwarg = "session_id"
+    http_method_names = ["get", "post", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return WorksheetUploadSession.objects.filter(
+            tenant=self.moyun_tenant, member=self.request.user
+        )
+
+    def create(self, request, *args, **kwargs):
         ser = SessionCreateSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         sess = create_or_get_session(self.moyun_tenant, request.user, ser.validated_data)
         return Response(WorksheetUploadSessionSerializer(sess).data)
 
-
-class WorksheetUploadDetailView(_MemberView):
-    def get(self, request, session_id):
-        sess = WorksheetUploadSession.objects.filter(id=session_id, tenant=self.moyun_tenant, member=request.user).first()
+    def retrieve(self, request, session_id=None, *args, **kwargs):
+        sess = self.get_queryset().filter(id=session_id).first()
         if not sess:
             raise MoyunBusinessException("SESSION_NOT_FOUND", "Upload session not found.", status_code=404)
         return Response(WorksheetUploadSessionSerializer(sess).data)
 
-    def delete(self, request, session_id):
+    def destroy(self, request, session_id=None, *args, **kwargs):
         abort_session(self.moyun_tenant, request.user, session_id)
         return Response({"aborted": True})
 
-
-class WorksheetUploadFileView(_MemberView):
-    parser_classes = [MultiPartParser]
-
-    def post(self, request, session_id):
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser])
+    def upload_file(self, request, session_id=None):
         f = request.FILES.get("file")
         if not f:
             raise MoyunBusinessException("FILE_REQUIRED", "Missing PDF file field 'file'.", status_code=400)
@@ -110,9 +116,8 @@ class WorksheetUploadFileView(_MemberView):
         )
         return Response(WorksheetFileSerializer(wf).data)
 
-
-class WorksheetCommitView(_MemberView):
-    def post(self, request):
+    @action(detail=False, methods=["post"])
+    def commit(self, request):
         ser = SessionCommitSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         rec = commit_session(
@@ -124,9 +129,20 @@ class WorksheetCommitView(_MemberView):
         return Response(WorksheetRecordSerializer(rec).data)
 
 
-class WorksheetListView(_MemberView):
-    def get(self, request):
-        qs = WorksheetRecord.objects.filter(tenant=self.moyun_tenant, member=request.user).prefetch_related("files")
+class WorksheetRecordViewSet(MoyunBinaryResponseMixin, _MemberWorksheetViewSet):
+    queryset = WorksheetRecord.objects.prefetch_related("files")
+    serializer_class = WorksheetRecordSerializer
+    lookup_url_kwarg = "record_id"
+    pagination_class = None
+    http_method_names = ["get", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return WorksheetRecord.objects.filter(
+            tenant=self.moyun_tenant, member=self.request.user
+        ).prefetch_related("files")
+
+    def list(self, request, *args, **kwargs):
+        qs = self.get_queryset()
         q = (request.GET.get("q") or "").strip()
         if q:
             qs = qs.filter(title__icontains=q)
@@ -167,23 +183,24 @@ class WorksheetListView(_MemberView):
             "next_cursor": _encode_cursor(items[-1]) if has_more and items else None,
         })
 
-
-class WorksheetDetailView(_MemberView):
-    def get(self, request, record_id):
-        rec = WorksheetRecord.objects.filter(id=record_id, tenant=self.moyun_tenant, member=request.user).prefetch_related("files").first()
+    def retrieve(self, request, record_id=None, *args, **kwargs):
+        rec = self.get_queryset().filter(id=record_id).first()
         if not rec:
             raise MoyunBusinessException("RECORD_NOT_FOUND", "Worksheet record not found.", status_code=404)
         return Response(WorksheetRecordSerializer(rec).data)
 
-    def delete(self, request, record_id):
+    def destroy(self, request, record_id=None, *args, **kwargs):
         delete_record(self.moyun_tenant, request.user, record_id)
         return Response({"deleted": True})
 
-
-class WorksheetFileDownloadView(MoyunBinaryResponseMixin, _MemberView):
-    def get(self, request, record_id, file_id):
+    @action(detail=True, methods=["get"])
+    def download_file(self, request, record_id=None, file_id=None):
+        # WorksheetFile has no direct tenant FK — always scope strictly via parent record.
         wf = WorksheetFile.objects.select_related("record").filter(
-            id=file_id, record_id=record_id, record__tenant=self.moyun_tenant, record__member=request.user
+            id=file_id,
+            record_id=record_id,
+            record__tenant=self.moyun_tenant,
+            record__member=request.user,
         ).first()
         if not wf:
             raise MoyunBusinessException("FILE_NOT_FOUND", "Worksheet file not found.", status_code=404)

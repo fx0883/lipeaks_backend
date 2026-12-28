@@ -288,6 +288,7 @@ def test_p1_4_p1_5_p1_6_p2_edge_cases(tmp_path):
         GuideArticle.objects.create(tenant=tenant, slug="gone-g", title_en="Gone", status="unpublished", unpublish_reason="Editing")
         ReadingWork.objects.create(tenant=tenant, channel="mengxue", series_slug="bai-jia-xing", slug="zhao-qian", title_hans="赵钱", status="published")
         client = APIClient()
+        client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
         rh = client.get("/api/v1/moyun/hanzi/u9053/")
         assert rh.status_code == 410 and rh.json()["data"]["alternatives"]
         rg = client.get("/api/v1/moyun/guides/gone-g/")
@@ -296,17 +297,13 @@ def test_p1_4_p1_5_p1_6_p2_edge_cases(tmp_path):
         rs = client.get("/api/v1/moyun/content-status/?path=/mengxue/bai-jia-xing/zhao-qian/")
         assert rs.status_code == 200 and rs.json()["data"]["status"] == "published"
 
-        # Non-string email in throttle does not 500
-        rt = client.post("/api/v1/moyun/auth/magic-link/request/", {"email": 123}, format="json")
-        assert rt.status_code == 400
-
         # CRLF rejected in validate_safe_next_path
         assert validate_safe_next_path("/account/?a=1\r\nSet-Cookie:x=1") == "/account/"
 
         # Malformed worksheet query params return 400 instead of 500
-        profile = MoyunMemberProfile.objects.get(tenant=tenant, member=member)
-        tok = issue_moyun_tokens(member, profile)["access_token"]
-        client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+        from common.authentication.jwt_auth import generate_jwt_token
+        tok = generate_jwt_token(member)["access_token"]
+        client.credentials(HTTP_X_TENANT_ID=str(tenant.id), HTTP_AUTHORIZATION=f"Bearer {tok}")
         assert client.get("/api/v1/moyun/worksheets/?limit=abc").status_code == 400
         assert client.get("/api/v1/moyun/worksheets/?date_from=not-a-date").status_code == 400
         assert client.get("/api/v1/moyun/worksheets/?cursor=bad-cursor").status_code == 400

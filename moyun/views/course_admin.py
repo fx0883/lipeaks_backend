@@ -84,6 +84,7 @@ _MEDIA_KIND_ATTR = {
 
 
 class _AdminCourseView(MoyunTenantMixin, APIView):
+    is_moyun_admin_view = True
     authentication_classes = [APIJWTAuthentication]
     permission_classes = [IsMoyunAdmin]
 

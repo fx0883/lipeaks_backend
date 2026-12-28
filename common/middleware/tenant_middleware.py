@@ -8,6 +8,8 @@
 import logging
 from django.utils.deprecation import MiddlewareMixin
 from rest_framework.exceptions import ValidationError
+from common.exceptions import TenantException
+from common.utils.error_response_builder import TenantErrorResponseBuilder, TenantErrorTypes
 from common.utils.tenant_context import clear_current_tenant
 
 # 新版本服务类导入
@@ -111,6 +113,16 @@ class TenantMiddleware(MiddlewareMixin):
             logger.info(f"租户验证成功: {request.path}")
             return None
             
+        except TenantException as e:
+            logger.warning(f"租户参数异常: {str(e)}")
+            clear_current_tenant()
+            extra = getattr(e, 'extra', {}) or {}
+            return TenantErrorResponseBuilder.build_error_response(
+                TenantErrorTypes.INVALID_TENANT_ID_FORMAT,
+                request,
+                source=extra.get('source', 'request'),
+                tenant_id=extra.get('tenant_id', ''),
+            )
         except ValidationError as e:
             logger.warning(f"租户验证失败: {str(e)}")
             clear_current_tenant()

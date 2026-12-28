@@ -143,11 +143,7 @@ class ReadingWorkDetailSerializer(ReadingWorkListSerializer):
             ("hant-a4", "pdf_hant_a4_path"),
         )
         return {
-            key: (
-                f"/api/bff/works/{obj.channel}/{obj.slug}/pdf/{key}/"
-                if _media_url(getattr(obj, attr, "") or "")
-                else None
-            )
+            key: _media_url(getattr(obj, attr, "") or "") or None
             for key, attr in variants
         }
 

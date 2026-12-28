@@ -359,12 +359,11 @@ class CourseLessonDetailSerializer(CourseLessonSummarySerializer):
         return _media_url(obj.audio_slow_path)
 
     def get_pdf_urls(self, obj):
-        base = f"/api/bff/courses/levels/{obj.level.slug}/lessons/{obj.slug}/pdf"
         return {
-            "hans-letter": f"{base}/hans-letter/",
-            "hans-a4": f"{base}/hans-a4/",
-            "hant-letter": f"{base}/hant-letter/",
-            "hant-a4": f"{base}/hant-a4/",
+            "hans-letter": _media_url(getattr(obj, "pdf_hans_letter_path", "") or ""),
+            "hans-a4": _media_url(getattr(obj, "pdf_hans_a4_path", "") or ""),
+            "hant-letter": _media_url(getattr(obj, "pdf_hant_letter_path", "") or ""),
+            "hant-a4": _media_url(getattr(obj, "pdf_hant_a4_path", "") or ""),
         }
 
     def get_linked_wordlist_code(self, obj):

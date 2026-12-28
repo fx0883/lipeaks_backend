@@ -197,6 +197,7 @@ class CourseV2FlagshipTests(APITestCase):
         )
         self.admin_client = APIClient()
         self.admin_client.force_authenticate(user=self.admin)
+        self.client.credentials(HTTP_X_TENANT_ID=str(self.tenant.id))
 
     def _create_valid_v2_lesson(self, slug="greetings-and-names"):
         lesson = CourseLesson.objects.create(

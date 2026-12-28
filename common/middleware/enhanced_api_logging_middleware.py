@@ -38,13 +38,14 @@ _MOYUN_BODY_SKIP_RE = re.compile(
     r")"
 )
 _MOYUN_REDACT_PATHS = (
+    "/api/v1/auth/",
     "/api/v1/moyun/auth/",
     "/api/v1/moyun/account/",
     "/api/v1/moyun/sample-packs/",
     "/api/v1/moyun/privacy/",
 )
 _MOYUN_REDACT_KEYS = frozenset({
-    "token", "download_url", "email", "username", "next", "access_token", "refresh_token"
+    "token", "download_url", "email", "user_email", "username", "nick_name", "next", "access_token", "refresh_token"
 })
 
 

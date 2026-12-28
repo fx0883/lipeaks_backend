@@ -109,6 +109,7 @@ class IsMoyunOpsViewer(BasePermission):
 
 
 class _AdminView(MoyunTenantMixin, APIView):
+    is_moyun_admin_view = True
     authentication_classes = [APIJWTAuthentication]
     permission_classes = [IsMoyunAdmin]
 

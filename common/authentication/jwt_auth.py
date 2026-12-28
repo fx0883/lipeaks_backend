@@ -3,12 +3,14 @@ JWT认证相关模块
 """
 import jwt
 import logging
-from datetime import datetime, timedelta
+import uuid
+from datetime import datetime, timedelta, timezone
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from rest_framework import authentication
 from rest_framework import exceptions
 from django.db.models import Q
+from common.authentication.token_blacklist import is_token_revoked, next_issued_at_ms
 
 # 获取User模型和Member模型
 User = get_user_model()
@@ -72,6 +74,16 @@ class JWTAuthentication(authentication.BaseAuthentication):
         except jwt.InvalidTokenError:
             logger.warning("无效的令牌")
             raise exceptions.AuthenticationFailed('Invalid token')
+
+        # 拒绝将 refresh token 用作访问令牌（C-1）
+        if payload.get('token_type') == 'refresh':
+            logger.warning("拒绝将 refresh_token 用作 API 访问令牌")
+            raise exceptions.AuthenticationFailed('Refresh token cannot be used as an access token')
+
+        # 检查单令牌 jti 黑名单与用户级吊销水位线
+        if is_token_revoked(payload):
+            logger.warning("拒绝已吊销的 JWT 令牌")
+            raise exceptions.AuthenticationFailed('Token has been revoked')
         
         # 获取用户
         try:
@@ -150,32 +162,47 @@ def generate_jwt_token(user):
     Returns:
         dict: 包含访问令牌和刷新令牌的字典
     """
-    # 令牌过期时间
-    token_expiry = datetime.now() + timedelta(seconds=settings.JWT_AUTH['JWT_EXPIRATION_DELTA'])
-    refresh_expiry = datetime.now() + timedelta(seconds=settings.JWT_AUTH['JWT_REFRESH_EXPIRATION_DELTA'])
+    # 令牌过期时间（统一使用 UTC，避免容器/宿主机时区偏差）
+    now_utc = datetime.now(timezone.utc)
+    token_expiry = now_utc + timedelta(seconds=settings.JWT_AUTH['JWT_EXPIRATION_DELTA'])
+    refresh_expiry = now_utc + timedelta(seconds=settings.JWT_AUTH['JWT_REFRESH_EXPIRATION_DELTA'])
     
     # 确定用户模型类型
     from users.models import Member, User as AdminUser
     model_type = 'member' if isinstance(user, Member) else 'user'
+    iat_sec = int(now_utc.timestamp())
+    iat_ms = next_issued_at_ms(model_type, user.id)
+    tenant_id = getattr(user, 'tenant_id', None)
     
     # 创建访问令牌
     access_payload = {
         'user_id': user.id,
         'username': user.username,
         'exp': token_expiry,
+        'iat': iat_sec,
+        'iat_ms': iat_ms,
+        'jti': uuid.uuid4().hex,
+        'token_type': 'access',
         'model_type': model_type,
         'is_admin': getattr(user, 'is_admin', False),
         'is_super_admin': getattr(user, 'is_super_admin', False),
         'is_staff': getattr(user, 'is_staff', False)
     }
+    if tenant_id is not None:
+        access_payload['tenant_id'] = tenant_id
     
     # 创建刷新令牌
     refresh_payload = {
         'user_id': user.id,
         'model_type': model_type,
         'exp': refresh_expiry,
+        'iat': iat_sec,
+        'iat_ms': iat_ms,
+        'jti': uuid.uuid4().hex,
         'token_type': 'refresh'
     }
+    if tenant_id is not None:
+        refresh_payload['tenant_id'] = tenant_id
     
     # 编码令牌
     access_token = jwt.encode(
@@ -243,6 +270,11 @@ def refresh_jwt_token(refresh_token):
         if payload.get('token_type') != 'refresh':
             logger.warning("非刷新令牌被用于刷新操作")
             raise exceptions.ValidationError('Invalid refresh token')
+
+        # 检查刷新令牌是否已被吊销
+        if is_token_revoked(payload):
+            logger.warning("拒绝已吊销的刷新令牌")
+            raise exceptions.ValidationError('Refresh token has been revoked')
         
         # 获取用户
         try:
@@ -267,17 +299,27 @@ def refresh_jwt_token(refresh_token):
             logger.warning(f"刷新令牌对应的用户状态异常: {user.username} ({user.status})")
             raise exceptions.ValidationError('User status is abnormal')
         
-        # 生成新令牌
-        token_expiry = datetime.now() + timedelta(seconds=settings.JWT_AUTH['JWT_EXPIRATION_DELTA'])
+        # 生成新令牌（统一使用 UTC）
+        now_utc = datetime.now(timezone.utc)
+        token_expiry = now_utc + timedelta(seconds=settings.JWT_AUTH['JWT_EXPIRATION_DELTA'])
+        iat_sec = int(now_utc.timestamp())
+        iat_ms = next_issued_at_ms(model_type, user.id)
+        tenant_id = getattr(user, 'tenant_id', None)
         
         access_payload = {
             'user_id': user.id,
             'username': user.username,
             'exp': token_expiry,
+            'iat': iat_sec,
+            'iat_ms': iat_ms,
+            'jti': uuid.uuid4().hex,
+            'token_type': 'access',
             'model_type': model_type,
             'is_admin': getattr(user, 'is_admin', False),
             'is_super_admin': getattr(user, 'is_super_admin', False)
         }
+        if tenant_id is not None:
+            access_payload['tenant_id'] = tenant_id
         
         access_token = jwt.encode(
             access_payload,

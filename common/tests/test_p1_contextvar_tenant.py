@@ -227,10 +227,9 @@ class TenantMiddlewareCleanupTests(SimpleTestCase):
         middleware.path_checker.requires_tenant_verification = MagicMock(return_value=True)
 
         set_current_tenant(DummyTenant(3, "TempTenant"))
-        with self.assertRaises(Exception):
-            # 请求头无 token 且非公开，解析触发异常
-            middleware(request)
-
+        # C-2: TenantMiddleware 捕获 TenantException 返回 400 JsonResponse（不再抛 500），且清理上下文
+        response = middleware(request)
+        self.assertEqual(response.status_code, 400)
         self.assertIsNone(get_current_tenant(), "ContextVar leaked on validation failure!")
 
     def test_middleware_cleans_up_on_async_successful_request(self):

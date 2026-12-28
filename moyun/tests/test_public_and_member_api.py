@@ -2,7 +2,7 @@ from datetime import date, timedelta
 import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
-from moyun.models import DailyPoemCard, MagicLoginToken, ReadingWork, ZhuyinLexiconEntry
+from moyun.models import DailyPoemCard, MagicLoginToken, MoyunMemberProfile, ReadingWork, ZhuyinLexiconEntry
 from moyun.services.crypto import hmac_token_hash
 from tenants.models import Tenant
 from users.models import Member
@@ -54,6 +54,7 @@ def test_daily_poem_clamps_future_and_unpublished_work_returns_410_without_body(
     ZhuyinLexiconEntry.objects.create(tenant=tenant, char="道", primary_zhuyin="ㄉㄠˋ", is_verified=True)
 
     client = APIClient()
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
     # Future date is clamped to UTC today + 1d -> draft tomorrow is ignored, falls back to past card
     r_poem = client.get(f"/api/v1/moyun/daily-poem/?date={(today + timedelta(days=30)).isoformat()}")
     assert r_poem.status_code == 200
@@ -103,43 +104,72 @@ def test_daily_poem_clamps_future_and_unpublished_work_returns_410_without_body(
     assert r_pdf.status_code == 302
     assert r_pdf["Location"].startswith("http")
 
-    # POST-only confirm/verify endpoints reject GET with 405
-    assert client.get("/api/v1/moyun/auth/magic-link/verify/").status_code == 405
+    # POST-only confirm endpoints reject GET with 405; legacy magic-link endpoint is retired (404)
+    assert client.get("/api/v1/moyun/auth/magic-link/verify/").status_code == 404
     assert client.get("/api/v1/moyun/sample-packs/confirm/").status_code == 405
     assert client.get("/api/v1/moyun/privacy/delete/confirm/").status_code == 405
 
 
 @pytest.mark.django_db
-def test_magic_link_verify_creates_m_uuid_member_and_rejects_replay():
+def test_standard_auth_register_login_and_session_lifecycle():
     tenant = Tenant.objects.create(name="MOYUN", code="moyun")
-    raw = "MAGIC_RAW_TOKEN_123"
-    MagicLoginToken.objects.create(
-        tenant=tenant,
-        email="newreader@example.com",
-        token_hash=hmac_token_hash(raw),
-        next_path="/account/settings/",
-        expires_at=timezone.now() + timedelta(minutes=15),
-    )
     client = APIClient()
-    r1 = client.post("/api/v1/moyun/auth/magic-link/verify/", {"token": raw}, format="json")
-    assert r1.status_code == 200
-    d1 = r1.json()["data"]
-    assert d1["next"] == "/account/settings/"
-    member = Member.objects.get(tenant=tenant, email="newreader@example.com")
-    assert member.username.startswith("m_") and len(member.username) == 34
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
 
-    r2 = client.post("/api/v1/moyun/auth/magic-link/verify/", {"token": raw}, format="json")
-    assert r2.status_code == 409
-    assert r2.json()["error_code"] == "TOKEN_USED"
+    r_reg = client.post(
+        "/api/v1/auth/member/register/",
+        {
+            "username": "newreader",
+            "email": "newreader@example.com",
+            "nick_name": "New Reader",
+            "password": "StrongPassword123",
+            "password_confirm": "StrongPassword123",
+        },
+        format="json",
+    )
+    assert r_reg.status_code == 201
+    d1 = r_reg.json()["data"]
+    assert d1["token"] and d1["refresh_token"]
+    assert Member.objects.filter(tenant=tenant, email="newreader@example.com").exists()
 
-    # Refresh issues a fresh access token
-    r_ref = client.post("/api/v1/moyun/auth/refresh/", {"refresh_token": d1["refresh_token"]}, format="json")
+    # Standard refresh requires X-Tenant-ID for member tokens and returns rotated token + refresh_token
+    r_ref = client.post("/api/v1/auth/refresh/", {"refresh_token": d1["refresh_token"]}, format="json")
     assert r_ref.status_code == 200
-    assert r_ref.json()["data"]["access_token"]
+    assert r_ref.json()["data"]["token"]
 
-    # Check session shape (deletion_active) and overview/privacy status, then logout invalidates token
-    access = r_ref.json()["data"]["access_token"]
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+    # Check session lazily initializes MoyunMemberProfile
+    client.credentials(
+        HTTP_X_TENANT_ID=str(tenant.id),
+        HTTP_AUTHORIZATION=f"Bearer {d1['token']}",
+    )
+    r_sess = client.get("/api/v1/moyun/auth/session/")
+    assert r_sess.status_code == 200
+    sess_data = r_sess.json()["data"]
+    assert sess_data["email"] == "newreader@example.com"
+    assert sess_data["deletion_active"] is False
+    assert MoyunMemberProfile.objects.filter(tenant=tenant, member__email="newreader@example.com").exists()
+
+    # Logout returns logged_out=True, increments profile.token_version, and revokes existing JWTs immediately
+    profile_before = MoyunMemberProfile.objects.get(tenant=tenant, member__email="newreader@example.com")
+    r_out = client.post("/api/v1/moyun/auth/logout/", format="json")
+    assert r_out.status_code == 200 and r_out.json()["data"]["logged_out"] is True
+    profile_before.refresh_from_db()
+    assert profile_before.token_version >= 2
+    access_from_ref = r_ref.json()["data"]["token"]
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.id), HTTP_AUTHORIZATION=f"Bearer {access_from_ref}")
+    assert client.get("/api/v1/moyun/auth/session/").status_code == 401
+
+    # Re-login (without stale revoked Bearer header) issues a fresh non-revoked session
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
+    r_login = client.post(
+        "/api/v1/auth/login/",
+        {"username": "newreader@example.com", "password": "StrongPassword123"},
+        format="json",
+    )
+    assert r_login.status_code == 200
+    access = r_login.json()["data"]["token"]
+    member = Member.objects.get(tenant=tenant, email="newreader@example.com")
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.id), HTTP_AUTHORIZATION=f"Bearer {access}")
     r_sess = client.get("/api/v1/moyun/auth/session/")
     assert r_sess.status_code == 200
     assert r_sess.json()["data"]["deletion_active"] is False
@@ -154,7 +184,7 @@ def test_magic_link_verify_creates_m_uuid_member_and_rejects_replay():
     assert r_priv.json()["data"]["active_deletion"] is None
     assert r_priv.json()["data"]["latest_deletion"] is None
 
-    # Cursor pagination across worksheet records
+    # Cursor pagination across worksheet records preserves { items, next_cursor }
     from moyun.models import WorksheetRecord
     for i in range(3):
         WorksheetRecord.objects.create(
@@ -167,4 +197,3 @@ def test_magic_link_verify_creates_m_uuid_member_and_rejects_replay():
     assert len(p2["items"]) == 1 and p2["next_cursor"] is None
 
     assert client.post("/api/v1/moyun/auth/logout/").status_code == 200
-    assert client.get("/api/v1/moyun/auth/session/").status_code == 401

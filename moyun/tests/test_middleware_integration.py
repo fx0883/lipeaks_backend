@@ -129,9 +129,14 @@ def test_logging_middleware_redacts_auth_and_sample_pack_response_pii():
     assert "leaked" not in json.dumps(err_log.response_body)
 
 
-def test_tenant_path_checker_exempts_moyun_keeps_cms():
+def test_tenant_path_checker_isolates_moyun_and_exempts_exact_callbacks():
     checker = TenantPathChecker()
-    assert checker.requires_tenant_verification("/api/v1/moyun/works/") is False
+    assert checker.requires_tenant_verification("/api/v1/moyun/works/") is True
+    assert checker.requires_tenant_verification("/api/v1/moyun/account/overview/") is True
+    assert checker.requires_tenant_verification("/api/v1/moyun/sample-packs/download/tok123/") is False
+    assert checker.requires_tenant_verification("/api/v1/moyun/sample-packs/confirm/") is False
+    assert checker.requires_tenant_verification("/api/v1/moyun/privacy/delete/confirm/") is False
+    assert checker.requires_tenant_verification("/api/v1/moyun/admin/works/") is False
     assert checker.requires_tenant_verification("/api/v1/cms/articles/") is True
 
 

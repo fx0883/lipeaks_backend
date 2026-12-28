@@ -21,6 +21,7 @@ from moyun.models import (
     WorksheetRecord,
     WorksheetUploadSession,
 )
+from .profile import get_or_create_moyun_profile
 from .storage import (
     remove_dir_safe,
     resolve_private_path,
@@ -31,7 +32,7 @@ from .storage import (
 
 
 def lock_profile_and_assert_not_deleting(tenant, member) -> MoyunMemberProfile:
-    profile = MoyunMemberProfile.objects.select_for_update().get(tenant=tenant, member=member)
+    profile = get_or_create_moyun_profile(tenant, member, for_update=True)
     is_deleting = AccountDeletionRequest.objects.filter(
         tenant=tenant, member=member, status=DELETE_PROCESSING
     ).exists()

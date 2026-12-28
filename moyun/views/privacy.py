@@ -1,13 +1,15 @@
 from django.db.models import Q
 from django.utils import timezone
+from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from moyun.authentication import MoyunMemberJWTAuthentication
+from common.authentication.api_auth import APIJWTAuthentication
+from common.viewsets import TenantModelViewSet
 from moyun.constants import DELETE_FAILED, DELETE_PENDING, DELETE_PROCESSING, EXPORT_EXPIRED, EXPORT_READY
 from moyun.mixins import MoyunBinaryResponseMixin, MoyunTenantMixin
 from moyun.models import AccountDeletionRequest, DataExportRequest
-from moyun.permissions import IsMoyunMember
+from moyun.permissions import IsMoyunMemberTenant
 from moyun.serializers.privacy import TokenConfirmSerializer
 from moyun.services.deletion_service import (
     cancel_account_deletion,
@@ -57,8 +59,8 @@ def _serialize_deletion(req: AccountDeletionRequest | None) -> dict | None:
 
 
 class _MemberPrivacyView(MoyunTenantMixin, APIView):
-    authentication_classes = [MoyunMemberJWTAuthentication]
-    permission_classes = [IsMoyunMember]
+    authentication_classes = [APIJWTAuthentication]
+    permission_classes = [IsMoyunMemberTenant]
 
 
 class PrivacyStatusView(_MemberPrivacyView):
@@ -83,22 +85,33 @@ class PrivacyStatusView(_MemberPrivacyView):
         })
 
 
-class PrivacyExportCreateView(_MemberPrivacyView):
-    throttle_classes = [ExportRequestThrottle]
+class PrivacyExportViewSet(MoyunBinaryResponseMixin, MoyunTenantMixin, TenantModelViewSet):
+    authentication_classes = [APIJWTAuthentication]
+    permission_classes = [IsMoyunMemberTenant]
+    queryset = DataExportRequest.objects.all()
+    lookup_url_kwarg = "export_id"
+    pagination_class = None
+    http_method_names = ["get", "post", "head", "options"]
 
-    def post(self, request):
+    def get_queryset(self):
+        return DataExportRequest.objects.filter(tenant=self.moyun_tenant, member=self.request.user)
+
+    def get_throttles(self):
+        if self.action == "create":
+            return [ExportRequestThrottle()]
+        return super().get_throttles()
+
+    def create(self, request, *args, **kwargs):
         exp = request_data_export(self.moyun_tenant, request.user)
         return Response(_serialize_export(exp))
 
-
-class PrivacyExportRetryView(_MemberPrivacyView):
-    def post(self, request, export_id):
+    @action(detail=True, methods=["post"])
+    def retry(self, request, export_id=None):
         exp = retry_data_export(self.moyun_tenant, request.user, export_id)
         return Response(_serialize_export(exp))
 
-
-class PrivacyExportDownloadView(MoyunBinaryResponseMixin, _MemberPrivacyView):
-    def get(self, request, export_id):
+    @action(detail=True, methods=["get"])
+    def download(self, request, export_id=None):
         rel_path, filename = resolve_export_download(self.moyun_tenant, request.user, export_id)
         return build_private_file_response(rel_path, filename, "application/zip")
 
@@ -112,6 +125,7 @@ class PrivacyDeleteRequestView(_MemberPrivacyView):
 
 
 class PrivacyDeleteConfirmView(MoyunTenantMixin, APIView):
+    bind_fixed_moyun_tenant = True
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [VerifyIPThrottle]

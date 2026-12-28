@@ -14,6 +14,9 @@ urlpatterns = [
     
     # 登录
     path('login/', auth_views.LoginView.as_view(), name='login'),
+
+    # 退出登录
+    path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     
     # 刷新token
     path('refresh/', auth_views.TokenRefreshView.as_view(), name='token-refresh'),

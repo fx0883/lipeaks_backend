@@ -175,6 +175,8 @@ def test_work_pdf_multipage_hant_and_public_filters(tmp_path):
             assert fh.read(5) == b"%PDF-"
 
         client = APIClient()
+        tenant = Tenant.objects.get(code="moyun")
+        client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
         # Filter Song Ci + theme + tier + q on SQLite
         r = client.get("/api/v1/moyun/works/?channel=poetry&tradition=song_ci&theme=moonlight&tier=2")
         assert r.status_code == 200
@@ -313,6 +315,8 @@ def test_generate_work_commentary_tts_incremental_and_public_api(tmp_path):
             assert s2["skipped"] == 6
 
         client = APIClient()
+        tenant = Tenant.objects.get(code="moyun")
+        client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
         r_list = client.get("/api/v1/moyun/works/?channel=poetry")
         sx_list = next(x for x in r_list.json()["data"] if x["slug"] == "shan-xing")
         assert sx_list["has_commentary"] is True

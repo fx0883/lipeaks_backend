@@ -16,9 +16,23 @@ from django.core.exceptions import PermissionDenied
 from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiExample, OpenApiParameter
 
 from common.authentication.jwt_auth import generate_jwt_token
+from common.authentication.token_blacklist import (
+    blacklist_raw_token,
+    blacklist_token_jti,
+    is_token_revoked,
+    revoke_all_user_tokens,
+)
 from common.utils.image_url import add_domain_to_image_url
 from common.utils.network import get_client_ip
 from users.models import User
+from users.throttles import (
+    AuthLoginAccountThrottle,
+    AuthLoginIPThrottle,
+    AuthPasswordResetConfirmIPThrottle,
+    AuthPasswordResetVerifyIPThrottle,
+    AuthRegisterIPThrottle,
+    AuthTokenRefreshIPThrottle,
+)
 from users.serializers import (
     LoginSerializer, TokenRefreshSerializer, RegisterSerializer,
     ChangePasswordSerializer, PasswordResetRequestSerializer, PasswordResetVerifySerializer,
@@ -41,6 +55,7 @@ class RegisterView(APIView):
     用户注册视图
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRegisterIPThrottle]
     @extend_schema(
         summary="用户注册",
         description="新用户注册接口，可选关联到指定租户",
@@ -126,6 +141,7 @@ class MemberRegisterView(APIView):
     成员自助注册视图
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRegisterIPThrottle]
 
     @extend_schema(
         summary="成员自助注册",
@@ -204,6 +220,7 @@ class LoginView(APIView):
     用户登录视图
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthLoginIPThrottle, AuthLoginAccountThrottle]
     
     @extend_schema(
         summary="用户登录",
@@ -313,6 +330,7 @@ class TokenRefreshView(APIView):
     刷新Token视图
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthTokenRefreshIPThrottle]
     
     @extend_schema(
         summary="刷新访问令牌",
@@ -348,6 +366,10 @@ class TokenRefreshView(APIView):
             # 确认是刷新令牌
             if payload.get('token_type') != 'refresh':
                 raise jwt.InvalidTokenError('Token type error')
+
+            # 检查黑名单与用户级吊销水位线
+            if is_token_revoked(payload):
+                raise jwt.InvalidTokenError('Refresh token has been revoked')
             
             # 获取用户
             user_id = payload.get('user_id')
@@ -363,6 +385,41 @@ class TokenRefreshView(APIView):
             
             # 根据model_type确定用户模型
             model_type = payload.get('model_type', 'user')
+
+            # 校验 X-Tenant-ID 请求头
+            raw_tenant_id = request.META.get('HTTP_X_TENANT_ID')
+            header_tenant_id = None
+            if model_type == 'member':
+                if not raw_tenant_id or not str(raw_tenant_id).strip():
+                    return Response({
+                        'success': False,
+                        'code': 4001,
+                        'message': 'X-Tenant-ID header is required for member token refresh',
+                        'data': None
+                    }, status=status.HTTP_400_BAD_REQUEST)
+                try:
+                    header_tenant_id = int(str(raw_tenant_id).strip())
+                    if header_tenant_id <= 0:
+                        raise ValueError('non-positive tenant id')
+                except (TypeError, ValueError):
+                    return Response({
+                        'success': False,
+                        'code': 4001,
+                        'message': 'Invalid X-Tenant-ID header',
+                        'data': None
+                    }, status=status.HTTP_400_BAD_REQUEST)
+            elif raw_tenant_id is not None and str(raw_tenant_id).strip() != '':
+                try:
+                    header_tenant_id = int(str(raw_tenant_id).strip())
+                    if header_tenant_id <= 0:
+                        raise ValueError('non-positive tenant id')
+                except (TypeError, ValueError):
+                    return Response({
+                        'success': False,
+                        'code': 4001,
+                        'message': 'Invalid X-Tenant-ID header',
+                        'data': None
+                    }, status=status.HTTP_400_BAD_REQUEST)
             
             # 导入模型
             from users.models import User, Member
@@ -370,8 +427,23 @@ class TokenRefreshView(APIView):
             # 根据模型类型查询用户
             if model_type == 'member':
                 user = Member.objects.select_related('tenant').get(id=user_id, is_active=True, is_deleted=False)
+                token_tenant_id = payload.get('tenant_id')
+                if user.tenant_id != header_tenant_id or (token_tenant_id is not None and token_tenant_id != header_tenant_id):
+                    return Response({
+                        'success': False,
+                        'code': 4003,
+                        'message': 'Tenant mismatch for refresh token',
+                        'data': None
+                    }, status=status.HTTP_403_FORBIDDEN)
             else:
                 user = User.objects.select_related('tenant').get(id=user_id, is_active=True, is_deleted=False)
+                if header_tenant_id is not None and not getattr(user, 'is_super_admin', False) and user.tenant_id and user.tenant_id != header_tenant_id:
+                    return Response({
+                        'success': False,
+                        'code': 4003,
+                        'message': 'Tenant mismatch for refresh token',
+                        'data': None
+                    }, status=status.HTTP_403_FORBIDDEN)
             
             # 检查用户状态
             if user.status != 'active':
@@ -389,8 +461,9 @@ class TokenRefreshView(APIView):
                     logger.warning(f"用户 {user.username} 的租户状态异常")
                     raise jwt.InvalidTokenError('Tenant has been disabled or deleted')
             
-            # 生成新的令牌
+            # 生成新的令牌并拉黑已消费的旧刷新令牌（轮转）
             tokens = generate_jwt_token(user)
+            blacklist_token_jti(payload.get('jti'), payload.get('exp'))
             
             # 记录刷新成功
             logger.info(f"用户 {user.username} 刷新令牌成功")
@@ -548,10 +621,19 @@ class ChangePasswordView(generics.UpdateAPIView):
             # 设置新密码
             user.set_password(serializer.validated_data.get('new_password'))
             user.save()
+            # 吊销此前所有会话，并签发新令牌供当前会话无缝轮转
+            revoke_all_user_tokens(user)
+            if isinstance(request.auth, str):
+                blacklist_raw_token(request.auth)
+            tokens = generate_jwt_token(user)
             logger.info(f"用户 {user.username} 修改了密码")
             
             return Response(
-                {"detail": "密码修改成功"},
+                {
+                    "detail": "密码修改成功",
+                    "token": tokens["access_token"],
+                    "refresh_token": tokens["refresh_token"],
+                },
                 status=status.HTTP_200_OK
             )
         
@@ -696,6 +778,7 @@ class AdminChangePasswordView(generics.UpdateAPIView):
             # 设置新密码
             user.set_password(serializer.validated_data.get('new_password'))
             user.save()
+            revoke_all_user_tokens(user)
             logger.info(f"管理员 {request.user.username} 修改了用户 {user.username} 的密码")
             
             return Response({
@@ -828,19 +911,42 @@ class PasswordResetRequestView(APIView):
                     kwargs['member'] = target_user
                 reset_token = PasswordResetToken.objects.create(**kwargs)
 
-                # 重置链接
-                frontend_url = settings.FRONTEND_URL
-                reset_link = f"{frontend_url}/reset-password?token={token}"
+                # 重置链接与邮件模板（按租户区分 MOYUN 与主站，避免跨域名断链 - C-3）
+                target_tenant = getattr(target_user, 'tenant', None)
+                is_moyun_member = bool(
+                    hasattr(target_user, '_meta')
+                    and target_user._meta.model_name == 'member'
+                    and target_tenant
+                    and target_tenant.code == getattr(settings, 'MOYUN_TENANT_CODE', 'moyun')
+                )
+                if is_moyun_member:
+                    moyun_base = getattr(settings, 'MOYUN_WEB_URL', settings.FRONTEND_URL).rstrip('/')
+                    reset_link = f"{moyun_base}/password-reset/?token={token}"
+                    subject = 'Reset your MOYUN password'
+                    plain_message = (
+                        f"Hello {getattr(target_user, 'nick_name', '') or getattr(target_user, 'username', 'reader')},\n\n"
+                        f"We received a request to reset your MOYUN password.\n\n"
+                        f"Open the link below or paste the reset token on the password reset page:\n"
+                        f"{reset_link}\n\n"
+                        f"Reset token: {token}\n\n"
+                        f"This link expires at {expires_at.strftime('%Y-%m-%d %H:%M UTC')}.\n\n"
+                        f"If you did not request a password reset, you can safely ignore this email.\n\n"
+                        f"— MOYUN"
+                    )
+                    html_message = None
+                else:
+                    frontend_url = settings.FRONTEND_URL
+                    reset_link = f"{frontend_url}/reset-password?token={token}"
 
-                # 邮件内容
-                context = {
-                    'user': target_user,
-                    'reset_link': reset_link,
-                    'expires_at': expires_at.strftime('%Y-%m-%d %H:%M:%S')
-                }
-                subject = '密码重置 - 多租户用户管理系统'
-                html_message = render_to_string('email/password_reset.html', context)
-                plain_message = f"""
+                    # 邮件内容
+                    context = {
+                        'user': target_user,
+                        'reset_link': reset_link,
+                        'expires_at': expires_at.strftime('%Y-%m-%d %H:%M:%S')
+                    }
+                    subject = '密码重置 - 多租户用户管理系统'
+                    html_message = render_to_string('email/password_reset.html', context)
+                    plain_message = f"""
                 尊敬的 {getattr(target_user, 'display_name', getattr(target_user, 'username', '用户'))}，
 
                 您收到此邮件是因为您请求重置您在多租户用户管理系统的密码。
@@ -904,6 +1010,7 @@ class PasswordResetVerifyView(APIView):
     验证密码重置令牌视图
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthPasswordResetVerifyIPThrottle]
     
     @extend_schema(
         summary="验证密码重置令牌",
@@ -975,6 +1082,7 @@ class PasswordResetConfirmView(APIView):
     确认密码重置视图
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthPasswordResetConfirmIPThrottle]
     
     @extend_schema(
         summary="确认密码重置",
@@ -996,13 +1104,25 @@ class PasswordResetConfirmView(APIView):
             # 获取目标账号（User 或 Member）
             owner = token_obj.user or token_obj.member
 
-            # 校验密码强度
+            # 校验密码强度（捕获 DjangoValidationError 转 400，避免 500 - C-3）
             from django.contrib.auth.password_validation import validate_password
-            validate_password(new_password)
+            from django.core.exceptions import ValidationError as DjangoValidationError
+            try:
+                validate_password(new_password)
+            except DjangoValidationError as exc:
+                return Response({
+                    'success': False,
+                    'code': 4000,
+                    'message': '; '.join(exc.messages) if exc.messages else '密码不符合安全要求',
+                    'data': {'new_password': list(exc.messages)},
+                }, status=status.HTTP_400_BAD_REQUEST)
 
             # 设置新密码
             owner.set_password(new_password)
             owner.save(update_fields=['password'])
+
+            # 吊销该账号此前签发的所有令牌
+            revoke_all_user_tokens(owner)
             
             # 标记令牌为已使用
             token_obj.mark_as_used()
@@ -1025,4 +1145,26 @@ class PasswordResetConfirmView(APIView):
             'code': 4000,
             'message': '请求数据无效',
             'data': serializer.errors
-        }, status=status.HTTP_400_BAD_REQUEST) 
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+class LogoutView(APIView):
+    """
+    标准退出登录视图：将当前 access token 及可选 refresh_token 加入黑名单
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if isinstance(request.auth, str):
+            blacklist_raw_token(request.auth)
+        raw_refresh = request.data.get('refresh_token') if isinstance(request.data, dict) else None
+        if isinstance(raw_refresh, str) and raw_refresh.strip():
+            blacklist_raw_token(raw_refresh.strip())
+        if isinstance(request.data, dict) and request.data.get('revoke_all'):
+            revoke_all_user_tokens(request.user)
+        return Response({
+            'success': True,
+            'code': 2000,
+            'message': '退出登录成功',
+            'data': {'logged_out': True}
+        })

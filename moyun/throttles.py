@@ -68,6 +68,7 @@ class SamplePackRequestCooldownThrottle(_BaseKeyThrottle):
                 qs = qs.filter(channel=channel)
             found_id = qs.values_list("id", flat=True).first()
             work_key = str(found_id) if found_id else f"{channel}:{slug}"
+        work_key = work_key or "__featured__"
         return self.cache_format % {"scope": self.scope, "ident": hmac_token_hash(f"{email}:{work_key}")}
 
 
