@@ -6,6 +6,7 @@ app_name = "moyun"
 urlpatterns = [
     # Public content (TenantModelViewSet + MoyunPublicReadPermission)
     path("content-status/", public.ContentStatusView.as_view(), name="content-status"),
+    path("search-index/", public.SearchIndexView.as_view(), name="search-index"),
     path("daily-poem/", public.DailyPoemPublicViewSet.as_view({"get": "list"}), name="daily-poem"),
     path("works/", public.ReadingWorkPublicViewSet.as_view({"get": "list"}), name="work-list"),
     path("works/<str:channel>/<slug:slug>/", public.ReadingWorkPublicViewSet.as_view({"get": "retrieve"}), name="work-detail"),
@@ -28,6 +29,8 @@ urlpatterns = [
     path("account/overview/", account.AccountOverviewView.as_view(), name="account-overview"),
     path("account/preferences/", account.AccountPreferencesView.as_view(), name="account-preferences"),
     path("account/preferences/reset/", account.AccountPreferencesResetView.as_view(), name="account-preferences-reset"),
+    path("account/study-activity/", account.AccountStudyActivityView.as_view(), name="account-study-activity"),
+    path("account/study-activity/sync/", account.AccountStudyActivitySyncView.as_view(), name="account-study-activity-sync"),
     # Worksheets (TenantModelViewSet + APIJWTAuthentication + IsMoyunMemberTenant)
     path("worksheets/", worksheet.WorksheetRecordViewSet.as_view({"get": "list"}), name="worksheet-list"),
     path("worksheets/uploads/", worksheet.WorksheetUploadSessionViewSet.as_view({"post": "create"}), name="worksheet-upload-create"),
@@ -110,6 +113,8 @@ urlpatterns = [
     path("courses/progress/sync/", moyun_course.CourseProgressViewSet.as_view({"post": "sync"}), name="course-progress-sync"),
     path("courses/lessons/<uuid:lesson_id>/progress/", moyun_course.CourseProgressViewSet.as_view({"post": "upsert_lesson_progress"}), name="course-lesson-progress"),
     # Courses admin
+    path("admin/student-progress/", moyun_course_admin.AdminStudentProgressListView.as_view(), name="admin-student-progress-list"),
+    path("admin/student-progress/<int:member_id>/", moyun_course_admin.AdminStudentProgressDetailView.as_view(), name="admin-student-progress-detail"),
     path("admin/course-levels/", admin_viewsets.AdminCourseLevelViewSet.as_view({"get": "list", "post": "create"}), name="admin-course-level-list"),
     path("admin/course-levels/<uuid:pk>/", admin_viewsets.AdminCourseLevelViewSet.as_view({"get": "retrieve", "patch": "partial_update", "delete": "destroy"}), name="admin-course-level-detail"),
     path("admin/course-levels/<uuid:pk>/publish/", moyun_course_admin.AdminCourseLevelPublishView.as_view(), name="admin-course-level-publish"),

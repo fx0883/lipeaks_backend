@@ -51,6 +51,43 @@ def _validate_quiz_score(raw_score) -> int | None:
     return raw_score
 
 
+def _validate_current_step(raw_step) -> int | None:
+    if raw_step is None:
+        return None
+    if isinstance(raw_step, bool) or not isinstance(raw_step, int):
+        raise MoyunBusinessException("INVALID_STEP", "current_step must be an integer between 1 and 6.", status_code=400)
+    if raw_step < 1 or raw_step > 6:
+        raise MoyunBusinessException("INVALID_STEP", "current_step must be between 1 and 6.", status_code=400)
+    return raw_step
+
+
+def _validate_completed_steps(raw_steps) -> list[int] | None:
+    if raw_steps is None:
+        return None
+    if not isinstance(raw_steps, list):
+        raise MoyunBusinessException("INVALID_COMPLETED_STEPS", "completed_steps must be a list of integers between 1 and 6.", status_code=400)
+    cleaned: set[int] = set()
+    for item in raw_steps:
+        if isinstance(item, bool) or not isinstance(item, int) or item < 1 or item > 6:
+            raise MoyunBusinessException("INVALID_COMPLETED_STEPS", "completed_steps entries must be integers between 1 and 6.", status_code=400)
+        cleaned.add(item)
+    return sorted(cleaned)
+
+
+def _validate_completion_source(raw_source) -> str | None:
+    if raw_source is None:
+        return None
+    if not isinstance(raw_source, str) or raw_source not in ("", "quiz", "manual"):
+        raise MoyunBusinessException("INVALID_PARAM", "completion_source must be '', 'quiz', or 'manual'.", status_code=400)
+    return raw_source
+
+
+def _clean_steps_list(raw_steps) -> list[int]:
+    if not isinstance(raw_steps, list):
+        return []
+    return sorted({s for s in raw_steps if isinstance(s, int) and not isinstance(s, bool) and 1 <= s <= 6})
+
+
 def resolve_course_lesson_visibility(tenant, level_slug: str, lesson_slug: str):
     """Enforce exact 3x3 (level.status, lesson.status) truth table."""
     level = CourseLevel.objects.filter(tenant=tenant, slug=level_slug).first()
@@ -223,16 +260,30 @@ def _upsert_progress(
     completed: bool | None,
     quiz_score: int | None,
     submission_id: str,
+    current_step: int | None = None,
+    completed_steps: list[int] | None = None,
+    completion_source: str | None = None,
+    allow_uncomplete: bool = False,
+    monotonic_step: bool = False,
 ) -> tuple[CourseProgress, bool]:
     now = timezone.now()
+    incoming_steps = _clean_steps_list(completed_steps) if completed_steps is not None else []
+    init_completed_at = now if completed is True else None
+    if completed is True:
+        init_source = completion_source if completion_source in ("quiz", "manual") else ("quiz" if quiz_score is not None else "manual")
+    else:
+        init_source = ""
     prog, created = CourseProgress.objects.select_for_update().get_or_create(
         tenant=tenant,
         member=member,
         lesson=lesson,
         defaults={
-            "completed_at": now if completed else None,
+            "completed_at": init_completed_at,
+            "current_step": current_step if current_step is not None else 1,
+            "completed_steps_json": incoming_steps,
+            "completion_source": init_source,
             "best_quiz_score": quiz_score if quiz_score is not None else 0,
-            "attempts": 1 if (quiz_score is not None or completed) else 0,
+            "attempts": 1 if quiz_score is not None else 0,
             "last_submission_id": submission_id,
         },
     )
@@ -242,15 +293,48 @@ def _upsert_progress(
         return prog, False
 
     update_fields = ["last_studied_at"]
-    if completed is True and not prog.completed_at:
-        prog.completed_at = now
-        update_fields.append("completed_at")
-    if quiz_score is not None and quiz_score > prog.best_quiz_score:
-        prog.best_quiz_score = quiz_score
-        update_fields.append("best_quiz_score")
-    if quiz_score is not None or completed:
+    if completed is True:
+        if not prog.completed_at:
+            prog.completed_at = now
+            update_fields.append("completed_at")
+        target_source = prog.completion_source
+        if completion_source in ("quiz", "manual"):
+            target_source = completion_source
+        elif quiz_score is not None and prog.completion_source in ("", "manual"):
+            target_source = "quiz"
+        elif not prog.completion_source:
+            target_source = "manual"
+        if target_source != prog.completion_source:
+            prog.completion_source = target_source
+            update_fields.append("completion_source")
+    elif allow_uncomplete and completed is False and quiz_score is None:
+        if prog.completed_at is not None:
+            prog.completed_at = None
+            update_fields.append("completed_at")
+        if prog.completion_source:
+            prog.completion_source = ""
+            update_fields.append("completion_source")
+
+    if current_step is not None:
+        next_step = max(prog.current_step, current_step) if monotonic_step else current_step
+        if next_step != prog.current_step:
+            prog.current_step = next_step
+            update_fields.append("current_step")
+
+    if completed_steps is not None:
+        existing_steps = _clean_steps_list(prog.completed_steps_json)
+        merged_steps = sorted(set(existing_steps) | set(incoming_steps))
+        if merged_steps != existing_steps:
+            prog.completed_steps_json = merged_steps
+            update_fields.append("completed_steps_json")
+
+    if quiz_score is not None:
+        if quiz_score > prog.best_quiz_score:
+            prog.best_quiz_score = quiz_score
+            update_fields.append("best_quiz_score")
         prog.attempts = F("attempts") + 1
         update_fields.append("attempts")
+
     if submission_id:
         prog.last_submission_id = submission_id
         update_fields.append("last_submission_id")
@@ -285,6 +369,9 @@ class CourseProgressViewSet(MoyunTenantMixin, TenantModelViewSet):
         if completed is not None and not isinstance(completed, bool):
             raise MoyunBusinessException("INVALID_PARAM", "completed must be a boolean.", status_code=400)
         quiz_score = _validate_quiz_score(request.data.get("quiz_score"))
+        current_step = _validate_current_step(request.data.get("current_step"))
+        completed_steps = _validate_completed_steps(request.data.get("completed_steps"))
+        completion_source = _validate_completion_source(request.data.get("completion_source"))
         raw_sub = request.data.get("client_submission_id")
         if raw_sub is not None and not isinstance(raw_sub, str):
             raise MoyunBusinessException("INVALID_PARAM", "client_submission_id must be a string.", status_code=400)
@@ -306,6 +393,11 @@ class CourseProgressViewSet(MoyunTenantMixin, TenantModelViewSet):
                 completed=completed,
                 quiz_score=quiz_score,
                 submission_id=sub_id,
+                current_step=current_step,
+                completed_steps=completed_steps,
+                completion_source=completion_source,
+                allow_uncomplete=True,
+                monotonic_step=False,
             )
         return Response(CourseProgressSerializer(prog).data)
 
@@ -363,6 +455,32 @@ class CourseProgressViewSet(MoyunTenantMixin, TenantModelViewSet):
                     skipped += 1
                     skipped_lesson_ids.append(str(lid))
                     continue
+                raw_step = item.get("current_step")
+                if raw_step is not None and (
+                    isinstance(raw_step, bool)
+                    or not isinstance(raw_step, int)
+                    or raw_step < 1
+                    or raw_step > 6
+                ):
+                    skipped += 1
+                    skipped_lesson_ids.append(str(lid))
+                    continue
+                raw_completed_steps = item.get("completed_steps")
+                parsed_completed_steps: list[int] | None = None
+                if raw_completed_steps is not None:
+                    if not isinstance(raw_completed_steps, list) or any(
+                        isinstance(s, bool) or not isinstance(s, int) or s < 1 or s > 6
+                        for s in raw_completed_steps
+                    ):
+                        skipped += 1
+                        skipped_lesson_ids.append(str(lid))
+                        continue
+                    parsed_completed_steps = sorted(set(raw_completed_steps))
+                raw_source = item.get("completion_source")
+                if raw_source is not None and (not isinstance(raw_source, str) or raw_source not in ("", "quiz", "manual")):
+                    skipped += 1
+                    skipped_lesson_ids.append(str(lid))
+                    continue
                 raw_sub = item.get("client_submission_id")
                 if raw_sub is not None and not isinstance(raw_sub, str):
                     skipped += 1
@@ -376,6 +494,11 @@ class CourseProgressViewSet(MoyunTenantMixin, TenantModelViewSet):
                     completed=completed,
                     quiz_score=raw_score,
                     submission_id=sub_id,
+                    current_step=raw_step,
+                    completed_steps=parsed_completed_steps,
+                    completion_source=raw_source,
+                    allow_uncomplete=False,
+                    monotonic_step=True,
                 )
                 if updated:
                     merged += 1

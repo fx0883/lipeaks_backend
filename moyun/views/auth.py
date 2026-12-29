@@ -8,6 +8,7 @@ from moyun.mixins import MoyunTenantMixin
 from moyun.models import AccountDeletionRequest, MoyunMemberProfile
 from moyun.permissions import IsMoyunMemberTenant
 from moyun.services.profile import get_or_create_moyun_profile
+from users.services.member_profile import resolve_member_avatar_url
 
 
 class MoyunSessionView(MoyunTenantMixin, APIView):
@@ -24,6 +25,9 @@ class MoyunSessionView(MoyunTenantMixin, APIView):
                 "id": request.user.id,
                 "username": request.user.username,
                 "nick_name": getattr(request.user, "nick_name", "") or "",
+                "phone": getattr(request.user, "phone", "") or "",
+                "avatar": resolve_member_avatar_url(request.user, request),
+                "has_password": bool(request.user.has_usable_password()),
                 "email": request.user.email,
                 "is_member": True,
                 "tenant_id": self.moyun_tenant.id,

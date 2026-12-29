@@ -2,6 +2,7 @@
 用户序列化器
 """
 import logging
+import re
 from rest_framework import serializers
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
@@ -15,11 +16,13 @@ from common.utils.tenant_header import get_header_tenant_id, require_member_head
 from common.permissions import IsSuperAdminUser, IsAdminUser
 from common.utils.user_permissions import is_super_admin, is_admin
 from common.exceptions import TenantHeaderInvalidOrMissing, TenantMismatchOrNoPermission
+from users.services.member_profile import resolve_member_avatar_url
 from users.utils import (
     IdentityValidationError,
     normalize_email,
     resolve_registration_nickname,
     resolve_registration_username,
+    sanitize_nickname,
 )
 
 # 添加日志器
@@ -270,35 +273,36 @@ class UserUpdateSerializer(ImageFieldNormalizerMixin, serializers.ModelSerialize
         return UserSerializer(instance, context=self.context).data
 
 
-class UserPasswordUpdateSerializer(serializers.Serializer):
+class BaseSelfPasswordSerializer(serializers.Serializer):
+    """
+    Shared serializer logic for updating a password, or setting one for the first time
+    on accounts created via external providers (e.g. Google) with an unusable password.
+    """
+    old_password = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    new_password = serializers.CharField(required=True, write_only=True)
+    new_password_confirm = serializers.CharField(required=True, write_only=True)
+
+    def validate(self, data):
+        user = self.context['request'].user
+        if user.has_usable_password():
+            old_pw = data.get('old_password') or ''
+            if not old_pw:
+                raise serializers.ValidationError({"old_password": "Current password is required."})
+            if not user.check_password(old_pw):
+                raise serializers.ValidationError({"old_password": "Incorrect old password"})
+
+        if data['new_password'] != data['new_password_confirm']:
+            raise serializers.ValidationError({"new_password_confirm": "New passwords do not match"})
+
+        validate_password(data['new_password'], user=user)
+        return data
+
+
+class UserPasswordUpdateSerializer(BaseSelfPasswordSerializer):
     """
     用户密码更新序列化器
     """
-    old_password = serializers.CharField(required=True, write_only=True)
-    new_password = serializers.CharField(required=True, write_only=True)
-    new_password_confirm = serializers.CharField(required=True, write_only=True)
-    
-    def validate_old_password(self, value):
-        """
-        验证旧密码是否正确
-        """
-        user = self.context['request'].user
-        if not user.check_password(value):
-            raise serializers.ValidationError("Incorrect old password")
-        return value
-    
-    def validate(self, data):
-        """
-        验证新密码的一致性和强度
-        """
-        if data['new_password'] != data['new_password_confirm']:
-            raise serializers.ValidationError({"new_password_confirm": "New passwords do not match"})
-        
-        # 验证新密码强度
-        validate_password(data['new_password'])
-        
-        return data
-    
+
     def save(self, **kwargs):
         """
         保存新密码
@@ -309,34 +313,10 @@ class UserPasswordUpdateSerializer(serializers.Serializer):
         return user
 
 
-class ChangePasswordSerializer(serializers.Serializer):
+class ChangePasswordSerializer(BaseSelfPasswordSerializer):
     """
     修改密码序列化器
     """
-    old_password = serializers.CharField(required=True, write_only=True)
-    new_password = serializers.CharField(required=True, write_only=True)
-    new_password_confirm = serializers.CharField(required=True, write_only=True)
-    
-    def validate_old_password(self, value):
-        """
-        验证旧密码是否正确
-        """
-        user = self.context['request'].user
-        if not user.check_password(value):
-            raise serializers.ValidationError("Incorrect old password")
-        return value
-    
-    def validate(self, data):
-        """
-        验证新密码的一致性和强度
-        """
-        if data['new_password'] != data['new_password_confirm']:
-            raise serializers.ValidationError({"new_password_confirm": "New passwords do not match"})
-        
-        # 验证新密码强度
-        validate_password(data['new_password'])
-        
-        return data
 
 
 class UserRoleUpdateSerializer(serializers.Serializer):
@@ -976,16 +956,20 @@ class MemberSerializer(serializers.ModelSerializer):
     is_sub_account = serializers.SerializerMethodField()
     parent_username = serializers.SerializerMethodField()
     avatar = serializers.SerializerMethodField()
+    has_password = serializers.SerializerMethodField()
     
     class Meta:
         model = Member
         fields = [
             'id', 'username', 'email', 'phone', 'nick_name', 'first_name', 
-            'last_name', 'is_active', 'avatar', 'tenant', 'tenant_name', 
+            'last_name', 'is_active', 'avatar', 'has_password', 'tenant', 'tenant_name', 
             'is_sub_account', 'parent', 'parent_username', 'date_joined',
             'status', 'wechat_id'
         ]
-        read_only_fields = ['id', 'date_joined', 'tenant_name', 'is_sub_account', 'parent_username']
+        read_only_fields = [
+            'id', 'date_joined', 'tenant_name', 'is_sub_account',
+            'parent_username', 'has_password'
+        ]
     
     def get_tenant_name(self, obj) -> str:
         """获取租户名称"""
@@ -1002,23 +986,14 @@ class MemberSerializer(serializers.ModelSerializer):
         if obj.parent:
             return obj.parent.username
         return None
+
+    def get_has_password(self, obj) -> bool:
+        """是否已设置可用密码（Google 注册初始为 False）"""
+        return bool(obj.has_usable_password())
     
     def get_avatar(self, obj) -> str:
         """获取完整的头像URL"""
-        if not obj.avatar:
-            return ""
-        
-        # 获取请求对象
-        request = self.context.get('request')
-        if request is not None:
-            return add_domain_to_image_url(request, obj.avatar)
-        
-        # 如果无法获取请求对象，使用配置中的BASE_URL
-        from django.conf import settings
-        base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
-        # 确保路径以/开头
-        path = obj.avatar if obj.avatar.startswith('/') else f'/{obj.avatar}'
-        return f"{base_url}{path}"
+        return resolve_member_avatar_url(obj, self.context.get('request'))
 
     def update(self, instance, validated_data):
         if 'status' in validated_data:
@@ -1033,6 +1008,43 @@ class MemberSerializer(serializers.ModelSerializer):
             elif validated_data['is_active'] and instance.status != 'active':
                 validated_data['status'] = 'active'
         return super().update(instance, validated_data)
+
+
+class MemberSelfProfileSerializer(serializers.ModelSerializer):
+    """
+    Strict whitelist serializer for member self-service profile updates.
+    Prevents mass-assignment of tenant, parent, status, is_active, or avatar.
+    """
+    nick_name = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, max_length=120
+    )
+    phone = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, max_length=32
+    )
+
+    class Meta:
+        model = Member
+        fields = ['nick_name', 'phone', 'first_name', 'last_name', 'wechat_id']
+
+    def validate_nick_name(self, value):
+        if value is None:
+            return ""
+        cleaned = sanitize_nickname(value)
+        if value.strip() and not cleaned:
+            raise serializers.ValidationError("Display name contains unsupported characters.")
+        if len(cleaned) > 30:
+            raise serializers.ValidationError("Display name must be 30 characters or fewer.")
+        return cleaned
+
+    def validate_phone(self, value):
+        if value is None:
+            return ""
+        cleaned = value.strip()
+        if not cleaned:
+            return ""
+        if not re.fullmatch(r"[0-9]{6,11}", cleaned):
+            raise serializers.ValidationError("Phone number must be 6 to 11 digits.")
+        return cleaned
 
 
 class MemberCreateSerializer(serializers.ModelSerializer):

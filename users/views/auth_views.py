@@ -26,6 +26,7 @@ from common.authentication.token_blacklist import (
 from common.utils.image_url import add_domain_to_image_url
 from common.utils.network import get_client_ip
 from users.models import User
+from users.services.member_profile import resolve_member_avatar_url
 from users.throttles import (
     AuthLoginAccountThrottle,
     AuthLoginIPThrottle,
@@ -85,7 +86,7 @@ class RegisterView(APIView):
             user.save(update_fields=['last_login_ip', 'last_login'])
             
             # 构建用户信息
-            avatar_url = add_domain_to_image_url(request, user.avatar) if user.avatar else ''
+            avatar_url = resolve_member_avatar_url(user, request)
             user_data = {
                 'id': user.id,
                 'username': user.username,
@@ -94,6 +95,7 @@ class RegisterView(APIView):
                 'is_admin': is_admin(user),
                 'is_member': False,
                 'avatar': avatar_url,
+                'has_password': bool(user.has_usable_password()),
             }
             
             # 添加租户信息
@@ -169,13 +171,14 @@ class MemberRegisterView(APIView):
             member.save(update_fields=['last_login_ip', 'last_login'])
 
             # 构建成员信息
-            avatar_url = add_domain_to_image_url(request, member.avatar) if member.avatar else ''
+            avatar_url = resolve_member_avatar_url(member, request)
             user_data = {
                 'id': member.id,
                 'username': member.username,
                 'email': member.email,
                 'nick_name': member.nick_name or '',
                 'avatar': avatar_url,
+                'has_password': bool(member.has_usable_password()),
                 'is_admin': False,
                 'is_super_admin': False,
                 'is_member': True,
@@ -262,13 +265,14 @@ class LoginView(APIView):
             user.save(update_fields=['last_login_ip', 'last_login'])
             
             # 构建用户信息，区分User和Member模型
-            avatar_url = add_domain_to_image_url(request, user.avatar) if user.avatar else ''
+            avatar_url = resolve_member_avatar_url(user, request)
             user_data = {
                 'id': user.id,
                 'username': user.username,
                 'email': user.email,
                 'nick_name': user.nick_name or '',
                 'avatar': avatar_url,
+                'has_password': bool(user.has_usable_password()),
             }
             
             # 根据用户类型添加对应字段
@@ -525,13 +529,14 @@ class TokenVerifyView(APIView):
         user = request.user
         
         # 构建用户信息，区分User和Member模型
-        avatar_url = add_domain_to_image_url(request, user.avatar) if user.avatar else ''
+        avatar_url = resolve_member_avatar_url(user, request)
         user_data = {
             'id': user.id,
             'username': user.username,
             'email': user.email,
             'nick_name': user.nick_name or '',
             'avatar': avatar_url,
+            'has_password': bool(user.has_usable_password()),
         }
         
         # 根据用户类型添加对应字段
@@ -634,6 +639,7 @@ class ChangePasswordView(generics.UpdateAPIView):
                     "detail": "密码修改成功",
                     "token": tokens["access_token"],
                     "refresh_token": tokens["refresh_token"],
+                    "has_password": True,
                 },
                 status=status.HTTP_200_OK
             )

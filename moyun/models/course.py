@@ -156,6 +156,9 @@ class CourseProgress(models.Model):
     member = models.ForeignKey("users.Member", on_delete=models.CASCADE, related_name="moyun_course_progress")
     lesson = models.ForeignKey(CourseLesson, on_delete=models.CASCADE, related_name="member_progress")
     completed_at = models.DateTimeField(null=True, blank=True)
+    current_step = models.PositiveSmallIntegerField(default=1)
+    completed_steps_json = models.JSONField(default=list, blank=True)
+    completion_source = models.CharField(max_length=16, blank=True, default="")
     best_quiz_score = models.PositiveSmallIntegerField(default=0)
     attempts = models.PositiveIntegerField(default=0)
     last_submission_id = models.CharField(max_length=64, blank=True, default="")
@@ -166,6 +169,12 @@ class CourseProgress(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["tenant", "member", "lesson"], name="uq_moyun_cp_member_lesson"),
             models.CheckConstraint(condition=Q(best_quiz_score__lte=100), name="ck_moyun_cp_score"),
+            models.CheckConstraint(condition=Q(current_step__gte=1, current_step__lte=6), name="ck_moyun_cp_step"),
+            models.CheckConstraint(condition=Q(completion_source__in=["", "quiz", "manual"]), name="ck_moyun_cp_source"),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "member", "-last_studied_at"], name="idx_moyun_cp_member_recent"),
+            models.Index(fields=["tenant", "lesson", "completed_at"], name="idx_moyun_cp_lesson_done"),
         ]
 
 

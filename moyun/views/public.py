@@ -13,6 +13,7 @@ from moyun.constants import HANZI_LOOKUP_MAX_CHARS, PDF_VARIANTS
 from moyun.exceptions import MoyunBusinessException
 from moyun.mixins import MoyunBinaryResponseMixin, MoyunTenantMixin
 from moyun.models import (
+    CourseLesson,
     CourseLevel,
     DailyPoemCard,
     GuideArticle,
@@ -132,7 +133,7 @@ class DailyPoemPublicViewSet(_PublicMoyunViewSet):
             w = card.linked_work
             linked_path = f"/poetry/{w.slug}/" if w.channel == "poetry" else f"/mengxue/{w.series_slug or 'san-zi-jing'}/{w.slug}/"
             ill_url = (w.illustration_url or "").strip()
-            if ill_url.startswith("/images/poetry/") and ill_url.endswith(".webp") and not ill_url.endswith("-thumb.webp"):
+            if ill_url.startswith(("/images/poetry/", "/images/mengxue/")) and ill_url.endswith(".webp") and not ill_url.endswith("-thumb.webp"):
                 ill_thumb_url = f"{ill_url[:-5]}-thumb.webp"
             else:
                 ill_thumb_url = ill_url or None
@@ -387,3 +388,151 @@ class PresetWordlistPublicViewSet(_PublicMoyunViewSet):
     def list(self, request, *args, **kwargs):
         qs = self.get_queryset().order_by("textbook_name", "sort_order", "code")
         return Response(PresetWordlistSerializer(qs, many=True).data)
+
+
+class SearchIndexView(_PublicMoyunAPIView):
+    """Deep cross-channel public search index covering courses, poetry, mengxue, hanzi, and guides."""
+
+    def get(self, request):
+        tenant = self.moyun_tenant
+        items: list[dict] = []
+
+        # 1. Course levels + lessons (including Chinese titles, units, and top vocab terms)
+        levels = list(
+            CourseLevel.objects.filter(tenant=tenant, status="published").order_by("sort_order", "slug")
+        )
+        for lv in levels:
+            items.append({
+                "id": f"course-lv-{lv.slug}",
+                "channel": "courses",
+                "title": f"{lv.title_en} · {lv.title_zh or ''}".strip(" ·"),
+                "subtitle": lv.subtitle_en or lv.slug.upper(),
+                "meta": "Course Level",
+                "href": f"/courses/{lv.slug}/",
+                "keywords": f"{lv.slug} {lv.title_en} {lv.title_zh or ''} {lv.subtitle_en or ''}",
+            })
+        lessons = (
+            CourseLesson.objects.filter(tenant=tenant, status="published", level__status="published")
+            .select_related("level")
+            .order_by("level__sort_order", "unit_number", "lesson_order")
+        )
+        for ls in lessons:
+            vocab_tokens: list[str] = []
+            for v in (ls.vocab_json or [])[:15]:
+                if not isinstance(v, dict):
+                    continue
+                for fk in ("hans", "hant", "word", "pinyin", "english", "meaning_en"):
+                    val = str(v.get(fk) or "").strip()
+                    if val:
+                        vocab_tokens.append(val)
+            items.append({
+                "id": f"course-ls-{ls.level.slug}-{ls.slug}",
+                "channel": "courses",
+                "title": f"{ls.title_hans} · {ls.title_en}" if ls.title_hans else ls.title_en,
+                "subtitle": f"{ls.level.title_en} · {ls.unit_title_en or f'Unit {ls.unit_number}'} — {ls.summary_en or ''}".strip(" —"),
+                "meta": "Course Lesson",
+                "href": f"/courses/{ls.level.slug}/{ls.slug}/",
+                "keywords": " ".join([
+                    ls.level.slug,
+                    ls.slug,
+                    ls.title_en or "",
+                    ls.title_hans or "",
+                    ls.title_hant or "",
+                    ls.unit_title_en or "",
+                    ls.summary_en or "",
+                    " ".join(vocab_tokens),
+                ]),
+            })
+
+        # 2. Reading works (Poetry & Mengxue with full lines_json text)
+        works = list(
+            ReadingWork.objects.filter(tenant=tenant, status="published").order_by("channel", "sort_order", "slug")
+        )
+        for w in works:
+            line_hans_parts: list[str] = []
+            line_hant_parts: list[str] = []
+            for ln in w.lines_json or []:
+                if not isinstance(ln, dict):
+                    continue
+                chars = ln.get("chars") or []
+                line_hans_parts.append("".join(str(c.get("hans") or "") for c in chars if isinstance(c, dict)))
+                line_hant_parts.append("".join(str(c.get("hant") or c.get("hans") or "") for c in chars if isinstance(c, dict)))
+            full_hans = " ".join(p for p in line_hans_parts if p)
+            full_hant = " ".join(p for p in line_hant_parts if p)
+            themes = " ".join(str(t) for t in (w.theme_tags_json or []) if isinstance(t, str))
+            href = f"/poetry/{w.slug}/" if w.channel == "poetry" else f"/mengxue/{w.series_slug or 'san-zi-jing'}/{w.slug}/"
+            meta = "San Zi Jing" if w.channel == "mengxue" else ("Song Ci" if w.tradition == "song_ci" else "Tang Poetry")
+            items.append({
+                "id": f"{w.channel}-{w.slug}",
+                "channel": w.channel,
+                "title": f"{w.title_hans} · {w.title_en}",
+                "subtitle": f"{w.author_hans or w.author_en} · {w.first_line_hans or w.summary_en}".strip(" ·"),
+                "meta": meta,
+                "href": href,
+                "keywords": " ".join([
+                    w.title_hans or "",
+                    w.title_hant or "",
+                    w.title_en or "",
+                    w.author_hans or "",
+                    w.author_hant or "",
+                    w.author_en or "",
+                    w.cipai_hans or "",
+                    w.cipai_en or "",
+                    w.summary_en or "",
+                    w.summary_zh or "",
+                    themes,
+                    full_hans,
+                    full_hant,
+                ]),
+            })
+
+        # 3. Hanzi monographs (radical, ancient/modern meanings, cultural notes)
+        hanzi_rows = list(HanziEntry.objects.filter(tenant=tenant, status="published").order_by("codepoint_hex"))
+        for h in hanzi_rows:
+            meanings = h.ancient_modern_meanings_json if isinstance(h.ancient_modern_meanings_json, dict) else {}
+            comps = h.components_json if isinstance(h.components_json, dict) else {}
+            radical = str(comps.get("radical") or "")
+            items.append({
+                "id": f"hanzi-{h.codepoint_hex}",
+                "channel": "hanzi",
+                "title": f"{h.char_hans} ({h.primary_pinyin})",
+                "subtitle": h.summary_en or "",
+                "meta": f"U+{h.codepoint_hex.upper()}" + (f" · Radical {radical}" if radical else ""),
+                "href": f"/hanzi/u{h.codepoint_hex}/",
+                "keywords": " ".join([
+                    h.char_hans,
+                    h.char_hant,
+                    h.primary_pinyin,
+                    h.primary_zhuyin,
+                    f"u{h.codepoint_hex}",
+                    radical,
+                    h.summary_en or "",
+                    str(meanings.get("ancient") or ""),
+                    str(meanings.get("modern") or ""),
+                    " ".join(str(ex) for ex in (meanings.get("examples") or [])),
+                    h.cultural_note_en or "",
+                    h.cultural_note_zh or "",
+                ]),
+            })
+
+        # 4. Practice guides (including extracted Markdown headings)
+        guides = list(GuideArticle.objects.filter(tenant=tenant, status="published").order_by("-published_at", "slug"))
+        for g in guides:
+            headings = re.findall(r"^#{1,3}\s+(.+)$", g.body_markdown or "", flags=re.MULTILINE)
+            items.append({
+                "id": f"guide-{g.slug}",
+                "channel": "guides",
+                "title": f"{g.title_en}" + (f" · {g.title_zh}" if g.title_zh and g.title_zh != g.title_en else ""),
+                "subtitle": g.summary_en or "",
+                "meta": "Practice Guide",
+                "href": f"/guides/{g.slug}/",
+                "keywords": " ".join([
+                    g.slug,
+                    g.title_en or "",
+                    g.title_zh or "",
+                    g.summary_en or "",
+                    " ".join(headings),
+                ]),
+            })
+
+        return Response({"items": items})

@@ -15,6 +15,7 @@ class MoyunMemberProfile(models.Model):
     active_email = models.CharField(max_length=254, null=True, blank=True)
     default_script = models.CharField(max_length=20, choices=SCRIPT_CHOICES, default=SCRIPT_SIMPLIFIED)
     default_annotation = models.CharField(max_length=20, choices=ANNOTATION_CHOICES, default=ANNOTATION_PINYIN)
+    study_activity_json = models.JSONField(default=dict, blank=True)
     token_version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

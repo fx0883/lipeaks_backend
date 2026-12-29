@@ -5,7 +5,7 @@ import uuid
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError
+from django.db.models import Avg, Count, F, Max, ProtectedError, Q
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework.parsers import MultiPartParser
@@ -23,7 +23,15 @@ from moyun.constants import (
 )
 from moyun.exceptions import MoyunBusinessException
 from moyun.mixins import MoyunTenantMixin
-from moyun.models import CourseLesson, CourseLevel, PinyinAudioClip, PresetWordlist
+from moyun.models import (
+    CourseLesson,
+    CourseLevel,
+    CourseProgress,
+    MoyunMemberProfile,
+    PinyinAudioClip,
+    PresetWordlist,
+)
+from users.models import Member
 from moyun.permissions import IsMoyunAdmin
 from moyun.serializers.course import (
     AdminCourseLessonSerializer,
@@ -850,3 +858,333 @@ class AdminPinyinClipRegenerateTtsView(_AdminCourseView):
         payload = AdminPinyinAudioClipSerializer(clip).data
         payload["tts_result"] = res
         return Response(payload)
+
+
+# --- Student Progress Admin (Read-Only) ---
+
+
+def _clean_completed_steps(raw) -> list[int]:
+    if not isinstance(raw, list):
+        return []
+    return sorted({s for s in raw if isinstance(s, int) and not isinstance(s, bool) and 1 <= s <= 6})
+
+
+def _study_activity_counts(raw) -> dict[str, int]:
+    act = raw if isinstance(raw, dict) else {}
+    read_works = act.get("readWorks") if isinstance(act.get("readWorks"), dict) else {}
+    completed_quizzes = act.get("completedQuizzes") if isinstance(act.get("completedQuizzes"), dict) else {}
+    practiced_chars = act.get("practicedChars") if isinstance(act.get("practicedChars"), dict) else {}
+    return {
+        "read_works_count": len(read_works),
+        "completed_quizzes_count": len(completed_quizzes),
+        "practiced_chars_count": len(practiced_chars),
+    }
+
+
+def _progress_status(completed_at, current_step: int, attempts: int, completed_steps: list[int]) -> str:
+    if completed_at is not None:
+        return "completed"
+    if current_step > 1 or attempts > 0 or bool(completed_steps):
+        return "in_progress"
+    return "not_started"
+
+
+def _fmt_iso(dt) -> str | None:
+    if not dt:
+        return None
+    return dt.isoformat().replace("+00:00", "Z")
+
+
+class AdminStudentProgressListView(_AdminCourseView):
+    def get(self, request):
+        level_slug = (request.GET.get("level_slug") or "").strip()
+        status_filter = (request.GET.get("status") or "all").strip()
+        q = (request.GET.get("q") or "").strip()
+        ordering = (request.GET.get("ordering") or "-last_studied_at").strip()
+
+        lesson_qs = CourseLesson.objects.filter(
+            tenant=self.moyun_tenant,
+            status=CONTENT_STATUS_PUBLISHED,
+            level__status=CONTENT_STATUS_PUBLISHED,
+        )
+        if level_slug:
+            lesson_qs = lesson_qs.filter(level__slug=level_slug)
+        published_lesson_ids = list(lesson_qs.values_list("id", flat=True))
+        total_lessons = len(published_lesson_ids)
+
+        progress_filter = Q(
+            moyun_course_progress__tenant=self.moyun_tenant,
+            moyun_course_progress__lesson_id__in=published_lesson_ids,
+        )
+        active_filter = progress_filter & (
+            Q(moyun_course_progress__completed_at__isnull=False)
+            | Q(moyun_course_progress__current_step__gt=1)
+            | Q(moyun_course_progress__attempts__gt=0)
+            | ~Q(moyun_course_progress__completed_steps_json=[])
+        )
+        in_progress_filter = progress_filter & Q(moyun_course_progress__completed_at__isnull=True) & (
+            Q(moyun_course_progress__current_step__gt=1)
+            | Q(moyun_course_progress__attempts__gt=0)
+            | ~Q(moyun_course_progress__completed_steps_json=[])
+        )
+
+        members_qs = (
+            Member.objects.filter(tenant=self.moyun_tenant, is_deleted=False, parent__isnull=True)
+            .annotate(
+                completed_count=Count(
+                    "moyun_course_progress",
+                    filter=progress_filter & Q(moyun_course_progress__completed_at__isnull=False),
+                    distinct=True,
+                ),
+                in_progress_count=Count(
+                    "moyun_course_progress",
+                    filter=in_progress_filter,
+                    distinct=True,
+                ),
+                active_rows_count=Count(
+                    "moyun_course_progress",
+                    filter=active_filter,
+                    distinct=True,
+                ),
+                avg_quiz_score=Avg(
+                    "moyun_course_progress__best_quiz_score",
+                    filter=progress_filter & Q(moyun_course_progress__attempts__gt=0),
+                ),
+                last_studied_at=Max(
+                    "moyun_course_progress__last_studied_at",
+                    filter=progress_filter,
+                ),
+            )
+        )
+
+        # Global summary over all non-deleted top-level members for current level scope
+        total_students = members_qs.count()
+        active_students = members_qs.filter(active_rows_count__gt=0).count()
+        students_with_completions = members_qs.filter(completed_count__gt=0).count()
+        total_lesson_completions = CourseProgress.objects.filter(
+            tenant=self.moyun_tenant,
+            member__tenant=self.moyun_tenant,
+            member__is_deleted=False,
+            member__parent__isnull=True,
+            lesson_id__in=published_lesson_ids,
+            completed_at__isnull=False,
+        ).count()
+
+        if q:
+            members_qs = members_qs.filter(
+                Q(username__icontains=q) | Q(nick_name__icontains=q) | Q(email__icontains=q)
+            )
+        if status_filter == "active":
+            members_qs = members_qs.filter(active_rows_count__gt=0)
+        elif status_filter == "completed_any":
+            members_qs = members_qs.filter(completed_count__gt=0)
+        elif status_filter == "not_started":
+            members_qs = members_qs.filter(active_rows_count=0)
+
+        if ordering == "-completed_count":
+            members_qs = members_qs.order_by(
+                "-completed_count",
+                F("last_studied_at").desc(nulls_last=True),
+                "-id",
+            )
+        elif ordering == "-date_joined":
+            members_qs = members_qs.order_by("-date_joined", "-id")
+        else:
+            members_qs = members_qs.order_by(
+                F("last_studied_at").desc(nulls_last=True),
+                "-completed_count",
+                "-id",
+            )
+
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(members_qs, request)
+        page_member_ids = [m.id for m in page]
+        profiles_by_member = {
+            p.member_id: p.study_activity_json
+            for p in MoyunMemberProfile.objects.filter(
+                tenant=self.moyun_tenant, member_id__in=page_member_ids
+            ).only("member_id", "study_activity_json")
+        }
+
+        results = []
+        for m in page:
+            completed_cnt = int(m.completed_count or 0)
+            in_prog_cnt = int(m.in_progress_count or 0)
+            not_started_cnt = max(0, total_lessons - completed_cnt - in_prog_cnt)
+            completion_pct = round((completed_cnt / total_lessons) * 100) if total_lessons > 0 else 0
+            act = _study_activity_counts(profiles_by_member.get(m.id))
+            results.append(
+                {
+                    "member_id": m.id,
+                    "username": m.username,
+                    "nick_name": getattr(m, "nick_name", "") or "",
+                    "email": m.email,
+                    "date_joined": _fmt_iso(getattr(m, "date_joined", None)),
+                    "completed_count": completed_cnt,
+                    "in_progress_count": in_prog_cnt,
+                    "not_started_count": not_started_cnt,
+                    "total_lessons": total_lessons,
+                    "completion_pct": completion_pct,
+                    "avg_quiz_score": round(m.avg_quiz_score) if m.avg_quiz_score is not None else None,
+                    "last_studied_at": _fmt_iso(m.last_studied_at),
+                    "read_works_count": act["read_works_count"],
+                    "practiced_chars_count": act["practiced_chars_count"],
+                }
+            )
+
+        resp = paginator.get_paginated_response(results)
+        resp.data["summary"] = {
+            "total_students": total_students,
+            "active_students": active_students,
+            "students_with_completions": students_with_completions,
+            "total_published_lessons": total_lessons,
+            "total_lesson_completions": total_lesson_completions,
+        }
+        return resp
+
+
+class AdminStudentProgressDetailView(_AdminCourseView):
+    def get(self, request, member_id: int):
+        member = (
+            Member.objects.filter(
+                id=member_id,
+                tenant=self.moyun_tenant,
+                is_deleted=False,
+                parent__isnull=True,
+            ).first()
+        )
+        if not member:
+            raise MoyunBusinessException("MEMBER_NOT_FOUND", "Student member not found.", status_code=404)
+
+        level_slug = (request.GET.get("level_slug") or "").strip()
+        status_filter = (request.GET.get("status") or "all").strip()
+
+        published_levels = list(
+            CourseLevel.objects.filter(tenant=self.moyun_tenant, status=CONTENT_STATUS_PUBLISHED).order_by(
+                "sort_order", "hsk_band", "slug"
+            )
+        )
+        all_lessons = list(
+            CourseLesson.objects.select_related("level")
+            .filter(
+                tenant=self.moyun_tenant,
+                status=CONTENT_STATUS_PUBLISHED,
+                level__status=CONTENT_STATUS_PUBLISHED,
+            )
+            .order_by("level__sort_order", "unit_number", "lesson_order", "slug")
+        )
+        progress_by_lesson = {
+            cp.lesson_id: cp
+            for cp in CourseProgress.objects.filter(
+                tenant=self.moyun_tenant,
+                member=member,
+                lesson_id__in=[ls.id for ls in all_lessons],
+            )
+        }
+
+        level_stats: dict = {
+            lv.id: {
+                "level_id": str(lv.id),
+                "level_slug": lv.slug,
+                "hsk_band": lv.hsk_band,
+                "title_en": lv.title_en,
+                "title_zh": lv.title_zh,
+                "total_lessons": 0,
+                "completed_count": 0,
+                "in_progress_count": 0,
+                "completion_pct": 0,
+            }
+            for lv in published_levels
+        }
+
+        total_completed = 0
+        total_in_progress = 0
+        quiz_scores: list[int] = []
+        last_studied_dt = None
+        lessons_payload: list[dict] = []
+
+        for ls in all_lessons:
+            cp = progress_by_lesson.get(ls.id)
+            completed_steps = _clean_completed_steps(cp.completed_steps_json) if cp else []
+            current_step = int(cp.current_step) if cp else 1
+            attempts = int(cp.attempts) if cp else 0
+            completed_at = cp.completed_at if cp else None
+            st = _progress_status(completed_at, current_step, attempts, completed_steps)
+
+            if ls.level_id in level_stats:
+                level_stats[ls.level_id]["total_lessons"] += 1
+                if st == "completed":
+                    level_stats[ls.level_id]["completed_count"] += 1
+                elif st == "in_progress":
+                    level_stats[ls.level_id]["in_progress_count"] += 1
+
+            if st == "completed":
+                total_completed += 1
+            elif st == "in_progress":
+                total_in_progress += 1
+
+            best_score = int(cp.best_quiz_score) if (cp and attempts > 0) else None
+            if best_score is not None:
+                quiz_scores.append(best_score)
+
+            if cp and cp.last_studied_at and (last_studied_dt is None or cp.last_studied_at > last_studied_dt):
+                last_studied_dt = cp.last_studied_at
+
+            if level_slug and ls.level.slug != level_slug:
+                continue
+            if status_filter in ("completed", "in_progress", "not_started") and st != status_filter:
+                continue
+
+            lessons_payload.append(
+                {
+                    "lesson_id": str(ls.id),
+                    "level_slug": ls.level.slug,
+                    "level_title_en": ls.level.title_en,
+                    "hsk_band": ls.level.hsk_band,
+                    "unit_number": ls.unit_number,
+                    "lesson_order": ls.lesson_order,
+                    "lesson_slug": ls.slug,
+                    "title_hans": ls.title_hans,
+                    "title_en": ls.title_en,
+                    "status": st,
+                    "completed_at": _fmt_iso(completed_at),
+                    "completion_source": cp.completion_source if cp else "",
+                    "current_step": current_step,
+                    "completed_steps": completed_steps,
+                    "best_quiz_score": best_score,
+                    "attempts": attempts,
+                    "last_studied_at": _fmt_iso(cp.last_studied_at if cp else None),
+                }
+            )
+
+        levels_out = []
+        for stat in level_stats.values():
+            tot = stat["total_lessons"]
+            stat["completion_pct"] = round((stat["completed_count"] / tot) * 100) if tot > 0 else 0
+            levels_out.append(stat)
+
+        total_lessons_all = len(all_lessons)
+        profile = MoyunMemberProfile.objects.filter(tenant=self.moyun_tenant, member=member).only("study_activity_json").first()
+        return Response(
+            {
+                "member": {
+                    "member_id": member.id,
+                    "username": member.username,
+                    "nick_name": getattr(member, "nick_name", "") or "",
+                    "email": member.email,
+                    "date_joined": _fmt_iso(getattr(member, "date_joined", None)),
+                },
+                "summary": {
+                    "total_lessons": total_lessons_all,
+                    "completed_count": total_completed,
+                    "in_progress_count": total_in_progress,
+                    "not_started_count": max(0, total_lessons_all - total_completed - total_in_progress),
+                    "completion_pct": round((total_completed / total_lessons_all) * 100) if total_lessons_all > 0 else 0,
+                    "avg_quiz_score": round(sum(quiz_scores) / len(quiz_scores)) if quiz_scores else None,
+                    "last_studied_at": _fmt_iso(last_studied_dt),
+                },
+                "levels": levels_out,
+                "lessons": lessons_payload,
+                "study_activity": _study_activity_counts(profile.study_activity_json if profile else None),
+            }
+        )

@@ -61,7 +61,7 @@ class ReadingWorkListSerializer(serializers.ModelSerializer):
 
     def get_illustration_thumb_url(self, obj):
         url = (obj.illustration_url or "").strip()
-        if url.startswith("/images/poetry/") and url.endswith(".webp") and not url.endswith("-thumb.webp"):
+        if url.startswith(("/images/poetry/", "/images/mengxue/")) and url.endswith(".webp") and not url.endswith("-thumb.webp"):
             return f"{url[:-5]}-thumb.webp"
         return url or None
 

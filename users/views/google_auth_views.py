@@ -10,13 +10,13 @@ from rest_framework.views import APIView
 
 from common.authentication.jwt_auth import generate_jwt_token
 from common.exceptions import TenantHeaderInvalidOrMissing
-from common.utils.image_url import add_domain_to_image_url
 from common.utils.network import get_client_ip
 from common.utils.tenant_header import get_header_tenant_id, require_member_header_match
 from tenants.models import Tenant
 from users.services import (
     GoogleAuthError,
     authenticate_or_create_google_member,
+    resolve_member_avatar_url,
     verify_google_id_token,
 )
 from users.services.google_auth import MAX_ID_TOKEN_LENGTH
@@ -116,17 +116,14 @@ class GoogleLoginView(APIView):
             )
 
         tokens = generate_jwt_token(member)
-        avatar_url = (
-            member.avatar
-            if (member.avatar or "").startswith("https://")
-            else (add_domain_to_image_url(request, member.avatar) if member.avatar else "")
-        )
+        avatar_url = resolve_member_avatar_url(member, request)
         user_data = {
             "id": member.id,
             "username": member.username,
             "email": member.email,
             "nick_name": member.nick_name or "",
             "avatar": avatar_url,
+            "has_password": bool(member.has_usable_password()),
             "is_admin": False,
             "is_super_admin": False,
             "is_member": True,

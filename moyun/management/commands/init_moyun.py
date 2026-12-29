@@ -12,6 +12,7 @@ MOYUN_MENUS = [
     ("moyun_course_levels", "MoyunCourseLevels", "/moyun/course-levels", "/src/views/moyun/course-levels/index.vue", "课程等级", 15, True, None),
     ("moyun_course_lessons", "MoyunCourseLessons", "/moyun/course-lessons", "/src/views/moyun/course-lessons/index.vue", "课程课节", 16, True, None),
     ("moyun_course_lessons_editor", "MoyunCourseLessonsEditor", "/moyun/course-lessons/editor", "/src/views/moyun/course-lessons/editor.vue", "课节编辑器", 17, False, "/moyun/course-lessons"),
+    ("moyun_student_progress", "MoyunStudentProgress", "/moyun/student-progress", "/src/views/moyun/student-progress/index.vue", "学员进度", 18, True, None),
     ("moyun_hanzi", "MoyunHanzi", "/moyun/hanzi", "/src/views/moyun/hanzi/index.vue", "汉字专论", 20, True, None),
     ("moyun_daily_poems", "MoyunDailyPoems", "/moyun/daily-poems", "/src/views/moyun/daily-poems/index.vue", "每日诗签", 30, True, None),
     ("moyun_guides", "MoyunGuides", "/moyun/guides", "/src/views/moyun/guides/index.vue", "指南管理", 40, True, None),
@@ -130,6 +131,7 @@ class Command(BaseCommand):
                         "moyun_course_levels",
                         "moyun_course_lessons",
                         "moyun_course_lessons_editor",
+                        "moyun_student_progress",
                         "moyun_hanzi",
                         "moyun_daily_poems",
                         "moyun_guides",
@@ -137,7 +139,9 @@ class Command(BaseCommand):
                     ]
                 )
             )
-            admins = User.objects.filter(tenant=tenant, is_active=True, is_deleted=False, is_tenant_admin=True)
+            admins = User.objects.filter(
+                tenant=tenant, is_active=True, is_deleted=False, is_admin=True, is_super_admin=False
+            )
             granted = 0
             for u in admins:
                 if getattr(u, "is_super_admin", False):

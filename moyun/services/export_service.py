@@ -142,6 +142,15 @@ def build_export_zip(export_id) -> None:
                     "lesson_slug": cp.lesson.slug,
                     "title_en": cp.lesson.title_en,
                     "completed_at": cp.completed_at.isoformat().replace("+00:00", "Z") if cp.completed_at else None,
+                    "current_step": cp.current_step,
+                    "completed_steps": sorted(
+                        {
+                            s
+                            for s in (cp.completed_steps_json if isinstance(cp.completed_steps_json, list) else [])
+                            if isinstance(s, int) and not isinstance(s, bool) and 1 <= s <= 6
+                        }
+                    ),
+                    "completion_source": cp.completion_source,
                     "best_quiz_score": cp.best_quiz_score,
                     "attempts": cp.attempts,
                     "last_studied_at": cp.last_studied_at.isoformat().replace("+00:00", "Z") if cp.last_studied_at else None,
@@ -151,6 +160,15 @@ def build_export_zip(export_id) -> None:
                 .order_by("lesson__level__sort_order", "lesson__unit_number", "lesson__lesson_order")
             ]
             zf.writestr("course_progress.json", json.dumps(progress_rows, ensure_ascii=False, indent=2))
+
+            # Sibling study_activity.json (cross-channel readWorks / quizzes / practicedChars)
+            raw_act = profile.study_activity_json if isinstance(profile.study_activity_json, dict) else {}
+            study_activity_payload = {
+                "readWorks": raw_act.get("readWorks") if isinstance(raw_act.get("readWorks"), dict) else {},
+                "completedQuizzes": raw_act.get("completedQuizzes") if isinstance(raw_act.get("completedQuizzes"), dict) else {},
+                "practicedChars": raw_act.get("practicedChars") if isinstance(raw_act.get("practicedChars"), dict) else {},
+            }
+            zf.writestr("study_activity.json", json.dumps(study_activity_payload, ensure_ascii=False, indent=2))
 
         os.replace(tmp_zip, abs_zip)
         zip_size = os.path.getsize(abs_zip)

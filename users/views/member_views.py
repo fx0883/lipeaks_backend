@@ -20,8 +20,14 @@ from common.permissions import IsSuperAdminUser, IsAdminUser
 from common.utils.user_permissions import is_super_admin, is_admin
 from common.exceptions import UserPermissionDeniedException, TenantException
 from users.models import Member
+from users.services.member_profile import (
+    AvatarValidationError,
+    MEMBER_SELF_BLOCKED_FIELDS,
+    validate_and_save_member_avatar,
+)
 from users.serializers import (
     MemberSerializer, 
+    MemberSelfProfileSerializer,
     MemberCreateSerializer,
     SubAccountSerializer,
     SubAccountCreateSerializer,
@@ -484,20 +490,20 @@ class CurrentMemberView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
         
-        # 不允许通过此接口修改用户名和邮箱，其他字段允许，交由序列化器校验
-        protected_fields = ['username', 'email']
-        for field in protected_fields:
+        # 不允许通过此接口修改登录标识、租户归属、权限状态或头像（头像走独立上传接口）
+        for field in MEMBER_SELF_BLOCKED_FIELDS:
             if field in request.data:
                 return Response(
                     {"detail": f"不允许修改 {field} 字段"},
                     status=status.HTTP_400_BAD_REQUEST
                 )
         
-        # 验证并保存
-        serializer = MemberSerializer(user, data=request.data, partial=True, context=self.get_serializer_context())
+        # 严格使用白名单序列化器校验并保存
+        serializer = MemberSelfProfileSerializer(user, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
-            return Response(serializer.data, status=status.HTTP_200_OK)
+            response_serializer = MemberSerializer(user, context=self.get_serializer_context())
+            return Response(response_serializer.data, status=status.HTTP_200_OK)
         else:
             logger.warning(f"用户 {user.username} 更新个人信息失败: {serializer.errors}")
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -912,68 +918,9 @@ class MemberAvatarUploadView(APIView):
             
         avatar_file = request.FILES.get('avatar')
         
-        if not avatar_file:
-            return Response(
-                {"detail": "未提供头像文件"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        # 验证文件类型
-        valid_extensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']
-        ext = os.path.splitext(avatar_file.name)[1].lower()
-        if ext not in valid_extensions:
-            return Response(
-                {"detail": "不支持的文件类型，请上传JPG、PNG、GIF、WEBP或BMP格式的图片"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        # 验证文件大小（从settings获取配置，默认10MB）
-        max_size = getattr(settings, 'DATA_UPLOAD_MAX_MEMORY_SIZE', 10 * 1024 * 1024)
-        if avatar_file.size > max_size:
-            max_size_mb = max_size / (1024 * 1024)
-            return Response(
-                {"detail": f"文件太大，头像大小不能超过{max_size_mb:.0f}MB"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
         try:
-            # 删除旧头像文件（如果存在）
-            if user.avatar and user.avatar.startswith(settings.MEDIA_URL):
-                # 获取相对路径
-                avatar_path = user.avatar.replace(settings.MEDIA_URL, '', 1)
-                old_avatar_path = os.path.join(settings.MEDIA_ROOT, avatar_path)
-                
-                # 检查文件是否存在，如果存在则删除
-                if os.path.isfile(old_avatar_path):
-                    try:
-                        os.remove(old_avatar_path)
-                        logger.info(f"删除普通用户 {user.username} 的旧头像 {old_avatar_path}")
-                    except OSError as e:
-                        logger.warning(f"删除旧头像文件失败: {str(e)}")
-            
-            # 生成唯一文件名，避免覆盖已有文件
-            unique_filename = f"{uuid.uuid4()}{ext}"
-            
-            # 确保媒体目录存在
-            avatar_dir = os.path.join(settings.MEDIA_ROOT, 'avatars')
-            os.makedirs(avatar_dir, exist_ok=True)
-            
-            # 保存文件
-            file_path = os.path.join(avatar_dir, unique_filename)
-            with open(file_path, 'wb+') as destination:
-                for chunk in avatar_file.chunks():
-                    destination.write(chunk)
-            
-            # 生成相对URL路径（保存到数据库，不带前缀斜杠）
-            relative_url = f"media/avatars/{unique_filename}"
-            
-            # 更新用户头像URL
-            user.avatar = relative_url
-            user.save(update_fields=['avatar'])
-            
+            avatar_url = validate_and_save_member_avatar(user, avatar_file, request)
             logger.info(f"普通用户 {user.username} 上传了新头像")
-            
-            avatar_url = add_domain_to_image_url(request, relative_url)
             
             return Response({
                 "success": True,
@@ -987,10 +934,15 @@ class MemberAvatarUploadView(APIView):
                 }
             }, status=status.HTTP_200_OK)
         
+        except AvatarValidationError as exc:
+            return Response(
+                {"detail": exc.message},
+                status=exc.status_code
+            )
         except Exception as e:
             logger.error(f"头像上传失败: {str(e)}")
             return Response(
-                {"detail": f"头像上传失败: {str(e)}"},
+                {"detail": "头像上传失败，请稍后重试"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 

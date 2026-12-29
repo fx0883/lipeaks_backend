@@ -408,21 +408,55 @@ class PinyinAudioClipPublicSerializer(serializers.ModelSerializer):
 
 class CourseProgressSerializer(serializers.ModelSerializer):
     level_slug = serializers.CharField(source="lesson.level.slug", read_only=True)
+    level_title_en = serializers.CharField(source="lesson.level.title_en", read_only=True)
+    level_hsk_band = serializers.IntegerField(source="lesson.level.hsk_band", read_only=True)
+    unit_number = serializers.IntegerField(source="lesson.unit_number", read_only=True)
+    lesson_order = serializers.IntegerField(source="lesson.lesson_order", read_only=True)
     lesson_slug = serializers.CharField(source="lesson.slug", read_only=True)
     lesson_title_en = serializers.CharField(source="lesson.title_en", read_only=True)
+    lesson_title_hans = serializers.CharField(source="lesson.title_hans", read_only=True)
+    completed_steps = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
 
     class Meta:
         model = CourseProgress
         fields = (
             "lesson_id",
             "level_slug",
+            "level_title_en",
+            "level_hsk_band",
+            "unit_number",
+            "lesson_order",
             "lesson_slug",
             "lesson_title_en",
+            "lesson_title_hans",
             "completed_at",
+            "current_step",
+            "completed_steps",
+            "completion_source",
             "best_quiz_score",
             "attempts",
+            "status",
             "last_studied_at",
         )
+
+    def get_completed_steps(self, obj: CourseProgress) -> list[int]:
+        raw = obj.completed_steps_json
+        if not isinstance(raw, list):
+            return []
+        cleaned = {
+            int(s)
+            for s in raw
+            if isinstance(s, int) and not isinstance(s, bool) and 1 <= s <= 6
+        }
+        return sorted(cleaned)
+
+    def get_status(self, obj: CourseProgress) -> str:
+        if obj.completed_at is not None:
+            return "completed"
+        if obj.current_step > 1 or obj.attempts > 0 or bool(self.get_completed_steps(obj)):
+            return "in_progress"
+        return "not_started"
 
 
 # --- Admin Serializers ---
