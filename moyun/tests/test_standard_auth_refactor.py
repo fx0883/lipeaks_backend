@@ -412,3 +412,218 @@ def test_auth_endpoints_enforce_throttling():
 
         assert client.post("/api/v1/auth/password-reset/confirm/", {}, format="json").status_code == 400
         assert client.post("/api/v1/auth/password-reset/confirm/", {}, format="json").status_code == 429
+
+
+@pytest.mark.django_db
+def test_register_defaults_username_to_email_and_generates_english_nickname():
+    import re
+    from django.core.cache import cache
+
+    cache.clear()
+    moyun = Tenant.objects.create(name="MOYUN", code="moyun")
+    client = APIClient()
+    client.credentials(HTTP_X_TENANT_ID=str(moyun.id))
+
+    # Member registration with email + password ONLY (no username, no nick_name)
+    r_mem = client.post(
+        "/api/v1/auth/member/register/",
+        {
+            "email": "Solo.Reader@Example.COM",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    )
+    assert r_mem.status_code == 201, r_mem.json()
+    m_user = r_mem.json()["data"]["user"]
+    assert m_user["email"] == "solo.reader@example.com"
+    assert m_user["username"] == "solo.reader@example.com"
+    assert re.fullmatch(r"[A-Z][a-z]+[A-Z][a-z]+\d{2,3}", m_user["nick_name"])
+    assert len(m_user["nick_name"]) <= 30
+
+    # Can log in immediately using email as username
+    r_login = client.post(
+        "/api/v1/auth/login/",
+        {"username": "solo.reader@example.com", "password": "SafePassword123"},
+        format="json",
+    )
+    assert r_login.status_code == 200
+
+    # Case-insensitive duplicate email rejected with 400
+    r_dup = client.post(
+        "/api/v1/auth/member/register/",
+        {
+            "email": "SOLO.READER@example.com",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    )
+    assert r_dup.status_code == 400
+
+    # Blank username/nick_name also auto-derives cleanly on /api/v1/auth/member/register/
+    r_blank = client.post(
+        "/api/v1/auth/member/register/",
+        {
+            "username": "   ",
+            "nick_name": "",
+            "email": "Blank.User@Example.com",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    )
+    assert r_blank.status_code == 201, r_blank.json()
+    b_user = r_blank.json()["data"]["user"]
+    assert b_user["username"] == "blank.user@example.com"
+    assert re.fullmatch(r"[A-Z][a-z]+[A-Z][a-z]+\d{2,3}", b_user["nick_name"])
+
+    # Standard /api/v1/auth/register/ (no tenant header) follows same modular rule and stays non-admin
+    plain_client = APIClient()
+    r_std = plain_client.post(
+        "/api/v1/auth/register/",
+        {
+            "email": "Std.Only@Example.COM",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    )
+    assert r_std.status_code == 201, r_std.json()
+    s_user = r_std.json()["data"]["user"]
+    assert s_user["email"] == "std.only@example.com"
+    assert s_user["username"] == "std.only@example.com"
+    assert re.fullmatch(r"[A-Z][a-z]+[A-Z][a-z]+\d{2,3}", s_user["nick_name"])
+    assert s_user["is_admin"] is False
+    assert User.objects.get(username="std.only@example.com").is_staff is False
+
+
+@pytest.mark.django_db
+def test_registration_red_team_adversarial_defenses():
+    import re
+    from django.core.cache import cache
+
+    cache.clear()
+    moyun = Tenant.objects.create(name="MOYUN", code="moyun")
+    other = Tenant.objects.create(name="Other Corp", code="othercorp")
+    # Tenant admin with non-null tenant
+    t_admin = User.objects.create_user(
+        username="boss@corp.com",
+        email="boss@corp.com",
+        password="BossPassword123",
+        tenant=other,
+        is_admin=True,
+    )
+    assert t_admin.tenant_id == other.id
+
+    client = APIClient()
+    client.credentials(HTTP_X_TENANT_ID=str(moyun.id))
+
+    # P0-1: Cannot spoof another email via explicit username
+    spoof = client.post(
+        "/api/v1/auth/member/register/",
+        {
+            "username": "victim@example.com",
+            "email": "attacker@example.com",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    )
+    assert spoof.status_code == 400
+    assert not Member.objects.filter(tenant=moyun, email="attacker@example.com").exists()
+
+    # P0-2: Standard /api/v1/auth/register/ cannot collide with tenant admin User email/username
+    plain_client = APIClient()
+    collide = plain_client.post(
+        "/api/v1/auth/register/",
+        {
+            "email": "BOSS@corp.com",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    )
+    assert collide.status_code == 400
+    assert plain_client.post(
+        "/api/v1/auth/register/",
+        {
+            "username": "attacker_x",
+            "email": "boss@corp.com",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    ).status_code == 400
+
+    # P1-1: Register mixed-case email, login with uppercase email (SQLite case-sensitive safety)
+    r_case = client.post(
+        "/api/v1/auth/member/register/",
+        {
+            "email": "MixedCase@Example.COM",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    )
+    assert r_case.status_code == 201
+    assert client.post(
+        "/api/v1/auth/login/",
+        {"username": "MIXEDCASE@EXAMPLE.COM", "password": "SafePassword123"},
+        format="json",
+    ).status_code == 200
+
+    # P1-2: Valid RFC email rejected by UnicodeUsernameValidator (e.g. apostrophe) falls back cleanly
+    r_rfc = client.post(
+        "/api/v1/auth/member/register/",
+        {
+            "email": "o'brien@example.com",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    )
+    assert r_rfc.status_code == 201, r_rfc.json()
+    rfc_user = r_rfc.json()["data"]["user"]
+    assert rfc_user["email"] == "o'brien@example.com"
+    assert re.fullmatch(r"m_[0-9a-f]{16}", rfc_user["username"])
+    assert client.post(
+        "/api/v1/auth/login/",
+        {"username": "O'BRIEN@EXAMPLE.COM", "password": "SafePassword123"},
+        format="json",
+    ).status_code == 200
+
+    # P1-3: soft_delete scrubs username/email unconditionally with fixed random placeholder
+    m_obj = Member.objects.get(tenant=moyun, email="o'brien@example.com")
+    m_obj.soft_delete()
+    m_obj.refresh_from_db()
+    assert m_obj.username.startswith("deleted_") and len(m_obj.username) == 40
+    assert m_obj.email.endswith("@deleted.invalid")
+    assert "o'brien" not in m_obj.email
+
+    # P2-3: Non-numeric X-Tenant-ID rejected on /api/v1/auth/register/
+    assert plain_client.post(
+        "/api/v1/auth/register/",
+        {
+            "email": "hdr.bad@example.com",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+        HTTP_X_TENANT_ID="abc",
+    ).status_code == 400
+
+    # P2-1: Nickname control characters (CRLF) are stripped
+    r_ctrl = client.post(
+        "/api/v1/auth/member/register/",
+        {
+            "email": "crlf@example.com",
+            "nick_name": "Good\r\nName",
+            "password": "SafePassword123",
+            "password_confirm": "SafePassword123",
+        },
+        format="json",
+    )
+    assert r_ctrl.status_code == 201
+    assert "\r" not in r_ctrl.json()["data"]["user"]["nick_name"]
+    assert "\n" not in r_ctrl.json()["data"]["user"]["nick_name"]

@@ -74,22 +74,17 @@ class BaseUserModel(AbstractUser):
     
     def soft_delete(self):
         """
-        软删除用户，并释放唯一键占用
+        软删除用户，无条件替换为固定长度随机占位符以释放唯一键并彻底脱敏
         """
-        import time
-        ts = int(time.time())
+        import uuid
+        token = uuid.uuid4().hex
         self.is_deleted = True
         self.status = 'inactive'
         self.is_active = False
-        update_fields = ['is_deleted', 'status', 'is_active']
-        if self.username and not self.username.startswith('_deleted_'):
-            self.username = f"_deleted_{ts}_{self.username}"[:150]
-            update_fields.append('username')
-        if self.email and not self.email.startswith('_deleted_'):
-            self.email = f"_deleted_{ts}_{self.email}"[:254]
-            update_fields.append('email')
-        self.save(update_fields=update_fields)
-        logger.info(f"软删除用户: {self.username}")
+        self.username = f"deleted_{token}"
+        self.email = f"deleted_{token}@deleted.invalid"
+        self.save(update_fields=['is_deleted', 'status', 'is_active', 'username', 'email'])
+        logger.info(f"软删除用户 id={self.pk}")
         return self
     
     @property

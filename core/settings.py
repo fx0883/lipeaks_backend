@@ -918,6 +918,12 @@ MOYUN_PRIVATE_MEDIA_ROOT = os.getenv(
     'MOYUN_PRIVATE_MEDIA_ROOT',
     os.path.join(BASE_DIR, 'media_private', 'moyun'),
 )
+
+# ============================================================================
+# Google OAuth / OIDC (GIS ID Token verification)
+# ============================================================================
+_raw_google_cids = os.getenv('GOOGLE_OAUTH_CLIENT_IDS') or os.getenv('GOOGLE_OAUTH_CLIENT_ID') or ''
+GOOGLE_OAUTH_CLIENT_IDS = [c.strip() for c in _raw_google_cids.split(',') if c.strip()]
 MOYUN_PUBLIC_MEDIA_SUBDIR = 'moyun/public'
 MOYUN_USE_ACCEL_REDIRECT = os.getenv('MOYUN_USE_ACCEL_REDIRECT', 'False').lower() in ('true', '1')
 MOYUN_ACCEL_INTERNAL_PREFIX = '/internal-media/moyun-private/'

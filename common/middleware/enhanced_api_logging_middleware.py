@@ -45,7 +45,7 @@ _MOYUN_REDACT_PATHS = (
     "/api/v1/moyun/privacy/",
 )
 _MOYUN_REDACT_KEYS = frozenset({
-    "token", "download_url", "email", "user_email", "username", "nick_name", "next", "access_token", "refresh_token"
+    "token", "credential", "id_token", "download_url", "email", "user_email", "username", "nick_name", "avatar", "next", "access_token", "refresh_token"
 })
 
 
@@ -204,8 +204,11 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
             elif 'application/x-www-form-urlencoded' in content_type:
                 parsed = dict(request.POST.items())
             else:
-                # 其他内容类型，尝试记录为字符串
-                parsed = {'raw': request.body.decode('utf-8', errors='replace')[:1000]}
+                if any(request.path.startswith(prefix) for prefix in _MOYUN_REDACT_PATHS):
+                    parsed = {'redacted': True, 'length': len(request.body)}
+                else:
+                    # 其他内容类型，尝试记录为字符串
+                    parsed = {'raw': request.body.decode('utf-8', errors='replace')[:1000]}
             return _redact_moyun_payload(request.path, mask_sensitive_data(parsed))
         except Exception as e:
             logger.warning(f"无法解析请求体: {str(e)}")

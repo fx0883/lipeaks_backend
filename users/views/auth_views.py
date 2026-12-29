@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from common.permissions import IsSuperAdminUser, IsAdminUser
 from common.utils.user_permissions import is_super_admin, is_admin
+from users.utils import normalize_email, sanitize_nickname
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import PermissionDenied
 from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiExample, OpenApiParameter
@@ -91,7 +92,7 @@ class RegisterView(APIView):
                 'email': user.email,
                 'nick_name': user.nick_name or '',
                 'is_admin': is_admin(user),
-                'is_member': user.is_member,
+                'is_member': False,
                 'avatar': avatar_url,
             }
             
@@ -867,7 +868,7 @@ class PasswordResetRequestView(APIView):
             from django.template.loader import render_to_string
             from django.conf import settings
 
-            email = serializer.validated_data['email']
+            email = normalize_email(serializer.validated_data['email'])
             account_type = serializer.validated_data.get('account_type')
             tenant_id = serializer.validated_data.get('tenant_id')
 
@@ -875,9 +876,9 @@ class PasswordResetRequestView(APIView):
 
             try:
                 if account_type == 'user':
-                    target_user = User.objects.filter(email=email, is_active=True, is_deleted=False).first()
+                    target_user = User.objects.filter(email__iexact=email, is_active=True, is_deleted=False).first()
                 elif account_type == 'member':
-                    qs = Member.objects.filter(email=email, is_active=True, is_deleted=False, status='active')
+                    qs = Member.objects.filter(email__iexact=email, is_active=True, is_deleted=False, status='active')
                     # 子账号不允许找回
                     qs = qs.filter(parent__isnull=True)
                     if tenant_id:
@@ -887,9 +888,9 @@ class PasswordResetRequestView(APIView):
                         target_user = qs.first()
                 else:
                     # 未指定类型：优先匹配 User；否则匹配唯一 Member
-                    target_user = User.objects.filter(email=email, is_active=True, is_deleted=False).first()
+                    target_user = User.objects.filter(email__iexact=email, is_active=True, is_deleted=False).first()
                     if not target_user:
-                        qs = Member.objects.filter(email=email, is_active=True, is_deleted=False, status='active').filter(parent__isnull=True)
+                        qs = Member.objects.filter(email__iexact=email, is_active=True, is_deleted=False, status='active').filter(parent__isnull=True)
                         if tenant_id:
                             qs = qs.filter(tenant_id=tenant_id)
                         if qs.count() == 1:
@@ -923,8 +924,9 @@ class PasswordResetRequestView(APIView):
                     moyun_base = getattr(settings, 'MOYUN_WEB_URL', settings.FRONTEND_URL).rstrip('/')
                     reset_link = f"{moyun_base}/password-reset/?token={token}"
                     subject = 'Reset your MOYUN password'
+                    safe_greeting = sanitize_nickname(getattr(target_user, 'nick_name', '')) or getattr(target_user, 'username', 'reader')
                     plain_message = (
-                        f"Hello {getattr(target_user, 'nick_name', '') or getattr(target_user, 'username', 'reader')},\n\n"
+                        f"Hello {safe_greeting},\n\n"
                         f"We received a request to reset your MOYUN password.\n\n"
                         f"Open the link below or paste the reset token on the password reset page:\n"
                         f"{reset_link}\n\n"
@@ -947,7 +949,7 @@ class PasswordResetRequestView(APIView):
                     subject = '密码重置 - 多租户用户管理系统'
                     html_message = render_to_string('email/password_reset.html', context)
                     plain_message = f"""
-                尊敬的 {getattr(target_user, 'display_name', getattr(target_user, 'username', '用户'))}，
+                尊敬的 {sanitize_nickname(getattr(target_user, 'display_name', getattr(target_user, 'username', '用户')))}，
 
                 您收到此邮件是因为您请求重置您在多租户用户管理系统的密码。
 

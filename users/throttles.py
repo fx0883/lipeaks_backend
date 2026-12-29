@@ -81,3 +81,11 @@ class AuthTokenRefreshIPThrottle(_AuthBaseThrottle):
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": self._client_ip(request)}
+
+
+class AuthGoogleLoginIPThrottle(_AuthBaseThrottle):
+    scope = "auth_google_login_ip"
+    default_rate = "30/m"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self._client_ip(request)}

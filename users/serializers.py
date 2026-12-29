@@ -5,6 +5,7 @@ import logging
 from rest_framework import serializers
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from users.models import User, Member, PasswordResetToken
 from tenants.models import Tenant
@@ -14,6 +15,12 @@ from common.utils.tenant_header import get_header_tenant_id, require_member_head
 from common.permissions import IsSuperAdminUser, IsAdminUser
 from common.utils.user_permissions import is_super_admin, is_admin
 from common.exceptions import TenantHeaderInvalidOrMissing, TenantMismatchOrNoPermission
+from users.utils import (
+    IdentityValidationError,
+    normalize_email,
+    resolve_registration_nickname,
+    resolve_registration_username,
+)
 
 # 添加日志器
 logger = logging.getLogger(__name__)
@@ -440,15 +447,15 @@ class LoginSerializer(serializers.Serializer):
 
     def _member_lookup_by_identifier(self, identifier: str, tenant_id: int):
         """
-        在 Member 中按用户名或邮箱查找。
+        在 Member 中按邮箱或用户名查找（忽略大小写）。
         - 若传入 tenant_id：限定租户；
         - 若未传入：允许唯一命中；多命中则返回 ('ambiguous', None)。
         返回: (status, member or None)
           status in {'found', 'not_found', 'ambiguous'}
         """
         from users.models import Member
-        qs_email = Member.objects.filter(email=identifier, is_deleted=False)
-        qs_username = Member.objects.filter(username=identifier, is_deleted=False)
+        qs_email = Member.objects.filter(email__iexact=identifier, is_deleted=False)
+        qs_username = Member.objects.filter(username__iexact=identifier, is_deleted=False)
 
         if tenant_id:
             qs_email = qs_email.filter(tenant_id=tenant_id)
@@ -459,15 +466,34 @@ class LoginSerializer(serializers.Serializer):
             count = qs.count()
             if count == 1:
                 return ('found', qs.first())
-            if count > 1 and not tenant_id:
+            if count > 1:
+                if tenant_id:
+                    logger.critical(
+                        f"发现租户内重复活跃成员账号: tenant_id={tenant_id}, count={count}"
+                    )
                 return ('ambiguous', None)
         return ('not_found', None)
+
+    def _find_user_by_identifier(self, identifier: str, password: str):
+        """安全按 username/email 查找 User 并核验密码，避免 MultipleObjectsReturned 500。"""
+        user = authenticate(username=identifier, password=password)
+        if user:
+            return user
+        candidates = User.objects.filter(
+            Q(email__iexact=identifier) | Q(username__iexact=identifier),
+            is_deleted=False,
+        )
+        for cand in candidates:
+            if cand.check_password(password):
+                return cand
+        return None
 
     def validate(self, data):
         """
         验证用户名/邮箱和密码。支持 User 与 Member；Member 支持按租户消歧。
         """
-        identifier = data['username']
+        raw_identifier = (data['username'] or '').strip()
+        identifier = normalize_email(raw_identifier) if '@' in raw_identifier else raw_identifier
         password = data['password']
 
         request = self.context.get('request') if hasattr(self, 'context') else None
@@ -484,64 +510,41 @@ class LoginSerializer(serializers.Serializer):
                 user = member
             else:
                 # 记录成员登录失败详情
-                logger.warning(f"成员登录失败: username={identifier}, tenant_id={header_tid}, status={status_key}, member_found={member is not None}")
+                logger.warning(f"成员登录失败: tenant_id={header_tid}, status={status_key}, member_found={member is not None}")
                 if member and not member.check_password(password):
-                    logger.warning(f"成员密码验证失败: username={identifier}")
+                    logger.warning(f"成员密码验证失败: member_id={member.id}")
                 
                 # 若凭据命中了管理员账号，也应当禁止（管理员/超管禁头）
-                possible_admin = authenticate(username=identifier, password=password)
-                if not possible_admin:
-                    try:
-                        user_by_email = User.objects.get(email=identifier, is_deleted=False)
-                        if user_by_email.check_password(password):
-                            possible_admin = user_by_email
-                    except User.DoesNotExist:
-                        pass
+                possible_admin = self._find_user_by_identifier(identifier, password)
                 if possible_admin is not None:
                     # 管理员/超管携带Header登录，返回4001
-                    logger.warning(f"管理员尝试携带Header登录: username={identifier}, tenant_id={header_tid}")
+                    logger.warning(f"管理员尝试携带Header登录: user_id={possible_admin.id}, tenant_id={header_tid}")
                     raise TenantHeaderInvalidOrMissing()
                 # 其他情况按通用失败处理
                 raise serializers.ValidationError("Invalid username/email or password")
         else:
             # 无 Header => 仅允许管理员/超管流程；成员必须使用Header
-            user = authenticate(username=identifier, password=password)
-            if not user:
-                try:
-                    user_by_email = User.objects.get(email=identifier, is_deleted=False)
-                    if user_by_email.check_password(password):
-                        user = user_by_email
-                except User.DoesNotExist:
-                    pass
+            user = self._find_user_by_identifier(identifier, password)
             
             # 记录管理员登录失败详情
             if not user:
-                logger.warning(f"管理员登录验证失败: username={identifier} (无Header流程)")
-                # 检查是否存在该用户但密码错误
-                try:
-                    u = User.objects.filter(username=identifier).first() or User.objects.filter(email=identifier).first()
-                    if u:
-                        logger.warning(f"用户存在但验证失败: username={u.username}, is_active={u.is_active}, is_staff={u.is_staff}, check_password={u.check_password(password)}")
-                    else:
-                        logger.warning(f"用户不存在: username={identifier}")
-                except Exception as e:
-                    logger.error(f"检查用户状态时出错: {e}")
+                logger.warning("管理员登录验证失败 (无Header流程)")
 
         # 若命中成员，则因无Header而拒绝
         if not user:
             # 区分两种场景：Member 忘带头 vs 凭据无效
             member_exists = Member.objects.filter(
-                Q(username=identifier) | Q(email=identifier),
+                Q(username__iexact=identifier) | Q(email__iexact=identifier),
                 is_deleted=False
             ).exists()
             if member_exists:
                 # Member 账号未带 X-Tenant-ID 头
-                logger.warning(f"Member账号未带X-Tenant-ID头登录: username={identifier}")
+                logger.warning("Member账号未带X-Tenant-ID头登录")
                 raise TenantHeaderInvalidOrMissing(
                     detail="此账号为成员账号，请通过 X-Tenant-ID 请求头或请求体 tenant_id 指定租户"
                 )
             # 其他情况：凭据无效或用户不存在
-            logger.warning(f"登录失败，凭据无效或用户不存在: username={identifier}")
+            logger.warning("登录失败，凭据无效或用户不存在")
             raise serializers.ValidationError("Invalid username/email or password")
 
         if not user:
@@ -698,44 +701,54 @@ class RegisterSerializer(serializers.ModelSerializer):
         ]
         extra_kwargs = {
             'password': {'write_only': True},
+            'username': {'required': False, 'allow_blank': True},
             'email': {'required': True},
             'phone': {'required': False},
-            'nick_name': {'required': False},
+            'nick_name': {'required': False, 'allow_blank': True},
             'wechat_id': {'required': False}
         }
     
     def validate_email(self, value):
         """
-        验证邮箱是否已被使用
+        验证邮箱是否已被使用（全局查重，防止撞租户管理员 User）
         """
-        if User.objects.filter(email=value, tenant__isnull=True, is_deleted=False).exists():
+        normalized = normalize_email(value)
+        if User.objects.filter(email__iexact=normalized, is_deleted=False).exists():
             raise serializers.ValidationError("Email already registered")
-        return value
+        return normalized
     
     def validate_username(self, value):
         """
-        验证用户名是否已被使用
+        验证用户名是否已被使用（全局查重）；留空时交由 validate() 默认与邮箱保持一致
         """
-        if User.objects.filter(username=value, tenant__isnull=True, is_deleted=False).exists():
+        cleaned = (value or '').strip()
+        if not cleaned:
+            return ''
+        if User.objects.filter(
+            Q(username__iexact=cleaned) | Q(email__iexact=cleaned),
+            is_deleted=False,
+        ).exists():
             raise serializers.ValidationError("Username already in use")
-        return value
+        return cleaned
     
     def validate_phone(self, value):
         """
         验证手机号是否已被使用
         """
-        if value and User.objects.filter(phone=value, tenant__isnull=True, is_deleted=False).exists():
+        if value and User.objects.filter(phone=value, is_deleted=False).exists():
             raise serializers.ValidationError("Phone number already registered")
         return value
     
     def validate(self, data):
         """
-        验证密码一致性和强度
+        验证密码一致性和强度，并在未提供用户名/昵称时自动派生
         """
-        # 管理员/超管注册接口禁用 Header：若携带 X-Tenant-ID 则报 4001
+        # 管理员/超管注册接口禁用 Header：若携带任意 X-Tenant-ID（含非法非数字）则报 4001
         request = self.context.get('request') if hasattr(self, 'context') else None
-        if request is not None and get_header_tenant_id(request) is not None:
-            raise TenantHeaderInvalidOrMissing()
+        if request is not None:
+            raw_hdr = request.META.get('HTTP_X_TENANT_ID')
+            if raw_hdr is not None and str(raw_hdr).strip() != '':
+                raise TenantHeaderInvalidOrMissing()
 
         if data['password'] != data.pop('password_confirm'):
             raise serializers.ValidationError({"password_confirm": "Passwords do not match"})
@@ -745,31 +758,58 @@ class RegisterSerializer(serializers.ModelSerializer):
         
         # 移除任何可能传入的 tenant_id，防止未授权租户绑定
         data.pop('tenant_id', None)
+
+        email = normalize_email(data.get('email'))
+        data['email'] = email
+        try:
+            username, derived_from_email = resolve_registration_username(data.get('username'), email)
+        except IdentityValidationError as exc:
+            raise serializers.ValidationError({exc.field: exc.message})
+
+        if User.objects.filter(
+            Q(username__iexact=username) | Q(email__iexact=username),
+            is_deleted=False,
+        ).exists():
+            err_field = "email" if derived_from_email else "username"
+            err_msg = "Email already registered" if derived_from_email else "Username already in use"
+            raise serializers.ValidationError({err_field: err_msg})
+        data['username'] = username
+
+        data['nick_name'] = resolve_registration_nickname(
+            data.get('nick_name'),
+            existing_checker=lambda n: User.objects.filter(
+                nick_name=n, is_deleted=False
+            ).exists(),
+        )
         
         return data
     
     def create(self, validated_data):
         """
-        创建用户
+        创建用户（原子事务兜底并发唯一性冲突）
         """
-        user = User.objects.create_user(
-            username=validated_data['username'],
-            email=validated_data['email'],
-            password=validated_data['password']
-        )
-        
-        # 设置其他字段
-        for field in ['phone', 'nick_name', 'wechat_id']:
-            if field in validated_data:
-                setattr(user, field, validated_data[field])
-        
-        # 普通注册用户默认非管理员
-        user.is_admin = False
-        user.is_staff = False
-        user.status = 'active'
-        
-        user.save()
-        return user
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=validated_data['username'],
+                    email=validated_data['email'],
+                    password=validated_data['password']
+                )
+                
+                # 设置其他字段
+                for field in ['phone', 'nick_name', 'wechat_id']:
+                    if field in validated_data:
+                        setattr(user, field, validated_data[field])
+                
+                # 普通注册用户默认非管理员
+                user.is_admin = False
+                user.is_staff = False
+                user.status = 'active'
+                
+                user.save()
+                return user
+        except IntegrityError:
+            raise serializers.ValidationError({"email": "Email or username already registered"})
 
 
 class SubAccountCreateSerializer(ImageFieldNormalizerMixin, serializers.ModelSerializer):
@@ -1117,23 +1157,12 @@ class MemberSelfRegisterSerializer(serializers.ModelSerializer):
         ]
         extra_kwargs = {
             'password': {'write_only': True},
+            'username': {'required': False, 'allow_blank': True},
             'email': {'required': True},
             'phone': {'required': False},
-            'nick_name': {'required': False},
+            'nick_name': {'required': False, 'allow_blank': True},
             'wechat_id': {'required': False}
         }
-
-    def _resolve_tenant_id_from_header(self) -> int:
-        request = self.context.get('request') if hasattr(self, 'context') else None
-        if not request:
-            return None
-        header_val = request.META.get('HTTP_X_TENANT_ID')
-        if not header_val:
-            return None
-        try:
-            return int(header_val)
-        except (TypeError, ValueError):
-            return None
 
     def validate(self, data):
         # 密码一致性
@@ -1161,38 +1190,66 @@ class MemberSelfRegisterSerializer(serializers.ModelSerializer):
         except Tenant.DoesNotExist:
             raise serializers.ValidationError({"tenant_id": "Invalid tenant ID"})
 
-        # 在该租户内做唯一性校验（仅针对 Member 模型）
-        username = data.get('username')
-        email = data.get('email')
+        # 统一标准化邮箱，并在未填账号时默认使用邮箱作为账号
+        email = normalize_email(data.get('email'))
+        try:
+            username, derived_from_email = resolve_registration_username(data.get('username'), email)
+        except IdentityValidationError as exc:
+            raise serializers.ValidationError({exc.field: exc.message})
         phone = data.get('phone')
 
-        if username and Member.objects.filter(username=username, tenant_id=tenant_id, is_deleted=False).exists():
-            raise serializers.ValidationError({"username": "Username already used in this tenant"})
-        if email and Member.objects.filter(email=email, tenant_id=tenant_id, is_deleted=False).exists():
+        # 在该租户内做唯一性及跨字段（username <-> email）大小写不敏感查重
+        if email and Member.objects.filter(email__iexact=email, tenant_id=tenant_id, is_deleted=False).exists():
             raise serializers.ValidationError({"email": "Email already registered in this tenant"})
+        if username and Member.objects.filter(
+            Q(username__iexact=username) | Q(email__iexact=username),
+            tenant_id=tenant_id,
+            is_deleted=False,
+        ).exists():
+            err_field = "email" if derived_from_email else "username"
+            err_msg = (
+                "Email already registered in this tenant"
+                if derived_from_email
+                else "Username already used in this tenant"
+            )
+            raise serializers.ValidationError({err_field: err_msg})
         if phone and Member.objects.filter(phone=phone, tenant_id=tenant_id, is_deleted=False).exists():
             raise serializers.ValidationError({"phone": "Phone number already registered in this tenant"})
+
+        # 未提供昵称时自动生成随机英文昵称
+        data['email'] = email
+        data['username'] = username
+        data['nick_name'] = resolve_registration_nickname(
+            data.get('nick_name'),
+            existing_checker=lambda n: Member.objects.filter(
+                tenant_id=tenant_id, nick_name=n, is_deleted=False
+            ).exists(),
+        )
 
         # 注入解析出的租户对象
         data['tenant'] = tenant
         return data
 
     def create(self, validated_data):
-        member = Member.objects.create_user(
-            username=validated_data['username'],
-            email=validated_data['email'],
-            password=validated_data['password']
-        )
+        try:
+            with transaction.atomic():
+                member = Member.objects.create_user(
+                    username=validated_data['username'],
+                    email=validated_data['email'],
+                    password=validated_data['password']
+                )
 
-        for field in ['phone', 'nick_name', 'tenant']:
-            if field in validated_data:
-                setattr(member, field, validated_data[field])
+                for field in ['phone', 'nick_name', 'wechat_id', 'tenant']:
+                    if field in validated_data:
+                        setattr(member, field, validated_data[field])
 
-        # 设置为激活状态
-        member.status = 'active'
-        member.is_active = True
-        member.save()
-        return member
+                # 设置为激活状态
+                member.status = 'active'
+                member.is_active = True
+                member.save()
+                return member
+        except IntegrityError:
+            raise serializers.ValidationError({"email": "Email already registered in this tenant"})
 
 
 class SubAccountSerializer(serializers.ModelSerializer):

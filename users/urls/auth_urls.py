@@ -2,7 +2,7 @@
 认证相关的URL路由
 """
 from django.urls import path
-from users.views import auth_views
+from users.views import auth_views, google_auth_views
 
 app_name = 'auth'
 
@@ -14,6 +14,9 @@ urlpatterns = [
     
     # 登录
     path('login/', auth_views.LoginView.as_view(), name='login'),
+
+    # Google 第三方登录（GIS ID Token）
+    path('google/', google_auth_views.GoogleLoginView.as_view(), name='google-login'),
 
     # 退出登录
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
