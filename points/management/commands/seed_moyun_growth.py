@@ -1,7 +1,7 @@
 """
 Idempotently configure the full Growth, Level, Entitlement, App-Scoped VIP,
 Achievement, Points Rule, Check-in, and Server-Hosted Badge PNG assets for
-MOYUN Web (`tenant_id=203`, `application_id=23`).
+MOYUN Web (resolved dynamically via `settings.MOYUN_TENANT_CODE` and `settings.MOYUN_APP_CODE`).
 
 Usage:
     python manage.py seed_moyun_growth
