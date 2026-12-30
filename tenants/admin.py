@@ -150,7 +150,11 @@ class TenantAdmin(admin.ModelAdmin):
         """
         批量激活租户
         """
+        from common.services.tenant_validator import invalidate_tenant_cache
+        tenant_ids = list(queryset.values_list('id', flat=True))
         updated = queryset.update(status='active', is_deleted=False)
+        for tid in tenant_ids:
+            invalidate_tenant_cache(tid)
         self.message_user(request, _('成功激活 {} 个租户').format(updated))
     
     activate_tenants.short_description = _("激活选中的租户")
@@ -159,7 +163,11 @@ class TenantAdmin(admin.ModelAdmin):
         """
         批量暂停租户
         """
+        from common.services.tenant_validator import invalidate_tenant_cache
+        tenant_ids = list(queryset.values_list('id', flat=True))
         updated = queryset.update(status='suspended')
+        for tid in tenant_ids:
+            invalidate_tenant_cache(tid)
         self.message_user(request, _('成功暂停 {} 个租户').format(updated))
     
     suspend_tenants.short_description = _("暂停选中的租户")
@@ -168,7 +176,11 @@ class TenantAdmin(admin.ModelAdmin):
         """
         批量软删除租户
         """
+        from common.services.tenant_validator import invalidate_tenant_cache
+        tenant_ids = list(queryset.values_list('id', flat=True))
         updated = queryset.update(status='deleted', is_deleted=True)
+        for tid in tenant_ids:
+            invalidate_tenant_cache(tid)
         self.message_user(request, _('成功删除 {} 个租户').format(updated))
     
     delete_tenants.short_description = _("删除选中的租户")

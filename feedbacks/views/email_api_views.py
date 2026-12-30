@@ -192,7 +192,7 @@ class EmailTemplateDetailView(APIView):
             return Response(
                 {
                     'success': False,
-                    'code': 4004,
+                    'code': 4040,
                     'message': _('邮件模板不存在'),
                     'data': None,
                     'error_code': 'NOT_FOUND'
@@ -254,7 +254,7 @@ class EmailTemplateDetailView(APIView):
             return Response(
                 {
                     'success': False,
-                    'code': 4004,
+                    'code': 4040,
                     'message': _('邮件模板不存在'),
                     'data': None,
                     'error_code': 'NOT_FOUND'
@@ -313,7 +313,7 @@ class EmailTemplateDetailView(APIView):
             return Response(
                 {
                     'success': False,
-                    'code': 4004,
+                    'code': 4040,
                     'message': _('邮件模板不存在'),
                     'data': None,
                     'error_code': 'NOT_FOUND'
@@ -450,7 +450,7 @@ class EmailLogDetailView(APIView):
             return Response(
                 {
                     'success': False,
-                    'code': 4004,
+                    'code': 4040,
                     'message': _('邮件日志不存在'),
                     'data': None,
                     'error_code': 'NOT_FOUND'

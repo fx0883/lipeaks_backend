@@ -4,6 +4,7 @@
 import logging
 from django.db.models import Count, Q
 from rest_framework import viewsets, status
+from rest_framework.exceptions import ValidationError, NotFound
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
@@ -93,14 +94,14 @@ class TenantCustomerViewSet(viewsets.ReadOnlyModelViewSet):
         """
         tenant_id = self.request.query_params.get('tenant_id')
         if not tenant_id:
-            return Response({"error": "请提供租户ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供租户ID"})
         
         # 获取客户对象
         customer = super().get_object()
         
         # 确保客户与租户有关系
         if not CustomerTenantRelation.objects.filter(customer=customer, tenant_id=tenant_id).exists():
-            return Response({"error": "该客户与租户没有关系"}, status=status.HTTP_404_NOT_FOUND)
+            raise NotFound("该客户与租户没有关系")
         
         return customer
     
@@ -120,7 +121,7 @@ class TenantCustomerViewSet(viewsets.ReadOnlyModelViewSet):
         """
         tenant_id = request.query_params.get('tenant_id')
         if not tenant_id:
-            return Response({"error": "请提供租户ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供租户ID"})
         
         # 获取与租户有关系的客户
         queryset = self.get_queryset()
@@ -171,7 +172,7 @@ class TenantCustomerViewSet(viewsets.ReadOnlyModelViewSet):
         """
         tenant_id = request.query_params.get('tenant_id')
         if not tenant_id:
-            return Response({"error": "请提供租户ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供租户ID"})
         
         customer = self.get_object()
         

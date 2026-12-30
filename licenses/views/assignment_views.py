@@ -4,6 +4,7 @@
 """
 
 from rest_framework import viewsets, status, filters
+from rest_framework.exceptions import ValidationError
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -201,7 +202,7 @@ class LicenseAssignmentViewSet(TenantModelViewSet):
         user_tenant = get_user_tenant(request.user)
         
         if not user_tenant:
-            return Response({'error': '无法确定用户租户'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "无法确定用户租户"})
         
         expiring_assignments = LicenseAssignment.objects.filter(
             tenant=user_tenant,
@@ -273,7 +274,7 @@ class LicenseAssignmentViewSet(TenantModelViewSet):
         
         user_tenant = get_user_tenant(request.user)
         if not user_tenant:
-            return Response({'error': '无法确定用户租户'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "无法确定用户租户"})
         
         try:
             with transaction.atomic():
@@ -316,7 +317,7 @@ class LicenseAssignmentViewSet(TenantModelViewSet):
         """获取许可证分配统计信息"""
         user_tenant = get_user_tenant(request.user)
         if not user_tenant:
-            return Response({'error': '无法确定用户租户'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "无法确定用户租户"})
         
         queryset = self.get_queryset()
         

@@ -57,13 +57,16 @@ class StandardJSONRenderer(JSONRenderer):
         # 获取响应状态码
         status_code = response.status_code if response else 200
         
-        # 标准响应结构
+        # 标准响应结构（错误响应与 custom_exception_handler 保持同构，统一包含 error_code）
+        is_ok = is_success(status_code)
         standard_response = {
-            'success': is_success(status_code),
+            'success': is_ok,
             'code': self._get_business_code(status_code, data),
             'message': self._get_message(status_code, data),
             'data': self._get_response_data(data, status_code)
         }
+        if not is_ok:
+            standard_response['error_code'] = self._get_error_code(status_code, data)
         
         # 调用父类渲染方法
         return super().render(standard_response, accepted_media_type, renderer_context)
@@ -101,14 +104,40 @@ class StandardJSONRenderer(JSONRenderer):
         else:
             return status_code
     
+    def _get_error_code(self, status_code, data):
+        """为非成功响应提供统一的 error_code 字符串标识"""
+        if isinstance(data, dict) and isinstance(data.get('error_code'), str) and data['error_code'].strip():
+            return data['error_code'].strip()
+        status_error_map = {
+            400: 'VALIDATION_ERROR',
+            401: 'AUTH_NOT_AUTHENTICATED',
+            403: 'AUTH_PERMISSION_DENIED',
+            404: 'NOT_FOUND',
+            405: 'METHOD_NOT_ALLOWED',
+            409: 'CONFLICT',
+            410: 'CONTENT_UNPUBLISHED',
+            429: 'RATE_LIMITED',
+        }
+        if status_code in status_error_map:
+            return status_error_map[status_code]
+        if is_server_error(status_code):
+            return 'INTERNAL_SERVER_ERROR'
+        return 'REQUEST_FAILED'
+
     def _get_message(self, status_code, data):
         """获取响应消息"""
-        # 如果响应数据中包含message字段，优先使用
+        # 如果响应数据中包含message/detail/error字段，优先提取可读消息
         if isinstance(data, dict):
-            if 'message' in data:
+            if 'message' in data and data['message'] not in (None, ''):
                 return data['message']
-            elif 'detail' in data:
+            elif 'detail' in data and data['detail'] not in (None, ''):
                 return data['detail']
+            elif not is_success(status_code) and 'error' in data:
+                err_val = data['error']
+                if isinstance(err_val, str) and err_val.strip():
+                    return err_val.strip()
+                if isinstance(err_val, list) and err_val:
+                    return str(err_val[0])
                 
         # 根据状态码返回默认消息
         if is_success(status_code):
@@ -153,7 +182,7 @@ class StandardJSONRenderer(JSONRenderer):
             # 只有在数据明确包含标准响应结构时才移除这些字段
             # 通过检查是否同时包含success和message来判断
             if 'success' in result and 'message' in result:
-                for key in ['success', 'code', 'message', 'detail']:
+                for key in ['success', 'code', 'message', 'detail', 'error_code']:
                     if key in result:
                         result.pop(key)
             else:
@@ -161,7 +190,13 @@ class StandardJSONRenderer(JSONRenderer):
                 for key in ['detail']:
                     if key in result:
                         result.pop(key)
+                if not is_success(status_code):
+                    for key in ['error', 'error_code', 'message']:
+                        if key in result and isinstance(result[key], (str, list)):
+                            result.pop(key)
             
+            if not is_success(status_code) and not result:
+                return None
             return result
         else:
             return data 

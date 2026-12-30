@@ -192,3 +192,98 @@ def test_feedback_dynamic_menus_visibility_by_role(tenant, owner, app_admin):
     assert "/feedback/list" in app_admin_fb_child_paths
     assert "/feedback/statistics" in app_admin_fb_child_paths
     assert "/feedback/email/templates" not in app_admin_fb_child_paths
+
+
+@pytest.mark.django_db
+def test_admin_routes_single_query_no_n_plus_one_and_db_first(django_assert_num_queries):
+    """验证超级管理员路由优先读 Menu 数据库表（防脑裂），且多层树构建无递归 N+1 SQL"""
+    from common.models import Config
+
+    # 写入一个过时的静态 Config 菜单，确保 DB 优先不会被它覆盖
+    Config.objects.create(
+        key="super_admin_menu",
+        value=[{"path": "/stale-static", "name": "StaleStatic", "meta": {"title": "过期配置"}}],
+        is_active=True,
+    )
+    root = Menu.objects.create(name="Root", code="root", title="根菜单", path="/root", rank=1, is_active=True)
+    for i in range(5):
+        child = Menu.objects.create(
+            name=f"Child{i}", code=f"child_{i}", title=f"子菜单{i}", path=f"/root/c{i}", parent=root, rank=i, is_active=True
+        )
+        Menu.objects.create(
+            name=f"Leaf{i}", code=f"leaf_{i}", title=f"叶子{i}", path=f"/root/c{i}/l", parent=child, rank=1, is_active=True
+        )
+
+    super_admin = User.objects.create_superuser(
+        username="n1_super",
+        email="n1_super@route.com",
+        password="Password123!",
+    )
+    super_admin.is_super_admin = True
+    super_admin.save()
+
+    client = APIClient()
+    client.force_authenticate(user=super_admin)
+
+    # 仅允许 1 次查询加载整棵菜单树（加上可能的 0 次鉴权查询）
+    with django_assert_num_queries(1):
+        res = client.get(ROUTES_URL)
+
+    assert res.status_code == status.HTTP_200_OK
+    paths = [r["path"] for r in res.data.get("data", [])]
+    assert "/root" in paths
+    assert "/stale-static" not in paths
+    assert len(res.data["data"][0]["children"]) == 5
+    assert len(res.data["data"][0]["children"][0]["children"]) == 1
+
+
+def test_is_route_allowed_for_app_admin_strict_prefix_boundaries():
+    """验证严格路径边界匹配：拒绝 /tenant/dashboard、/cms-admin/users 等松散子串绕过"""
+    from menus.views.routes_views import is_route_allowed_for_app_admin
+
+    denied_cases = [
+        {"path": "/tenant/dashboard", "name": "TenantDashboard"},
+        {"path": "/system/welcome", "name": "SystemWelcome"},
+        {"path": "/system/home", "name": "SystemHome"},
+        {"path": "/cms-admin/users", "name": "CmsAdminUsers"},
+        {"path": "/moyun-secret/panel", "name": "MoyunSecret"},
+        {"path": "/tenant/cms", "name": "TenantCms"},
+        {"path": "/users", "name": "UserCmsViewer"},
+        {"path": "/feedback/email/templates", "name": "EmailTemplates"},
+        {"path": "/moyun/ops-monitor", "name": "MoyunOpsMonitor"},
+        {"path": "/application/create", "name": "AppCreate"},
+        {"path": "//tenant/dashboard", "name": "ProtoRelative"},
+        {"path": "/cms/../users", "name": "DotDotBypass"},
+        {"path": "/feedback//email/templates", "name": "DoubleSlashFeedback"},
+        {"path": "/feedback/./email/templates", "name": "DotSlashFeedback"},
+        {"path": "/moyun//ops-monitor", "name": "DoubleSlashMoyun"},
+        {"path": "/moyun/./ops-monitor/1", "name": "DotSlashMoyun"},
+        {"path": "", "name": "TenantList"},
+        {"path": "", "name": "cmsAdmin"},
+        {"path": "", "name": "EmailTemplate"},
+        {"path": "", "name": "MoyunOpsMonitor"},
+        {"path": "///", "name": "TripleSlash"},
+        {"path": "/dashboard2", "name": "Dashboard2"},
+        {"path": "/application/index", "name": "AppIndex"},
+    ]
+    for route in denied_cases:
+        assert is_route_allowed_for_app_admin(route) is False, f"Should deny {route}"
+
+    allowed_cases = [
+        {"path": "/", "name": "Root"},
+        {"path": "", "name": "CMS"},
+        {"path": "/dashboard", "name": "Dashboard"},
+        {"path": "/dashboard/overview", "name": "DashboardOverview"},
+        {"path": "/cms", "name": "CMS"},
+        {"path": "/cms/", "name": "CMSTrailing"},
+        {"path": "/CMS", "name": "CMSUpper"},
+        {"path": "/cms/article", "name": "ArticleList"},
+        {"path": "/feedback", "name": "Feedback"},
+        {"path": "/feedback/list", "name": "FeedbackList"},
+        {"path": "/moyun/works", "name": "MoyunWorks"},
+        {"path": "/application", "name": "Application"},
+        {"path": "/application/points-rules", "name": "PointsRules"},
+    ]
+    for route in allowed_cases:
+        assert is_route_allowed_for_app_admin(route) is True, f"Should allow {route}"
+

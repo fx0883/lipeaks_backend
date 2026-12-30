@@ -479,7 +479,7 @@ user_detail_responses = {
                 name="用户不存在",
                 value={
                     "success": False,
-                    "code": 4004,
+                    "code": 4040,
                     "message": "用户不存在",
                     "data": None
                 }

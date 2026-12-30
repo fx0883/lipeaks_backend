@@ -9,6 +9,7 @@ Split these into appropriate files in production.
 
 from rest_framework import viewsets, status, generics, serializers
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -138,7 +139,7 @@ class FeedbackVoteView(APIView):
         try:
             feedback = Feedback.objects.get(pk=pk)
         except Feedback.DoesNotExist:
-            return Response({'error': 'Feedback not found'}, status=404)
+            raise NotFound('Feedback not found')
         
         vote_type = request.data.get('vote_type')
         if vote_type in ['upvote', 'up', '1']:
@@ -146,7 +147,7 @@ class FeedbackVoteView(APIView):
         elif vote_type in ['downvote', 'down', '-1']:
             vote_type = -1
         if vote_type not in [1, -1]:
-            return Response({'error': 'Invalid vote type'}, status=400)
+            raise ValidationError({'vote_type': ['Invalid vote type']})
         
         # 获取租户
         tenant = self._get_tenant_from_request(request)
@@ -219,7 +220,7 @@ class FeedbackVoteView(APIView):
             vote.delete()
             return Response(status=204)
         except (Feedback.DoesNotExist, FeedbackVote.DoesNotExist):
-            return Response({'error': 'Vote not found'}, status=404)
+            raise NotFound('Vote not found')
 
 
 # Statistics Views

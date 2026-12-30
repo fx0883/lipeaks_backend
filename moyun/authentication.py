@@ -1,3 +1,9 @@
+"""
+.. deprecated::
+   DEPRECATED: MOYUN 现已全面统一走 `common.authentication.api_auth.APIJWTAuthentication`
+   与 `/api/v1/auth/*` 标准认证管线。本模块仅保留用于历史回归测试兼容，
+   禁止在任何新增视图或路由中引用。
+"""
 import uuid
 from datetime import datetime, timedelta, timezone
 import jwt

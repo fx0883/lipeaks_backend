@@ -3,6 +3,7 @@
 """
 import logging
 from rest_framework import viewsets, status
+from rest_framework.exceptions import ValidationError, NotFound
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
@@ -150,7 +151,7 @@ class CustomerTenantRelationViewSet(TenantModelViewSet):
         relation_type = request.query_params.get('relation_type')
         
         if not customer_id:
-            return Response({"error": "请提供客户ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供客户ID"})
         
         try:
             # 获取客户对象
@@ -163,9 +164,9 @@ class CustomerTenantRelationViewSet(TenantModelViewSet):
                 serializer = CustomerTenantRelationDetailSerializer(relation)
                 return Response(serializer.data)
             else:
-                return Response({"error": "未找到主要租户关系"}, status=status.HTTP_404_NOT_FOUND)
+                raise NotFound("未找到主要租户关系")
         except Customer.DoesNotExist:
-            return Response({"error": "客户不存在"}, status=status.HTTP_404_NOT_FOUND)
+            raise NotFound("客户不存在")
     
     @extend_schema(
         summary="获取客户与租户的关系",
@@ -186,7 +187,7 @@ class CustomerTenantRelationViewSet(TenantModelViewSet):
         tenant_id = request.query_params.get('tenant_id')
         
         if not customer_id or not tenant_id:
-            return Response({"error": "请提供客户ID和租户ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供客户ID和租户ID"})
         
         relations = CustomerTenantRelation.objects.filter(
             customer_id=customer_id,

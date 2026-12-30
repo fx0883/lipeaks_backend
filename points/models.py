@@ -957,6 +957,11 @@ class TenantUserTypeTag(models.Model):
         verbose_name = _('租户用户标签关联')
         verbose_name_plural = _('租户用户标签关联')
         constraints = [
+            models.UniqueConstraint(
+                fields=['tenant', 'scope_key', 'member', 'tag'],
+                condition=models.Q(is_active=True),
+                name='unique_active_tenant_scope_member_tag'
+            ),
             models.CheckConstraint(
                 condition=models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=models.F('granted_at')),
                 name='valid_expiry'

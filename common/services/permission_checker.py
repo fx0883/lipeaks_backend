@@ -212,7 +212,7 @@ class TenantPermissionChecker:
         # 若仍未提供，超级管理员自动回退至系统默认主租户
         if not header_tenant_id:
             from tenants.models import Tenant
-            first_tenant = Tenant.objects.filter(is_deleted=False).first()
+            first_tenant = Tenant.objects.filter(is_deleted=False, status='active').first()
             if first_tenant:
                 header_tenant_id = str(first_tenant.id)
                 self.logger.info(f"超级管理员 {username} 未指定租户，自动使用默认租户ID: {header_tenant_id}")
@@ -239,7 +239,7 @@ class TenantPermissionChecker:
         """
         try:
             from tenants.models import Tenant
-            tenant = Tenant.objects.get(id=int(tenant_id))
+            tenant = Tenant.objects.get(id=int(tenant_id), is_deleted=False, status='active')
             
             # 为超级管理员设置临时租户上下文
             from common.utils.tenant_context import set_current_tenant
@@ -258,8 +258,9 @@ class TenantPermissionChecker:
         except (ValueError, TypeError):
             self.logger.warning(f"超级管理员指定的租户ID格式无效: {tenant_id}")
             return TenantErrorResponseBuilder.build_error_response(
-                TenantErrorTypes.INVALID_TENANT_ID,
+                TenantErrorTypes.INVALID_TENANT_ID_FORMAT,
                 self.request,
+                source='super_admin',
                 tenant_id=tenant_id
             )
         except Tenant.DoesNotExist:
@@ -270,8 +271,15 @@ class TenantPermissionChecker:
                 tenant_id=tenant_id
             )
         except Exception as e:
+            from django.http import JsonResponse
             self.logger.error(f"验证超级管理员租户ID发生未知异常: {str(e)}", exc_info=True)
-            return TenantErrorResponseBuilder.build_error_response(
-                TenantErrorTypes.INTERNAL_ERROR,
-                self.request
+            return JsonResponse(
+                {
+                    'success': False,
+                    'code': 5000,
+                    'message': '租户验证异常',
+                    'data': None,
+                    'error_code': 'INTERNAL_SERVER_ERROR',
+                },
+                status=500,
             )

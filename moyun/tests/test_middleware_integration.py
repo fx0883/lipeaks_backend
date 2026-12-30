@@ -105,10 +105,10 @@ def test_logging_middleware_redacts_auth_and_sample_pack_response_pii():
     mw = EnhancedAPILoggingMiddleware(view)
     mw(req)
     log_row = APILog.original_objects.order_by("-id").first()
-    assert log_row.request_body["token"] == "[redacted]"
-    assert log_row.request_body["email"] == "[redacted]"
-    assert log_row.response_body["download_url"] == "[redacted]"
-    assert log_row.response_body["email"] == "[redacted]"
+    assert log_row.request_body["token"] == "******"
+    assert log_row.request_body["email"] == "******"
+    assert log_row.response_body["download_url"] == "******"
+    assert log_row.response_body["email"] == "******"
 
     # 4xx/5xx error response branch must also redact PII
     err_req = rf.post(

@@ -236,8 +236,8 @@ def test_google_login_throttled_and_apilog_redacts_credential():
     )
     mw(log_req)
     row = APILog.original_objects.order_by("-id").first()
-    assert row.request_body["credential"] == "[redacted]"
-    assert row.request_body["id_token"] == "[redacted]"
+    assert row.request_body["credential"] == "******"
+    assert row.request_body["id_token"] == "******"
 
     # Non-JSON text/plain payload on /api/v1/auth/google/ must NOT store raw token
     raw_req = rf.post(

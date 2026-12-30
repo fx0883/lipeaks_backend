@@ -31,7 +31,6 @@ django-ratelimit==4.1.0
 djangorestframework==3.18.3
 drf-spectacular==0.29.0
 drf-spectacular-sidecar==2026.6.1
-drf-yasg==1.21.15
 et_xmlfile==2.0.0
 factory_boy==3.3.3
 Faker==40.21.0

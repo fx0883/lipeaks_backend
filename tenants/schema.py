@@ -480,7 +480,7 @@ tenant_detail_responses = {
         "type": "object",
         "properties": {
             "success": {"type": "boolean", "example": False},
-            "code": {"type": "integer", "example": 4004},
+            "code": {"type": "integer", "example": 4040},
             "message": {"type": "string", "example": "租户不存在"},
             "data": {"type": "null"}
         }
@@ -522,7 +522,7 @@ tenant_quota_responses = {
         "type": "object",
         "properties": {
             "success": {"type": "boolean", "example": False},
-            "code": {"type": "integer", "example": 4004},
+            "code": {"type": "integer", "example": 4040},
             "message": {"type": "string", "example": "租户不存在"},
             "data": {"type": "null"}
         }
@@ -570,7 +570,7 @@ tenant_quota_update_responses = {
         "type": "object",
         "properties": {
             "success": {"type": "boolean", "example": False},
-            "code": {"type": "integer", "example": 4004},
+            "code": {"type": "integer", "example": 4040},
             "message": {"type": "string", "example": "租户不存在"},
             "data": {"type": "null"}
         }
@@ -607,7 +607,7 @@ tenant_quota_usage_responses = {
         "type": "object",
         "properties": {
             "success": {"type": "boolean", "example": False},
-            "code": {"type": "integer", "example": 4004},
+            "code": {"type": "integer", "example": 4040},
             "message": {"type": "string", "example": "租户不存在"},
             "data": {"type": "null"}
         }
@@ -629,7 +629,7 @@ tenant_suspend_responses = {
         "type": "object",
         "properties": {
             "success": {"type": "boolean", "example": False},
-            "code": {"type": "integer", "example": 4004},
+            "code": {"type": "integer", "example": 4040},
             "message": {"type": "string", "example": "租户不存在"},
             "data": {"type": "null"}
         }
@@ -651,7 +651,7 @@ tenant_activate_responses = {
         "type": "object",
         "properties": {
             "success": {"type": "boolean", "example": False},
-            "code": {"type": "integer", "example": 4004},
+            "code": {"type": "integer", "example": 4040},
             "message": {"type": "string", "example": "租户不存在"},
             "data": {"type": "null"}
         }
@@ -696,7 +696,7 @@ tenant_users_responses = {
         "type": "object",
         "properties": {
             "success": {"type": "boolean", "example": False},
-            "code": {"type": "integer", "example": 4004},
+            "code": {"type": "integer", "example": 4040},
             "message": {"type": "string", "example": "租户不存在"},
             "data": {"type": "null"}
         }

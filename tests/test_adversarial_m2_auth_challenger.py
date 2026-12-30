@@ -16,35 +16,43 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-# 初始化 Django 环境
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
-django.setup()
+# 初始化 Django 环境（仅作为独立脚本运行时执行，避免在 pytest 收集阶段重新 dictConfig 污染日志/caplog）
+if __name__ == '__main__':
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
+    django.setup()
 
-from django.test import Client
+from django.test import Client, TestCase
 from django.conf import settings
 from tenants.models import Tenant
 from users.models import Member, User
 
 
-class M2MemberAuthAdversarialTestSuite(unittest.TestCase):
-    """M2 会员认证与鉴权完整对抗实机验证"""
+class M2MemberAuthAdversarialTestSuite(TestCase):
+    """M2 会员认证与鉴权完整对抗实机验证（自包含隔离测试数据）"""
 
     @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.client = Client(HTTP_HOST='localhost')
-        cls.tenant_id = 100
+    def setUpTestData(cls):
+        super().setUpTestData()
         cls.tenant_code = 'espressox'
         cls.username = 'testmember'
         cls.valid_password = 'Password123!'
         cls.wrong_password = 'WrongPassword999!'
+        cls.tenant = Tenant.objects.create(
+            name='EspressoX Test Tenant',
+            code=cls.tenant_code,
+            status='active',
+        )
+        cls.tenant_id = cls.tenant.id
+        cls.member = Member.objects.create_user(
+            username=cls.username,
+            email='testmember@espressox.test',
+            password=cls.valid_password,
+            tenant=cls.tenant,
+        )
 
-        # 校验数据库前置环境
-        try:
-            cls.tenant = Tenant.objects.get(code=cls.tenant_code)
-            cls.member = Member.objects.get(tenant=cls.tenant, username=cls.username)
-        except Exception as e:
-            raise RuntimeError(f"测试前置数据不存在，请先运行 seed_espressox_data.py: {e}")
+    def setUp(self):
+        super().setUp()
+        self.client = Client(HTTP_HOST='localhost')
 
     # =========================================================================
     # 1. 正向功能验证 (Happy Path)
@@ -307,11 +315,12 @@ class M2MemberAuthAdversarialTestSuite(unittest.TestCase):
         )
         refresh_token = login_resp.json()['data']['refresh_token']
 
-        # 请求刷新
+        # 请求刷新（会员刷新必须携带 X-Tenant-ID）
         resp = self.client.post(
             '/api/v1/auth/refresh/',
             data={'refresh_token': refresh_token},
-            content_type='application/json'
+            content_type='application/json',
+            HTTP_X_TENANT_ID=str(self.tenant_id),
         )
         self.assertEqual(resp.status_code, 200, f"Token 刷新失败: {resp.content}")
         data = resp.json()

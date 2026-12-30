@@ -3,6 +3,7 @@
 """
 import logging
 from rest_framework import viewsets, status
+from rest_framework.exceptions import ValidationError, NotFound, APIException
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
@@ -133,14 +134,14 @@ class CustomerMemberRelationViewSet(TenantModelViewSet):
         """
         customer_id = request.query_params.get('customer_id')
         if not customer_id:
-            return Response({"error": "请提供客户ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供客户ID"})
         
         try:
             relation = CustomerMemberRelation.objects.get(customer_id=customer_id, is_primary=True)
             serializer = CustomerMemberRelationDetailSerializer(relation)
             return Response(serializer.data)
         except CustomerMemberRelation.DoesNotExist:
-            return Response({"error": "未找到主要联系人"}, status=status.HTTP_404_NOT_FOUND)
+            raise NotFound("未找到主要联系人")
             
     @extend_schema(
         summary="获取客户的所有联系人",
@@ -180,7 +181,7 @@ class CustomerMemberRelationViewSet(TenantModelViewSet):
         """
         customer_id = request.query_params.get('customer_id')
         if not customer_id:
-            return Response({"error": "请提供客户ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供客户ID"})
         
         try:
             # 获取客户
@@ -211,7 +212,7 @@ class CustomerMemberRelationViewSet(TenantModelViewSet):
             
             return Response(result)
         except Customer.DoesNotExist:
-            return Response({"error": "客户不存在"}, status=status.HTTP_404_NOT_FOUND)
+            raise NotFound("客户不存在")
     
     @extend_schema(
         summary="获取联系人所属的所有客户",
@@ -252,7 +253,7 @@ class CustomerMemberRelationViewSet(TenantModelViewSet):
         """
         member_id = request.query_params.get('member_id')
         if not member_id:
-            return Response({"error": "请提供联系人ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供联系人ID"})
         
         try:
             # 获取联系人
@@ -283,7 +284,7 @@ class CustomerMemberRelationViewSet(TenantModelViewSet):
             
             return Response(result)
         except Member.DoesNotExist:
-            return Response({"error": "联系人不存在"}, status=status.HTTP_404_NOT_FOUND)
+            raise NotFound("联系人不存在")
             
     @extend_schema(
         summary="删除客户的多个联系人关系",
@@ -304,10 +305,10 @@ class CustomerMemberRelationViewSet(TenantModelViewSet):
         member_ids = request.data.get('member_ids', [])
         
         if not customer_id:
-            return Response({"error": "请提供客户ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供客户ID"})
         
         if not member_ids:
-            return Response({"error": "请提供联系人ID列表"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供联系人ID列表"})
         
         try:
             # 验证客户是否存在
@@ -321,10 +322,10 @@ class CustomerMemberRelationViewSet(TenantModelViewSet):
             
             return Response(status=status.HTTP_204_NO_CONTENT)
         except Customer.DoesNotExist:
-            return Response({"error": "客户不存在"}, status=status.HTTP_404_NOT_FOUND)
+            raise NotFound("客户不存在")
         except Exception as e:
             logger.error(f"删除客户联系人关系时出错: {str(e)}")
-            return Response({"error": "删除关系时发生错误"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            raise APIException("删除关系时发生错误")
             
     @extend_schema(
         summary="删除联系人的多个客户关系",
@@ -345,10 +346,10 @@ class CustomerMemberRelationViewSet(TenantModelViewSet):
         customer_ids = request.data.get('customer_ids', [])
         
         if not member_id:
-            return Response({"error": "请提供联系人ID"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供联系人ID"})
         
         if not customer_ids:
-            return Response({"error": "请提供客户ID列表"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供客户ID列表"})
         
         try:
             # 验证联系人是否存在
@@ -362,7 +363,7 @@ class CustomerMemberRelationViewSet(TenantModelViewSet):
             
             return Response(status=status.HTTP_204_NO_CONTENT)
         except Member.DoesNotExist:
-            return Response({"error": "联系人不存在"}, status=status.HTTP_404_NOT_FOUND)
+            raise NotFound("联系人不存在")
         except Exception as e:
             logger.error(f"删除联系人客户关系时出错: {str(e)}")
-            return Response({"error": "删除关系时发生错误"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR) 
+            raise APIException("删除关系时发生错误") 

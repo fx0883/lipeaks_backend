@@ -116,14 +116,32 @@ def doc_list_view(request):
     return render(request, 'docs_view/doc_list.html', context)
 
 
+def _resolve_safe_doc_path(doc_path):
+    """
+    安全解析 DOCS_ROOT 下的文档路径：
+    防 null 字节注入、防前缀目录穿越（如 ../docs_evil）、防 symlink 越界。
+    非法或越界返回 None。
+    """
+    if not doc_path or "\x00" in str(doc_path):
+        return None
+    docs_root_real = os.path.realpath(DOCS_ROOT)
+    try:
+        full_path = os.path.realpath(os.path.join(docs_root_real, doc_path))
+        if os.path.commonpath([docs_root_real, full_path]) != docs_root_real:
+            return None
+    except (ValueError, TypeError):
+        return None
+    return full_path
+
+
 def doc_view(request, doc_path):
     """
     显示单个文档页面
     """
     try:
-        # 确保路径安全，防止目录遍历
-        full_path = os.path.normpath(os.path.join(DOCS_ROOT, doc_path))
-        if not full_path.startswith(DOCS_ROOT):
+        # 确保路径安全，防止目录遍历与符号链接/前缀绕过
+        full_path = _resolve_safe_doc_path(doc_path)
+        if not full_path:
             raise Http404("文档不存在")
         
         if not os.path.exists(full_path):
@@ -187,22 +205,24 @@ def get_doc_content(request, doc_path):
     API: 获取文档内容
     """
     try:
-        # 确保路径安全，防止目录遍历
-        full_path = os.path.normpath(os.path.join(DOCS_ROOT, doc_path))
-        if not full_path.startswith(DOCS_ROOT):
+        # 确保路径安全，防止目录遍历、符号链接与前缀绕过（如 /docs_evil）
+        full_path = _resolve_safe_doc_path(doc_path)
+        if not full_path:
             return JsonResponse({
                 'success': False,
-                'code': 4004,
+                'code': 4040,
                 'message': '文档不存在',
-                'data': None
+                'data': None,
+                'error_code': 'NOT_FOUND',
             }, status=404)
         
         if not os.path.exists(full_path):
             return JsonResponse({
                 'success': False,
-                'code': 4004,
+                'code': 4040,
                 'message': '文档不存在',
-                'data': None
+                'data': None,
+                'error_code': 'NOT_FOUND',
             }, status=404)
         
         if os.path.isdir(full_path):
@@ -210,7 +230,8 @@ def get_doc_content(request, doc_path):
                 'success': False,
                 'code': 4000,
                 'message': '请求的路径是目录，不是文件',
-                'data': None
+                'data': None,
+                'error_code': 'VALIDATION_ERROR',
             }, status=400)
         
         # 确保是Markdown文件
@@ -219,7 +240,8 @@ def get_doc_content(request, doc_path):
                 'success': False,
                 'code': 4000,
                 'message': '不是Markdown文件',
-                'data': None
+                'data': None,
+                'error_code': 'VALIDATION_ERROR',
             }, status=400)
         
         # 获取文件内容

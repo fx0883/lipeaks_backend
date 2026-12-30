@@ -74,9 +74,9 @@ def test_real_get_apis_with_redis_cache():
 
     test_endpoints = [
         {
-            "name": "API 1: 菜单列表接口 (Menus Catalog)",
+            "name": "API 1: 菜单列表接口 (Menus Catalog - 黑名单豁免缓存防止脏菜单)",
             "url": "/api/v1/menus/",
-            "expect_cache": True,
+            "expect_cache": False,
         },
         {
             "name": "API 2: 文章分类接口 (CMS Categories)",

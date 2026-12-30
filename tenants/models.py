@@ -66,6 +66,12 @@ class Tenant(models.Model):
             self.code = self.name.lower().replace(' ', '_')
         
         super().save(*args, **kwargs)
+        # 无论创建/更新/软删/禁用，立即失效租户对象缓存并在事务提交后再次失效，防止并发窗口回填脏缓存
+        from django.db import transaction
+        from common.services.tenant_validator import invalidate_tenant_cache
+        tid = self.id
+        invalidate_tenant_cache(tid)
+        transaction.on_commit(lambda tenant_id=tid: invalidate_tenant_cache(tenant_id))
         
         # 如果是新创建的租户，自动创建配额记录
         if is_new:

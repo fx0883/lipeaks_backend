@@ -4,6 +4,7 @@
 import logging
 from django.db.models import Q, Count, Case, When, IntegerField
 from rest_framework import viewsets, status, filters
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from django_filters.rest_framework import DjangoFilterBackend
@@ -271,7 +272,7 @@ class CustomerViewSet(TenantModelViewSet):
         """
         q = request.query_params.get('q', '')
         if not q:
-            return Response({"error": "请提供搜索关键词"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供搜索关键词"})
         
         queryset = self.get_queryset().filter(
             Q(name__icontains=q) |
@@ -387,7 +388,7 @@ class CustomerViewSet(TenantModelViewSet):
         """
         ids = request.data.get('ids', [])
         if not ids:
-            return Response({"error": "请提供要删除的客户ID列表"}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({"detail": "请提供要删除的客户ID列表"})
         
         customers = Customer.objects.filter(id__in=ids)
         for customer in customers:

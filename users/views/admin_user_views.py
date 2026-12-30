@@ -11,7 +11,6 @@ from rest_framework import generics, status, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter, OpenApiResponse, OpenApiExample
@@ -108,13 +107,15 @@ class CurrentAdminUserView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+from common.pagination import StandardResultsSetPagination
+
 class AdminUserListCreateView(generics.ListCreateAPIView):
     """
     管理员用户列表和创建视图
     """
     permission_classes = [permissions.IsAuthenticated, IsTenantOwnerUser]
     serializer_class = UserSerializer
-    pagination_class = PageNumberPagination
+    pagination_class = StandardResultsSetPagination
     
     def get_serializer_class(self):
         # 创建用户时使用创建序列化器

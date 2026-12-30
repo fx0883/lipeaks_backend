@@ -765,7 +765,7 @@ class AdminChangePasswordView(generics.UpdateAPIView):
                         name="用户不存在示例",
                         value={
                             "success": False,
-                            "code": 4004,
+                            "code": 4040,
                             "message": "用户不存在",
                             "data": {
                                 "detail": "未找到指定用户"

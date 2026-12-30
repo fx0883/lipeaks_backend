@@ -18,19 +18,19 @@ class TenantErrorResponseBuilder:
     提供标准化的错误响应格式，支持调试日志
     """
     
-    # 错误代码常量
+    # 错误代码常量（与 common.exceptions.error_codes.ErrorCodes 严格对齐，禁用 4004 撞码）
     ERROR_CODES = {
         'TENANT_ID_REQUIRED': 4001,
-        'TENANT_NOT_FOUND': 4002, 
+        'TENANT_NOT_FOUND': 4002,
         'TENANT_ACCESS_DENIED': 4003,
-        'INVALID_TENANT_ID_FORMAT': 4004,
+        'INVALID_TENANT_ID_FORMAT': 4105,
         'USER_NOT_ASSOCIATED_WITH_TENANT': 4005,
         'SUPER_ADMIN_TENANT_ID_REQUIRED': 4006,
     }
     
     # 错误消息模板
     ERROR_MESSAGES = {
-        'TENANT_ID_REQUIRED': "未提供租户ID，无法访问CMS资源",
+        'TENANT_ID_REQUIRED': "未提供租户ID，无法访问该租户资源",
         'TENANT_NOT_FOUND': "指定的租户ID不存在: {tenant_id}",
         'TENANT_ACCESS_DENIED': "无法访问其他租户的资源",
         'INVALID_TENANT_ID_FORMAT': "无效的{source}租户ID格式: {tenant_id}，租户ID必须是整数",
@@ -57,12 +57,13 @@ class TenantErrorResponseBuilder:
         error_code = cls.ERROR_CODES[error_type]
         error_message = cls.ERROR_MESSAGES[error_type].format(**kwargs)
         
-        # 构建基础响应
+        # 构建基础响应（与全局异常处理器 100% 同构，含 error_code）
         error_response = {
             "success": False,
             "code": error_code,
             "message": error_message,
-            "data": None
+            "data": None,
+            "error_code": error_type,
         }
         
         # 如果请求头中包含X-Debug-Log，则添加调试信息

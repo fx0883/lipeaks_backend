@@ -4,6 +4,7 @@
 """
 
 from rest_framework import viewsets, status, filters
+from rest_framework.exceptions import ValidationError
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -112,7 +113,7 @@ class TenantUserProfileViewSet(TenantModelViewSet):
         user = request.user
         from users.models import Member
         if not isinstance(user, Member):
-            return Response({'error': '仅成员可直接获取自身积分档案'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '仅成员可直接获取自身积分档案'})
         tenant = getattr(request, 'tenant', None) or get_user_tenant(user)
         profile, _ = TenantUserProfile.objects.get_or_create(
             tenant=tenant,
@@ -298,7 +299,7 @@ class TenantUserPointsViewSet(viewsets.ReadOnlyModelViewSet):
         """获取积分记录统计摘要"""
         user_tenant = get_user_tenant(request.user)
         if not user_tenant:
-            return Response({'error': '无法确定用户租户'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '无法确定用户租户'})
         
         queryset = self.get_queryset()
         
@@ -364,12 +365,12 @@ class TenantUserTypeTagViewSet(TenantModelViewSet):
             try:
                 user_tenant = get_user_tenant(request.user)
                 if not user_tenant:
-                    return Response({'error': '无法确定用户租户'}, status=status.HTTP_400_BAD_REQUEST)
+                    raise ValidationError({'detail': '无法确定用户租户'})
                 
                 # 获取目标用户和标签
                 member_id = request.data.get('member_id')
                 if not member_id:
-                    return Response({'error': '缺少 member_id 参数'}, status=status.HTTP_400_BAD_REQUEST)
+                    raise ValidationError({'detail': '缺少 member_id 参数'})
                 
                 from users.models import Member
                 member = get_object_or_404(Member, id=member_id, tenant=user_tenant)
@@ -487,7 +488,7 @@ class TenantUserTypeTagViewSet(TenantModelViewSet):
         user_tenant = get_user_tenant(request.user)
         
         if not user_tenant:
-            return Response({'error': '无法确定用户租户'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '无法确定用户租户'})
         
         expiring_tags = TenantUserTypeTag.objects.filter(
             tenant=user_tenant,
@@ -533,7 +534,7 @@ class PointsStatisticsViewSet(viewsets.ViewSet):
         """获取积分统计概览"""
         user_tenant = get_user_tenant(request.user)
         if not user_tenant:
-            return Response({'error': '无法确定用户租户'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '无法确定用户租户'})
         
         # 获取租户下的基本统计
         profiles = TenantUserProfile.objects.filter(tenant=user_tenant)
@@ -578,7 +579,7 @@ class PointsStatisticsViewSet(viewsets.ViewSet):
         days = int(request.query_params.get('days', 30))
         
         if not user_tenant:
-            return Response({'error': '无法确定用户租户'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '无法确定用户租户'})
         
         from django.db.models import Sum, Count
         from django.utils import timezone
@@ -691,14 +692,14 @@ class ApplicationUserLevelViewSet(TenantModelViewSet):
         from django.core.files.storage import default_storage
         file_obj = request.FILES.get('file')
         if not file_obj:
-            return Response({'error': '未提供文件'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '未提供文件'})
 
         if file_obj.size > 2 * 1024 * 1024:
-            return Response({'error': '图标大小不能超过 2MB'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '图标大小不能超过 2MB'})
 
         ext = os.path.splitext(file_obj.name)[1].lower()
         if ext not in ['.png', '.jpg', '.jpeg', '.webp']:
-            return Response({'error': '仅支持 png, jpg, jpeg, webp 格式图片（出于安全考虑禁止上传 SVG）'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '仅支持 png, jpg, jpeg, webp 格式图片（出于安全考虑禁止上传 SVG）'})
 
         head = file_obj.read(16)
         file_obj.seek(0)
@@ -708,7 +709,7 @@ class ApplicationUserLevelViewSet(TenantModelViewSet):
             or (ext == '.webp' and len(head) >= 12 and head[:4] == b'RIFF' and head[8:12] == b'WEBP')
         )
         if not is_valid_magic:
-            return Response({'error': '文件内容与图片格式不匹配，上传已拒绝'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '文件内容与图片格式不匹配，上传已拒绝'})
 
         filename = f"custom_{uuid.uuid4().hex[:10]}{ext}"
         rel_path = f"application/images/uploads/{filename}"
@@ -757,7 +758,7 @@ class AppUserPointsAccountViewSet(TenantModelViewSet):
         user = request.user
         from users.models import Member
         if not isinstance(user, Member):
-            return Response({'error': '仅成员可直接获取自身应用积分账户'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '仅成员可直接获取自身应用积分账户'})
         app_id = request.query_params.get('application_id')
         tenant = getattr(request, 'tenant', None) or get_user_tenant(user)
 
@@ -791,7 +792,7 @@ class AppUserPointsAccountViewSet(TenantModelViewSet):
         user = request.user
         from users.models import Member
         if not isinstance(user, Member):
-            return Response({'error': '仅成员可直接获取自身积分明细流水'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '仅成员可直接获取自身积分明细流水'})
         app_id = request.query_params.get('application_id')
         tenant = getattr(request, 'tenant', None) or get_user_tenant(user)
         qs = TenantUserPoints.objects.filter(tenant=tenant, member=user)
@@ -820,15 +821,15 @@ class AppUserPointsAccountViewSet(TenantModelViewSet):
         category = serializer.validated_data.get('category', 'manual')
 
         if points == 0:
-            return Response({'error': '调账积分不能为0'}, status=status.HTTP_400_BAD_REQUEST)
+            raise ValidationError({'detail': '调账积分不能为0'})
 
         with transaction.atomic():
             # 锁定子账户行
             acct = AppUserPointsAccount.objects.select_for_update().get(id=account.id)
             if points < 0 and acct.available_points < abs(points):
-                return Response({
-                    'error': f'可用积分不足，当前可用: {acct.available_points}，需要扣减: {abs(points)}'
-                }, status=status.HTTP_400_BAD_REQUEST)
+                raise ValidationError({
+                    'detail': f'可用积分不足，当前可用: {acct.available_points}，需要扣减: {abs(points)}'
+                })
 
             balance_before = acct.available_points
             balance_after = balance_before + points
@@ -1069,8 +1070,8 @@ class MemberCheckinViewSet(viewsets.ViewSet):
             qs = qs.filter(application=app)
         qs = qs.order_by('-checkin_date', '-created_at')
 
-        from rest_framework.pagination import PageNumberPagination
-        paginator = PageNumberPagination()
+        from common.pagination import StandardResultsSetPagination
+        paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(qs, request)
         if page is not None:
             serializer = UserCheckinRecordSerializer(page, many=True, context={'request': request})

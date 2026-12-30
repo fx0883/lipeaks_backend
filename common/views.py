@@ -92,7 +92,7 @@ class TenantApiView(APIView):
             if user_tenant:
                 return int(user_tenant.id)
             from tenants.models import Tenant
-            first_t = Tenant.objects.filter(is_deleted=False).first()
+            first_t = Tenant.objects.filter(is_deleted=False, status='active').first()
             if first_t:
                 return int(first_t.id)
             raise TenantMismatchOrNoPermission()

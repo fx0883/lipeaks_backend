@@ -59,8 +59,17 @@ class TenantValidator:
             JsonResponse|None: 验证失败时返回错误响应，成功时返回None
         """
         if not effective_tenant_id:
-            # 如果没有租户ID但有用户租户，设置用户租户上下文
+            # 如果没有租户ID但有用户租户，先严格校验活跃且未软删再设置租户上下文
             if user_tenant:
+                if getattr(user_tenant, 'is_deleted', False) or getattr(user_tenant, 'status', None) != 'active':
+                    self.logger.warning(
+                        f"用户 {self.request.user.username} 所属租户已禁用或删除: {getattr(user_tenant, 'id', None)}"
+                    )
+                    return TenantErrorResponseBuilder.build_error_response(
+                        TenantErrorTypes.TENANT_NOT_FOUND,
+                        self.request,
+                        tenant_id=getattr(user_tenant, 'id', '')
+                    )
                 self.logger.info(
                     f"用户 {self.request.user.username} 属于租户 {user_tenant.name}, 已设置租户上下文"
                 )
@@ -100,24 +109,35 @@ class TenantValidator:
 
         cache_key = f"{TENANT_CACHE_KEY_PREFIX}{tenant_id_int}"
         
-        # 1. 优先尝试从缓存获取
+        # 1. 优先尝试从缓存获取（仍需防御性校验活跃与软删状态）
         cached_tenant = cache.get(cache_key)
         if cached_tenant is not None:
+            if getattr(cached_tenant, 'is_deleted', False) or getattr(cached_tenant, 'status', None) != 'active':
+                self.logger.warning(
+                    f"缓存中的租户已非活跃或已删除，立即剔除缓存: ID={tenant_id_int}"
+                )
+                invalidate_tenant_cache(tenant_id_int)
+                return None
             self.logger.debug(f"命中租户缓存: {cached_tenant.name} (ID: {tenant_id_int})")
             return cached_tenant
 
-        # 2. 缓存未命中，查库
+        # 2. 缓存未命中，查库（严格排除软删租户）
         try:
             from tenants.models import Tenant
-            tenant = Tenant.objects.get(id=tenant_id_int)
+            tenant = Tenant.objects.get(id=tenant_id_int, is_deleted=False)
             self.logger.info(f"找到租户: {tenant.name} (ID: {tenant_id_int}, 状态: {tenant.status})")
-            
+
+            # 禁用/非活跃租户不缓存为有效对象，交由上层校验拒绝
+            if getattr(tenant, 'status', None) != 'active':
+                self.logger.warning(f"租户状态非活跃，拒绝绑定: {tenant.name} (ID: {tenant_id_int}, 状态: {tenant.status})")
+                return None
+
             # 3. 写入缓存（默认 1800 秒 / 30 分钟）
             timeout = getattr(settings, 'TENANT_CACHE_TIMEOUT', 1800)
             cache.set(cache_key, tenant, timeout)
             return tenant
         except Tenant.DoesNotExist:
-            self.logger.warning(f"指定的租户ID不存在: {tenant_id}")
+            self.logger.warning(f"指定的租户ID不存在或已删除: {tenant_id}")
             return None
     
     def set_request_attributes(self, tenant_info):

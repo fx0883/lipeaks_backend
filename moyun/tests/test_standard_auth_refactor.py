@@ -187,10 +187,10 @@ def test_password_reset_moyun_link_weak_password_400_and_auth_log_redaction():
         )
         mw(log_req)
         row = APILog.original_objects.order_by("-id").first()
-        assert row.request_body["email"] == "[redacted]"
-        assert row.request_body["username"] == "[redacted]"
-        assert row.response_body["user_email"] == "[redacted]"
-        assert row.response_body["nick_name"] == "[redacted]"
+        assert row.request_body["email"] == "******"
+        assert row.request_body["username"] == "******"
+        assert row.response_body["user_email"] == "******"
+        assert row.response_body["nick_name"] == "******"
 
 
 @pytest.mark.django_db

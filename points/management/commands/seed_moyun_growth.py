@@ -248,11 +248,11 @@ def _reset_member_app_growth(tenant: Tenant, app: Application, member: Member):
 
 
 class Command(BaseCommand):
-    help = "为墨韵文心 (tenant=203, app=23) 生成服务端勋章 PNG 并幂等配置全套成长/权益/VIP/成就/积分/签到体系"
+    help = "为墨韵文心动态解析租户与应用 (默认 code=moyun / moyun_web)，生成勋章 PNG 并幂等配置全套成长/权益/VIP/成就/积分/签到体系"
 
     def add_arguments(self, parser):
-        parser.add_argument("--tenant-id", type=int, default=203)
-        parser.add_argument("--app-id", type=int, default=23)
+        parser.add_argument("--tenant-id", type=int, default=None)
+        parser.add_argument("--app-id", type=int, default=None)
         parser.add_argument("--with-demo-users", action="store_true")
 
     def handle(self, *args, **options):
@@ -260,10 +260,28 @@ class Command(BaseCommand):
         app_id = options["app_id"]
         with_demo_users = options["with_demo_users"]
 
-        tenant = Tenant.objects.filter(id=tenant_id).first()
-        app = Application.objects.filter(id=app_id, tenant_id=tenant_id).first()
-        if not tenant or not app:
-            raise CommandError(f"未找到 tenant_id={tenant_id}, application_id={app_id}")
+        if tenant_id is not None:
+            tenant = Tenant.objects.filter(id=tenant_id).first()
+        else:
+            tenant = Tenant.objects.filter(code=settings.MOYUN_TENANT_CODE, is_deleted=False).first()
+        if not tenant:
+            raise CommandError(
+                f"未找到 MOYUN 租户 (tenant_id={tenant_id}, code={settings.MOYUN_TENANT_CODE})"
+            )
+
+        if app_id is not None:
+            app = Application.original_objects.filter(id=app_id, tenant=tenant).first()
+        else:
+            app = Application.original_objects.filter(
+                tenant=tenant, code=settings.MOYUN_APP_CODE, is_deleted=False
+            ).first()
+        if not app:
+            raise CommandError(
+                f"未找到 MOYUN 应用 (tenant_id={tenant.id}, app_id={app_id}, code={settings.MOYUN_APP_CODE})"
+            )
+        self.stdout.write(
+            f"目标租户/应用: tenant_id={tenant.id} ({tenant.code}), application_id={app.id} ({app.code})"
+        )
 
         badges = _generate_moyun_badges()
         self.stdout.write(self.style.SUCCESS(f"已生成 {len(badges)} 张服务端勋章 PNG 到 media/application/images/moyun/"))

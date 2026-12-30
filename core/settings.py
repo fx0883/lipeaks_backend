@@ -54,12 +54,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = get_required_env('SECRET_KEY', 'django-insecure-w7&3bzjc1s*bty@)%c3w&#fro!wu5@(9jxac46lqm^klo9^1df')
+import sys
 
-# SECURITY WARNING: don't run with debug turned on in production!
+# SECURITY WARNING: keep the secret key used in production secret!
 _debug_env_val = os.getenv('DEBUG', os.getenv('INFO', 'False'))
 DEBUG = _debug_env_val.lower() in ('true', '1')
+
+_is_test_runtime = bool(
+    os.getenv('PYTEST_CURRENT_TEST')
+    or 'pytest' in sys.modules
+    or (len(sys.argv) > 1 and sys.argv[1] == 'test')
+)
+
+SECRET_KEY = os.getenv('SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG or _is_test_runtime:
+        SECRET_KEY = 'django-insecure-w7&3bzjc1s*bty@)%c3w&#fro!wu5@(9jxac46lqm^klo9^1df'
+    else:
+        raise ValueError(
+            "Required environment variable SECRET_KEY must be set when DEBUG=False"
+        )
 
 # 从环境变量读取日志输出方式，默认跟随DEBUG设置
 LOG_TO_CONSOLE = os.getenv('LOG_TO_CONSOLE', str(DEBUG)).lower() == 'true'
@@ -101,7 +115,6 @@ INSTALLED_APPS = [
     
     # 第三方应用
     'rest_framework',
-    'drf_yasg',
     'corsheaders',
     'drf_spectacular',
     'drf_spectacular_sidecar',  # 提供Swagger UI和ReDoc的静态资源
@@ -260,14 +273,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # 自定义用户模型
 AUTH_USER_MODEL = 'users.User'
 
-# 租户验证设置
-# 只有URL路径中包含这些关键字的请求才会被租户中间件处理
-TENANT_REQUIRED_PATHS = [
-    '/cms/',  # CMS相关API
-    '/customers/',  # cuAPI
-
-    # 可以添加其他需要租户验证的关键字...
-]
+# 租户验证设置已统一由 TENANT_ISOLATED_API_PATHS 与 TENANT_PUBLIC_API_PATHS 接管
 
 # REST Framework 设置
 REST_FRAMEWORK = {
@@ -511,8 +517,9 @@ SPECTACULAR_SETTINGS = {
             'description': '请输入 "Bearer {token}" 格式的JWT令牌'
         }
     },
-    # 只使用APIJWTAuthentication，避免重复的Bearer组件
+    # 排除session和basic认证，只保留统一的JWT认证方案
     'AUTHENTICATION_WHITELIST': [
+        'common.authentication.jwt_auth.JWTAuthentication',
         'common.authentication.api_auth.APIJWTAuthentication',
     ],
     # 添加JWT认证映射
@@ -530,12 +537,6 @@ SPECTACULAR_SETTINGS = {
         'common.schema.spectacular_extensions.JWTAuthenticationScheme',
         'common.schema.spectacular_extensions.APIJWTAuthenticationScheme',
     ],
-    # 排除session和basic认证
-    'AUTHENTICATION_WHITELIST': [
-        'common.authentication.jwt_auth.JWTAuthentication',
-        'common.authentication.api_auth.APIJWTAuthentication',
-    ],
-    
     # 解决枚举命名冲突
     'ENUM_NAME_OVERRIDES': {
         # 使用空字典来忽略这个设置，我们将在模型或schema中直接添加装饰器来处理
@@ -949,4 +950,17 @@ MINIMAX_API_URL = os.getenv('MINIMAX_API_URL', 'https://api.minimaxi.com/v1/t2a_
 MINIMAX_MODEL = os.getenv('MINIMAX_MODEL', 'speech-2.8-hd')
 MINIMAX_DEFAULT_VOICE_POETRY = os.getenv('MINIMAX_DEFAULT_VOICE_POETRY', 'Chinese (Mandarin)_Lyrical_Voice')
 MINIMAX_DEFAULT_VOICE_MENGXUE = os.getenv('MINIMAX_DEFAULT_VOICE_MENGXUE', 'Chinese (Mandarin)_Gentleman')
+
+# MySQL 8 不物理创建带 condition= 的 UniqueConstraint / Index，以下 7 个模型的条件约束
+# 在 SQLite 单测中直接物理生效、在 MySQL 生产环境由应用层显式校验兜底（后续可演进为生成列唯一索引）：
+#   - check_system.CheckRecord
+#   - interactions.ArticleLike, interactions.MemberFollow, interactions.MemberLike
+#   - licenses.LicenseAssignment
+#   - points.TenantUserTypeTag
+#   - tenants.Tenant
+#   - users.Member
+SILENCED_SYSTEM_CHECKS = [
+    'models.W036',
+    'models.W037',
+]
 

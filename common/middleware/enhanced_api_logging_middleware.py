@@ -53,12 +53,15 @@ def _is_moyun_body_skipped(path: str) -> bool:
     return bool(_MOYUN_BODY_SKIP_RE.match(path))
 
 
+_REDACTED_PLACEHOLDER = "******"
+
+
 def _redact_moyun_payload(path: str, payload):
     if not any(path.startswith(prefix) for prefix in _MOYUN_REDACT_PATHS):
         return payload
     if isinstance(payload, dict):
         return {
-            k: ("[redacted]" if str(k).lower() in _MOYUN_REDACT_KEYS else _redact_moyun_payload(path, v))
+            k: (_REDACTED_PLACEHOLDER if str(k).lower() in _MOYUN_REDACT_KEYS else _redact_moyun_payload(path, v))
             for k, v in payload.items()
         }
     if isinstance(payload, list):
@@ -89,6 +92,10 @@ def _do_save_log_entry(log_data, close_connection=True):
         from common.models import APILog
 
         sanitized_path = log_data.get('request_path') or ''
+        pre_sanitized = bool(log_data.get('_pre_sanitized'))
+        req_body = log_data.get('request_body') if pre_sanitized else _redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('request_body')))
+        query_params = log_data.get('query_params') if pre_sanitized else _redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('query_params')))
+        resp_body = log_data.get('response_body') if pre_sanitized else _redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('response_body')))
         log_entry = APILog(
             user_id=None if log_data.get('is_member') else log_data.get('user_id'),
             tenant_id=log_data.get('tenant_id'),
@@ -100,9 +107,9 @@ def _do_save_log_entry(log_data, close_connection=True):
             response_time=log_data.get('response_time', 0),
             ip_address=log_data.get('ip_address', '127.0.0.1'),
             user_agent=log_data.get('user_agent'),
-            request_body=_redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('request_body'))),
-            query_params=_redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('query_params'))),
-            response_body=_redact_moyun_payload(sanitized_path, mask_sensitive_data(log_data.get('response_body'))),
+            request_body=req_body,
+            query_params=query_params,
+            response_body=resp_body,
             error_message=log_data.get('error_message')
         )
         if not close_connection and connection.in_atomic_block:
@@ -362,16 +369,17 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
         request.api_log_start_time = time.time()
         request.api_log_start_datetime = datetime.now()
         
-        # 记录请求信息
+        # 记录请求信息（预脱敏一次，避免落库阶段重复递归脱敏）
         request.api_log_data = {
             'request_method': request.method,
             'request_path': sanitized_path,
-            'query_params': mask_sensitive_data(dict(request.GET.items())),
+            'query_params': _redact_moyun_payload(sanitized_path, mask_sensitive_data(dict(request.GET.items()))),
             'request_body': self._get_request_body(request),
             'ip_address': self._get_client_ip(request),
             'user_agent': request.META.get('HTTP_USER_AGENT', ''),
             'view_info': self._get_view_info(request),
             'timestamp': request.api_log_start_datetime.isoformat(),
+            '_pre_sanitized': True,
         }
         
         # 记录用户信息
@@ -410,8 +418,8 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
         error_message = None
         
         sanitized_path = getattr(request, '_api_log_sanitized_path', sanitize_moyun_path(request.path))
+        response_body = self._get_response_body(response, sanitized_path)
         if status_type == 'error':
-            response_body = self._get_response_body(response, sanitized_path)
             if isinstance(response_body, dict):
                 error_message = response_body.get('message') or response_body.get('detail')
         
@@ -431,7 +439,7 @@ class EnhancedAPILoggingMiddleware(MiddlewareMixin):
             'status_type': status_type,
             'response_time': response_time,
             'error_message': error_message,
-            'response_body': self._get_response_body(response, sanitized_path),
+            'response_body': response_body,
         }
         
         # 异步记录日志到数据库

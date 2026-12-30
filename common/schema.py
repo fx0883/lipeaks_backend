@@ -56,7 +56,7 @@ common_error_responses = {
                 name="资源不存在示例",
                 value={
                     "success": False,
-                    "code": 4004,
+                    "code": 4040,
                     "message": "请求的资源不存在",
                     "data": None
                 }
