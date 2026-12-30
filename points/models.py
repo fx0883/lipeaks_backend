@@ -346,6 +346,10 @@ class TenantUserPoints(models.Model):
     CATEGORY_CHOICES = [
         ('login', '登录奖励'),
         ('checkin', '每日签到'),
+        ('recheckin', '补签扣除/奖励'),
+        ('behavior', '行为积分'),
+        ('achievement', '成就奖励'),
+        ('redeem', '积分兑换'),
         ('license', '许可证相关'),
         ('referral', '推荐奖励'),
         ('payment', '支付奖励'),
@@ -401,6 +405,33 @@ class TenantUserPoints(models.Model):
         related_name='points_records',
         verbose_name=_("关联应用积分账户")
     )
+    idempotency_key = models.CharField(_("幂等键"), max_length=128, null=True, blank=True)
+    rule = models.ForeignKey(
+        'AppPointsRule',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='points_records',
+        verbose_name=_("关联行为积分规则")
+    )
+    achievement = models.ForeignKey(
+        'AppAchievementDefinition',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='points_records',
+        verbose_name=_("关联成就定义")
+    )
+    event_log = models.ForeignKey(
+        'PointsBehaviorEvent',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='points_records',
+        verbose_name=_("关联行为事件")
+    )
+    source_biz_id = models.CharField(_("来源业务ID"), max_length=128, blank=True, default='')
+    balance_scope = models.CharField(_("余额作用域"), max_length=24, default='app_available')
     
     # 积分类型分类
     point_type = models.CharField(_("积分类型"), max_length=10, choices=POINT_TYPE_CHOICES)
@@ -466,6 +497,10 @@ class TenantUserPoints(models.Model):
                 condition=models.Q(tenant_multiplier__gt=0),
                 name='valid_tenant_multiplier'
             ),
+            models.UniqueConstraint(
+                fields=['tenant', 'member', 'idempotency_key'],
+                name='uniq_points_tenant_member_idem'
+            ),
         ]
         indexes = [
             models.Index(
@@ -481,14 +516,16 @@ class TenantUserPoints(models.Model):
                 name='idx_tenant_user_points_type'
             ),
             models.Index(
-                fields=['tenant', 'expires_at'], 
-                name='tup_expires',
-                condition=models.Q(expires_at__isnull=False, status='active')
+                fields=['tenant', 'expires_at', 'status'],
+                name='tup_expires'
             ),
             models.Index(
-                fields=['tenant', 'source_type', 'source_id'], 
-                name='idx_tenant_user_points_source',
-                condition=models.Q(source_id__isnull=False)
+                fields=['tenant', 'source_type', 'source_id'],
+                name='idx_tenant_user_points_source'
+            ),
+            models.Index(
+                fields=['application', 'member', 'created_at'],
+                name='idx_tup_app_member_time'
             ),
         ]
     
@@ -668,8 +705,27 @@ class UserTypeTag(models.Model):
         ('custom', '自定义'),
     ]
     
+    # 应用隔离作用域（tenant=None & application=None 表示全局预置模板）
+    tenant = models.ForeignKey(
+        'tenants.Tenant',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='user_type_tags',
+        verbose_name=_("关联租户")
+    )
+    application = models.ForeignKey(
+        'applications.Application',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='user_type_tags',
+        verbose_name=_("关联应用")
+    )
+    scope_key = models.CharField(_("作用域键"), max_length=64, default='global', db_index=True)
+
     tag_name = models.CharField(_("标签名称"), max_length=50)
-    tag_code = models.CharField(_("标签代码"), max_length=20, unique=True)
+    tag_code = models.CharField(_("标签代码"), max_length=40)
     tag_type = models.CharField(_("标签类型"), max_length=20, choices=TAG_TYPE_CHOICES)
     
     # 标签显示
@@ -677,9 +733,25 @@ class UserTypeTag(models.Model):
     tag_icon = models.CharField(_("标签图标"), max_length=100, blank=True)
     tag_description = models.TextField(_("标签描述"), blank=True)
     
-    # 权限配置
+    # 权限配置（旧版租户级兼容 + 新版应用级结构化能力授权）
     permission_modifiers = models.JSONField(_("权限修改器"), default=dict, blank=True)
     quota_modifiers = models.JSONField(_("配额修改器"), default=dict, blank=True)
+    feature_grants_json = models.JSONField(
+        _("应用能力授权列表"),
+        default=list,
+        blank=True,
+        help_text=_(
+            "格式: [{'feature_code':'...', 'is_enabled': true, 'quota_limit': -1, "
+            "'quota_period': 'daily', 'quota_multiplier': 2.0, 'params_json': {}}]"
+        )
+    )
+    points_multiplier = models.DecimalField(
+        _("VIP积分倍率"),
+        max_digits=4,
+        decimal_places=2,
+        default=Decimal('1.00'),
+        validators=[MinValueValidator(Decimal('0.01'))]
+    )
     
     # 价格配置 (用于付费标签如VIP)
     price_config = models.JSONField(_("价格配置"), default=dict, blank=True)
@@ -705,13 +777,34 @@ class UserTypeTag(models.Model):
         verbose_name = _('用户标签定义')
         verbose_name_plural = _('用户标签定义')
         ordering = ['-tag_level', 'tag_name']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['scope_key', 'tag_code'],
+                name='uniq_user_type_tag_scope_code'
+            ),
+        ]
         indexes = [
             models.Index(fields=['tag_type', 'is_active'], name='idx_user_type_tag_type_active'),
             models.Index(fields=['is_active', 'is_assignable'], name='idx_user_type_tag_assignable'),
+            models.Index(fields=['tenant', 'application', 'is_active'], name='idx_utt_tenant_app_act'),
         ]
     
+    def compute_scope_key(self) -> str:
+        if self.tenant_id and self.application_id:
+            return f"t{self.tenant_id}:a{self.application_id}"
+        if self.tenant_id:
+            return f"t{self.tenant_id}"
+        return "global"
+
+    def save(self, *args, **kwargs):
+        if self.application_id and not self.tenant_id:
+            self.tenant_id = self.application.tenant_id
+        self.scope_key = self.compute_scope_key()
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"{self.tag_name} ({self.tag_code})"
+        prefix = f"[{self.scope_key}] " if self.scope_key != 'global' else ""
+        return f"{prefix}{self.tag_name} ({self.tag_code})"
     
     def get_permission_value(self, permission_key, default=None):
         """
@@ -801,6 +894,23 @@ class TenantUserTypeTag(models.Model):
         on_delete=models.CASCADE, 
         verbose_name=_("成员")  # 冗余字段
     )
+    application = models.ForeignKey(
+        'applications.Application',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='member_vip_tags',
+        verbose_name=_("关联应用")
+    )
+    app_account = models.ForeignKey(
+        'AppUserPointsAccount',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='vip_tags',
+        verbose_name=_("关联应用积分账户")
+    )
+    scope_key = models.CharField(_("作用域键"), max_length=32, default='tenant')
     
     # 授予信息
     granted_at = models.DateTimeField(_("授予时间"), auto_now_add=True)
@@ -847,11 +957,6 @@ class TenantUserTypeTag(models.Model):
         verbose_name = _('租户用户标签关联')
         verbose_name_plural = _('租户用户标签关联')
         constraints = [
-            models.UniqueConstraint(
-                fields=['tenant', 'member', 'tag'],
-                condition=models.Q(is_active=True),
-                name='unique_active_tenant_member_tag'
-            ),
             models.CheckConstraint(
                 condition=models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=models.F('granted_at')),
                 name='valid_expiry'
@@ -875,19 +980,20 @@ class TenantUserTypeTag(models.Model):
                 name='tutt_tenant_member'
             ),
             models.Index(
-                fields=['tenant', 'expires_at'], 
-                name='tutt_expires',
-                condition=models.Q(expires_at__isnull=False, is_active=True)
+                fields=['tenant', 'application', 'member', 'is_active'],
+                name='tutt_tenant_app_member'
             ),
             models.Index(
-                fields=['payment_id'], 
-                name='tutt_payment',
-                condition=models.Q(payment_id__isnull=False)
+                fields=['tenant', 'expires_at', 'is_active'],
+                name='tutt_expires'
+            ),
+            models.Index(
+                fields=['payment_id'],
+                name='tutt_payment'
             ),
             models.Index(
                 fields=['tenant', 'auto_renewal', 'expires_at'],
-                name='tutt_renewal',
-                condition=models.Q(auto_renewal=True, is_active=True)
+                name='tutt_renewal'
             ),
         ]
     
@@ -899,14 +1005,15 @@ class TenantUserTypeTag(models.Model):
         return f"{member_name}@{tenant_name} - {tag_name} ({status_str})"
     
     def save(self, *args, **kwargs):
-        """重写保存方法，添加业务逻辑"""
+        """重写保存方法，维护应用作用域键与业务逻辑"""
         is_new = self.pk is None
+        self.scope_key = f"app:{self.application_id}" if self.application_id else "tenant"
         
         # 新建时记录日志
         if is_new:
             logger.info(
                 f"授予标签: {self.member.username}@{self.tenant.name} "
-                f"获得 {self.tag.tag_name} 标签 ({self.grant_method})"
+                f"[{self.scope_key}] 获得 {self.tag.tag_name} 标签 ({self.grant_method})"
             )
         
         super().save(*args, **kwargs)
@@ -1092,9 +1199,19 @@ class ApplicationUserLevel(models.Model):
     
     permissions = models.JSONField(_("功能权限配置"), default=dict, blank=True)
     quota_config = models.JSONField(_("配额配置"), default=dict, blank=True)
+    points_multiplier = models.DecimalField(
+        _("等级积分倍率"),
+        max_digits=4,
+        decimal_places=2,
+        default=Decimal('1.00'),
+        validators=[MinValueValidator(Decimal('0.01'))]
+    )
+    badge_config = models.JSONField(_("徽章展示配置"), default=dict, blank=True)
+    allow_auto_downgrade = models.BooleanField(_("允许从此等级自动降级"), default=False)
     
     is_active = models.BooleanField(_("是否启用"), default=True)
     is_default = models.BooleanField(_("是否初始等级"), default=False)
+    default_slot = models.CharField(_("默认等级唯一槽位"), max_length=16, null=True, blank=True)
     
     created_at = models.DateTimeField(_("创建时间"), auto_now_add=True)
     updated_at = models.DateTimeField(_("更新时间"), auto_now=True)
@@ -1121,6 +1238,10 @@ class ApplicationUserLevel(models.Model):
                 condition=models.Q(max_points__isnull=True) | models.Q(max_points__gt=models.F('min_points')),
                 name='valid_app_level_max_points'
             ),
+            models.UniqueConstraint(
+                fields=['tenant', 'application', 'default_slot'],
+                name='uniq_app_level_default_slot'
+            ),
         ]
         indexes = [
             models.Index(fields=['application', 'is_active', 'level_order'], name='idx_app_lvl_active_ord'),
@@ -1133,10 +1254,13 @@ class ApplicationUserLevel(models.Model):
 
     def save(self, *args, **kwargs):
         if self.is_default:
+            self.default_slot = 'DEFAULT'
             ApplicationUserLevel.objects.filter(
                 application=self.application,
                 is_default=True
-            ).exclude(pk=self.pk).update(is_default=False)
+            ).exclude(pk=self.pk).update(is_default=False, default_slot=None)
+        else:
+            self.default_slot = None
         super().save(*args, **kwargs)
 
     def is_points_in_range(self, points):
@@ -1179,6 +1303,16 @@ class AppUserPointsAccount(models.Model):
     available_points = models.PositiveIntegerField(_("可用积分"), default=0)
     points_earned_total = models.PositiveIntegerField(_("历史获得总积分"), default=0)
     points_spent_total = models.PositiveIntegerField(_("历史消费总积分"), default=0)
+    points_expired_total = models.PositiveIntegerField(_("历史过期总积分"), default=0)
+    points_multiplier = models.DecimalField(
+        _("账户积分倍率覆盖"),
+        max_digits=4,
+        decimal_places=2,
+        default=Decimal('1.00'),
+        validators=[MinValueValidator(Decimal('0.01'))]
+    )
+    entitlement_version = models.PositiveBigIntegerField(_("权益版本号(缓存失效锚点)"), default=1)
+    level_locked_until = models.DateTimeField(_("等级锁定截止时间"), null=True, blank=True)
     
     current_level = models.ForeignKey(
         ApplicationUserLevel,
@@ -1217,6 +1351,7 @@ class AppUserPointsAccount(models.Model):
         ]
         indexes = [
             models.Index(fields=['tenant', 'application'], name='idx_app_acct_tenant_app'),
+            models.Index(fields=['tenant', 'member'], name='idx_app_acct_tenant_member'),
             models.Index(fields=['member', 'application'], name='idx_app_acct_member_app'),
             models.Index(fields=['application', 'total_points'], name='idx_app_acct_app_points'),
             models.Index(fields=['current_level'], name='idx_app_acct_lvl'),
@@ -1275,6 +1410,7 @@ class CheckinConfig(models.Model):
         related_name='checkin_configs',
         verbose_name=_("关联应用")
     )
+    scope_key = models.CharField(_("作用域键"), max_length=32, default='tenant')
     name = models.CharField(_("规则名称"), max_length=100, default="每日签到奖励")
     cycle_days = models.PositiveIntegerField(_("周期天数"), default=7)
     cycle_mode = models.CharField(
@@ -1302,14 +1438,18 @@ class CheckinConfig(models.Model):
         verbose_name_plural = _('签到规则配置')
         constraints = [
             models.UniqueConstraint(
-                fields=['tenant', 'application'],
-                name='unique_tenant_app_checkin_config'
+                fields=['tenant', 'scope_key'],
+                name='uniq_checkin_cfg_tenant_scope'
             ),
         ]
         indexes = [
             models.Index(fields=['tenant', 'application'], name='idx_checkin_cfg_tenant_app'),
             models.Index(fields=['tenant', 'is_active'], name='idx_checkin_cfg_tenant_act'),
         ]
+
+    def save(self, *args, **kwargs):
+        self.scope_key = f"app:{self.application_id}" if self.application_id else "tenant"
+        super().save(*args, **kwargs)
 
     def __str__(self):
         target = self.application.name if self.application else "租户全局"
@@ -1368,6 +1508,7 @@ class UserCheckinStreak(models.Model):
         related_name='checkin_streaks',
         verbose_name=_("关联成员")
     )
+    scope_key = models.CharField(_("作用域键"), max_length=32, default='tenant')
 
     current_streak = models.PositiveIntegerField(_("当前连续签到天数"), default=0)
     max_streak = models.PositiveIntegerField(_("历史最高连续天数"), default=0)
@@ -1383,14 +1524,18 @@ class UserCheckinStreak(models.Model):
         verbose_name_plural = _('用户签到连续状态')
         constraints = [
             models.UniqueConstraint(
-                fields=['tenant', 'application', 'member'],
-                name='unique_checkin_streak_tenant_app_member'
+                fields=['tenant', 'scope_key', 'member'],
+                name='uniq_checkin_streak_tenant_scope_member'
             ),
         ]
         indexes = [
             models.Index(fields=['tenant', 'application', 'member'], name='idx_chk_strk_tam'),
             models.Index(fields=['member', 'last_checkin_date'], name='idx_chk_strk_m_date'),
         ]
+
+    def save(self, *args, **kwargs):
+        self.scope_key = f"app:{self.application_id}" if self.application_id else "tenant"
+        super().save(*args, **kwargs)
 
     def __str__(self):
         target = self.application.name if self.application else "全局"
@@ -1421,6 +1566,7 @@ class UserCheckinRecord(models.Model):
         related_name='checkin_records',
         verbose_name=_("关联成员")
     )
+    scope_key = models.CharField(_("作用域键"), max_length=32, default='tenant')
 
     checkin_date = models.DateField(_("签到归属日期"), db_index=True)
     streak_day = models.PositiveIntegerField(_("连续签到序号(第N天)"))
@@ -1437,8 +1583,8 @@ class UserCheckinRecord(models.Model):
         ordering = ['-checkin_date', '-created_at']
         constraints = [
             models.UniqueConstraint(
-                fields=['tenant', 'application', 'member', 'checkin_date'],
-                name='unique_checkin_tam_date'
+                fields=['tenant', 'scope_key', 'member', 'checkin_date'],
+                name='uniq_checkin_rec_tenant_scope_member_date'
             ),
         ]
         indexes = [
@@ -1446,8 +1592,27 @@ class UserCheckinRecord(models.Model):
             models.Index(fields=['member', 'checkin_date'], name='idx_chk_rec_m_date'),
         ]
 
+    def save(self, *args, **kwargs):
+        self.scope_key = f"app:{self.application_id}" if self.application_id else "tenant"
+        super().save(*args, **kwargs)
+
     def __str__(self):
         target = self.application.name if self.application else "全局"
         return f"{self.member.username}@{target} 于 {self.checkin_date} 签到第{self.streak_day}天 (+{self.reward_points}分)"
+
+
+# Re-export the 10 new multi-app growth / entitlement / achievement / rule / event models
+from .growth_models import (  # noqa: E402,F401
+    AppGrowthConfig,
+    AppFeatureDefinition,
+    AppLevelEntitlement,
+    AppAchievementDefinition,
+    AppPointsRule,
+    MemberAppAchievement,
+    MemberAppEntitlementGrant,
+    MemberAppQuotaUsage,
+    MemberAppResourceAccess,
+    PointsBehaviorEvent,
+)
 
 

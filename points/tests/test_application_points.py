@@ -1,7 +1,7 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 from tenants.models import Tenant
-from users.models import Member
+from users.models import Member, User
 from applications.models import Application
 from points.models import (
     TenantUserProfile,
@@ -20,6 +20,14 @@ class ApplicationPointsTests(TestCase):
             code="app_alpha",
             status="active"
         )
+        self.admin = User.objects.create_user(
+            username="app_points_admin",
+            email="app_pts_admin@example.com",
+            password="Password123!",
+            tenant=self.tenant,
+            is_admin=True,
+            admin_type="tenant_owner",
+        )
         self.member = Member.objects.create_user(
             username="app_points_user",
             email="app_pts@example.com",
@@ -33,7 +41,7 @@ class ApplicationPointsTests(TestCase):
             available_points=0
         )
         self.client = APIClient()
-        self.client.force_authenticate(user=self.member)
+        self.client.force_authenticate(user=self.admin)
         self.client.credentials(HTTP_X_TENANT_ID=str(self.tenant.id), HTTP_HOST='localhost')
 
     def test_application_level_and_account_upgrade(self):
@@ -72,6 +80,17 @@ class ApplicationPointsTests(TestCase):
             current_level=lvl1
         )
         self.assertEqual(account.current_level, lvl1)
+
+        # 2b. 安全校验：普通成员不可调账（403）
+        member_client = APIClient()
+        member_client.force_authenticate(user=self.member)
+        member_client.credentials(HTTP_X_TENANT_ID=str(self.tenant.id), HTTP_HOST='localhost')
+        forbidden_res = member_client.post(f"/api/v1/points/app-accounts/{account.id}/adjust/", {
+            "points": 9999,
+            "reason": "非法自调",
+            "category": "community"
+        })
+        self.assertEqual(forbidden_res.status_code, 403)
 
         # 3. 调账接口测试 (+450分 -> 550分，应升级到 GOLD)
         res = self.client.post(f"/api/v1/points/app-accounts/{account.id}/adjust/", {

@@ -1,0 +1,39 @@
+{
+  "blueprint_code": "creative_tool_v1",
+  "name": "创意涂色与工具体系",
+  "description": "适用于填色花园、绘图与素材生成类应用：按等级与VIP解锁高级画笔、高清导出与每日模板配额。",
+  "timezone": "Asia/Shanghai",
+  "level_calc_mode": "total_points",
+  "features": [
+    {"feature_code": "daily_template_unlock", "feature_name": "每日新模板解锁", "category": "content", "feature_type": "quota", "default_enabled": true, "default_quota_limit": 2, "default_quota_period": "daily"},
+    {"feature_code": "hd_export", "feature_name": "高清无水印导出", "category": "media", "feature_type": "boolean", "default_enabled": false, "default_quota_period": "none"},
+    {"feature_code": "pro_brush_pack", "feature_name": "高级渐变画笔", "category": "capability", "feature_type": "boolean", "default_enabled": false, "default_quota_period": "none"}
+  ],
+  "levels": [
+    {"level_code": "BRONZE", "level_name": "青铜画师", "level_order": 1, "min_points": 0, "max_points": 199, "level_color": "#CD7F32", "points_multiplier": "1.00", "is_default": true},
+    {"level_code": "SILVER", "level_name": "白银画匠", "level_order": 2, "min_points": 200, "max_points": 799, "level_color": "#94A3B8", "points_multiplier": "1.20", "is_default": false},
+    {"level_code": "GOLD", "level_name": "黄金画宗", "level_order": 3, "min_points": 800, "max_points": null, "level_color": "#F59E0B", "points_multiplier": "1.50", "is_default": false}
+  ],
+  "level_entitlements": [
+    {"level_code": "BRONZE", "feature_code": "daily_template_unlock", "is_enabled": true, "quota_limit": 2, "quota_period": "daily"},
+    {"level_code": "BRONZE", "feature_code": "hd_export", "is_enabled": false},
+    {"level_code": "BRONZE", "feature_code": "pro_brush_pack", "is_enabled": false},
+    {"level_code": "SILVER", "feature_code": "daily_template_unlock", "is_enabled": true, "quota_limit": 8, "quota_period": "daily"},
+    {"level_code": "SILVER", "feature_code": "hd_export", "is_enabled": true},
+    {"level_code": "SILVER", "feature_code": "pro_brush_pack", "is_enabled": false},
+    {"level_code": "GOLD", "feature_code": "daily_template_unlock", "is_enabled": true, "quota_limit": -1, "quota_period": "daily"},
+    {"level_code": "GOLD", "feature_code": "hd_export", "is_enabled": true},
+    {"level_code": "GOLD", "feature_code": "pro_brush_pack", "is_enabled": true}
+  ],
+  "points_rules": [
+    {"rule_code": "ARTWORK_SAVE", "name": "完成一幅作品", "event_type": "artwork_completed", "points_delta": 20, "max_times_per_day": 5, "daily_points_cap": 100}
+  ],
+  "achievements": [
+    {"code": "FIRST_ART", "name": "初试画笔", "description": "完成第一幅填色作品", "category": "creation", "rule_type": "event_count", "trigger_event_type": "artwork_completed", "target_value": 1, "reward_points": 30},
+    {"code": "ART_MASTER_10", "name": "十幅佳作", "description": "累计完成10幅作品", "category": "mastery", "rule_type": "event_count", "trigger_event_type": "artwork_completed", "target_value": 10, "reward_points": 120, "entitlement_grants_json": [{"feature_code": "pro_brush_pack", "grant_mode": "enable", "duration_days": 7}]}
+  ],
+  "vip_tags": [
+    {"tag_code": "CREATOR_VIP", "tag_name": "创作会员", "tag_type": "vip", "tag_color": "#EC4899", "tag_level": 10, "default_duration_days": 30, "requires_payment": true, "points_multiplier": "1.50", "feature_grants_json": [{"feature_code": "daily_template_unlock", "is_enabled": true, "quota_limit": -1, "quota_period": "daily"}, {"feature_code": "hd_export", "is_enabled": true}, {"feature_code": "pro_brush_pack", "is_enabled": true}]}
+  ],
+  "checkin_config": {"name": "每日创作打卡", "cycle_days": 7, "cycle_mode": "repeat", "allow_recheckin": true, "recheckin_cost": 40}
+}

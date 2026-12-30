@@ -1,0 +1,38 @@
+{
+  "blueprint_code": "saas_license_v1",
+  "name": "效率工具与SaaS授权体系",
+  "description": "适用于 Video Compressor、Proxyman 等工具软件：控制每日批处理次数、API额度与Pro高级功能。",
+  "timezone": "UTC",
+  "level_calc_mode": "total_points",
+  "features": [
+    {"feature_code": "daily_batch_jobs", "feature_name": "每日批处理任务", "category": "quota", "feature_type": "quota", "default_enabled": true, "default_quota_limit": 5, "default_quota_period": "daily"},
+    {"feature_code": "lossless_preset", "feature_name": "无损高级预设", "category": "capability", "feature_type": "boolean", "default_enabled": false, "default_quota_period": "none"},
+    {"feature_code": "api_access", "feature_name": "API自动化调用", "category": "api", "feature_type": "quota", "default_enabled": false, "default_quota_limit": 0, "default_quota_period": "daily"}
+  ],
+  "levels": [
+    {"level_code": "FREE", "level_name": "标准用户", "level_order": 1, "min_points": 0, "max_points": 299, "level_color": "#64748B", "points_multiplier": "1.00", "is_default": true},
+    {"level_code": "PRO", "level_name": "进阶达人", "level_order": 2, "min_points": 300, "max_points": 999, "level_color": "#2563EB", "points_multiplier": "1.20", "is_default": false},
+    {"level_code": "EXPERT", "level_name": "极客专家", "level_order": 3, "min_points": 1000, "max_points": null, "level_color": "#7C3AED", "points_multiplier": "1.50", "is_default": false}
+  ],
+  "level_entitlements": [
+    {"level_code": "FREE", "feature_code": "daily_batch_jobs", "is_enabled": true, "quota_limit": 5, "quota_period": "daily"},
+    {"level_code": "FREE", "feature_code": "lossless_preset", "is_enabled": false},
+    {"level_code": "FREE", "feature_code": "api_access", "is_enabled": false, "quota_limit": 0, "quota_period": "daily"},
+    {"level_code": "PRO", "feature_code": "daily_batch_jobs", "is_enabled": true, "quota_limit": 30, "quota_period": "daily"},
+    {"level_code": "PRO", "feature_code": "lossless_preset", "is_enabled": true},
+    {"level_code": "PRO", "feature_code": "api_access", "is_enabled": true, "quota_limit": 100, "quota_period": "daily"},
+    {"level_code": "EXPERT", "feature_code": "daily_batch_jobs", "is_enabled": true, "quota_limit": -1, "quota_period": "daily"},
+    {"level_code": "EXPERT", "feature_code": "lossless_preset", "is_enabled": true},
+    {"level_code": "EXPERT", "feature_code": "api_access", "is_enabled": true, "quota_limit": -1, "quota_period": "daily"}
+  ],
+  "points_rules": [
+    {"rule_code": "JOB_RUN", "name": "完成批处理任务", "event_type": "batch_job_done", "points_delta": 10, "max_times_per_day": 5, "daily_points_cap": 50}
+  ],
+  "achievements": [
+    {"code": "POWER_USER", "name": "效率先锋", "description": "累计达到 300 积分", "category": "mastery", "rule_type": "total_points", "target_value": 300, "reward_points": 50}
+  ],
+  "vip_tags": [
+    {"tag_code": "PRO_VIP", "tag_name": "Pro 订阅会员", "tag_type": "vip", "tag_color": "#2563EB", "tag_level": 10, "default_duration_days": 30, "requires_payment": true, "points_multiplier": "2.00", "feature_grants_json": [{"feature_code": "daily_batch_jobs", "is_enabled": true, "quota_limit": -1, "quota_period": "daily"}, {"feature_code": "lossless_preset", "is_enabled": true}, {"feature_code": "api_access", "is_enabled": true, "quota_limit": -1, "quota_period": "daily"}]}
+  ],
+  "checkin_config": {"name": "每日启动奖励", "cycle_days": 7, "cycle_mode": "repeat", "allow_recheckin": false, "recheckin_cost": 0}
+}

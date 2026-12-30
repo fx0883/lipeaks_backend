@@ -49,26 +49,24 @@ class BusinessException(APIException):
     # 默认错误消息
     default_detail = 'Business operation failed'
     
-    def __init__(self, detail=None, code=None, **extra):
+    def __init__(self, detail=None, code=None, response_data=None, **extra):
         """
         初始化业务异常
         
         Args:
             detail (str, optional): 错误详情消息。如果不提供，使用default_detail
             code (str, optional): 错误代码（DRF兼容参数，通常不使用）
+            response_data (Any, optional): 返回给客户端的附加结构化数据
             **extra: 额外的上下文信息，用于调试和日志记录
-        
-        Examples:
-            >>> raise TenantNotFoundException(
-            ...     detail='租户ID 123 不存在',
-            ...     tenant_id=123,
-            ...     requested_by='user_456'
-            ... )
         """
         # 如果传入了error_code参数，使用它（支持通用类使用方式）
         if 'error_code' in extra:
             self.error_code = extra.pop('error_code')
         
+        if response_data is not None:
+            self.response_data = response_data
+        elif not hasattr(self, 'response_data'):
+            self.response_data = None
         # 保存额外的上下文信息
         self.extra = extra
         

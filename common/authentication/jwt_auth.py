@@ -96,6 +96,13 @@ class JWTAuthentication(authentication.BaseAuthentication):
             
             if model_type == 'member' and Member:
                 user = Member.objects.select_related('tenant').get(pk=user_id, is_active=True, is_deleted=False)
+                if getattr(user, 'parent_id', None) is not None:
+                    logger.warning(f"子账号尝试认证: {user_id}")
+                    raise exceptions.AuthenticationFailed('Sub-accounts are not allowed to log in')
+                tenant = getattr(user, 'tenant', None)
+                if not tenant or getattr(tenant, 'is_deleted', False) or getattr(tenant, 'status', None) != 'active':
+                    logger.warning(f"拒绝已停用租户成员认证: {user_id}")
+                    raise exceptions.AuthenticationFailed('Your tenant has been disabled or deleted')
             else:
                 user = User.objects.select_related('tenant').get(pk=user_id, is_active=True, is_deleted=False)
                 
@@ -287,6 +294,13 @@ def refresh_jwt_token(refresh_token):
             
             if model_type == 'member' and Member:
                 user = Member.objects.select_related('tenant').get(pk=user_id, is_active=True, is_deleted=False)
+                if getattr(user, 'parent_id', None) is not None:
+                    logger.warning(f"拒绝子账号成员刷新令牌: {user_id}")
+                    raise exceptions.ValidationError('Sub-account cannot refresh token')
+                tenant = getattr(user, 'tenant', None)
+                if not tenant or getattr(tenant, 'is_deleted', False) or getattr(tenant, 'status', None) != 'active':
+                    logger.warning(f"拒绝已停用租户成员刷新令牌: {user_id}")
+                    raise exceptions.ValidationError('Tenant is inactive or deleted')
             else:
                 user = User.objects.select_related('tenant').get(pk=user_id, is_active=True, is_deleted=False)
                 

@@ -50,12 +50,7 @@ class APICacheMiddleware(MiddlewareMixin):
         '/api/v1/licenses/verify/',
         '/api/v1/licenses/activate/',
         '/api/v1/licenses/status/',
-        '/api/v1/points/checkin/',
-        '/api/v1/points/checkin-streaks/',
-        '/api/v1/points/checkin-records/',
-        '/api/v1/points/checkin-configs/',
-        '/api/v1/points/app-accounts/',
-        '/api/v1/points/profiles/',
+        '/api/v1/points/',
         '/api/v1/we-rss/images/proxy/',
     )
 
@@ -144,6 +139,7 @@ class APICacheMiddleware(MiddlewareMixin):
     def _build_cache_key(self, request) -> str:
         """构建具备四重安全隔离的缓存 Key"""
         tenant_id = self._get_tenant_id(request)
+        app_id = (request.META.get('HTTP_X_APPLICATION_ID') or '').strip()
         user_scope = self._get_user_scope(request)
         normalized_path = request.path.rstrip('/')
 
@@ -154,7 +150,8 @@ class APICacheMiddleware(MiddlewareMixin):
         query_str = json.dumps(query_items, sort_keys=True, separators=(',', ':'))
         query_hash = hashlib.sha256(query_str.encode('utf-8')).hexdigest()[:16]
 
-        return f"api_cache:{tenant_id}:{user_scope}:{normalized_path}:{query_hash}"
+        base_key = f"api_cache:{tenant_id}:{user_scope}:{normalized_path}:{query_hash}"
+        return f"{base_key}:a_{app_id}" if app_id else base_key
 
     def process_request(self, request):
         """请求阶段：尝试从 Redis 读取缓存并命中返回"""
@@ -209,12 +206,17 @@ class APICacheMiddleware(MiddlewareMixin):
             response['X-Cache'] = 'MISS'
             response['X-Cache-Key'] = cache_key
 
-            # 只缓存 HTTP 200、非流式传输、且 Content-Type 为 JSON 的安全响应
+            # 只缓存 HTTP 200、非流式传输、Content-Type 为 JSON、且未声明禁止公共/私密缓存的安全响应
             content_type = response.get('Content-Type', '')
+            resp_cc = (response.get('Cache-Control') or '').lower()
+            cache_disallowed = any(
+                token in resp_cc for token in ('no-store', 'private', 'no-cache', 'max-age=0')
+            )
             if (
                 response.status_code == 200
                 and not getattr(response, 'streaming', False)
                 and 'application/json' in content_type
+                and not cache_disallowed
             ):
                 try:
                     payload = {

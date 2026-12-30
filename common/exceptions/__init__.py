@@ -49,6 +49,11 @@ from .points import (
     PointsException,
     PointsInsufficientException,
     PointsExpiredException,
+    EntitlementLockedException,
+    QuotaExceededException,
+    LoginRequiredForEntitlementException,
+    AccountGrowthSuspendedException,
+    VipTagException,
 )
 
 # CMS模块异常
@@ -110,6 +115,11 @@ __all__ = [
     'PointsException',
     'PointsInsufficientException',
     'PointsExpiredException',
+    'EntitlementLockedException',
+    'QuotaExceededException',
+    'LoginRequiredForEntitlementException',
+    'AccountGrowthSuspendedException',
+    'VipTagException',
     
     # CMS模块异常
     'CMSException',

@@ -590,6 +590,218 @@ class VipExpirationService:
             'payment_currency': payment_info.get('currency', 'CNY')
         }
 
+    @classmethod
+    @transaction.atomic
+    def grant_for_member(
+        cls,
+        member,
+        tenant,
+        tag: UserTypeTag,
+        duration_days: Optional[int] = None,
+        grant_method: str = 'manual',
+        reason: str = '',
+        operator_id: Optional[int] = None,
+        payment_info: Optional[Dict[str, Any]] = None,
+    ) -> TenantUserTypeTag:
+        profile, _ = TenantUserProfile.objects.get_or_create(
+            tenant=tenant, member=member, defaults={'is_points_enabled': True}
+        )
+        return cls().grant_vip_tag(
+            tenant_user_profile=profile,
+            tag=tag,
+            duration_days=duration_days,
+            grant_method=grant_method,
+            reason=reason,
+            operator_id=operator_id,
+            payment_info=payment_info,
+        )
+
+    @classmethod
+    @transaction.atomic
+    def renew_vip_tag(
+        cls,
+        member,
+        tenant,
+        tag: UserTypeTag,
+        duration_days: int,
+        renewal_method: str = 'manual',
+        reason: str = '',
+        operator_id: Optional[int] = None,
+        payment_info: Optional[Dict[str, Any]] = None,
+    ) -> TenantUserTypeTag:
+        if duration_days <= 0:
+            raise ValidationError("续期天数必须大于0")
+        assignment = TenantUserTypeTag.objects.select_for_update().filter(
+            tenant=tenant, member=member, tag=tag, is_active=True
+        ).first()
+        if not assignment:
+            raise ValidationError("未找到有效VIP标签记录")
+        base_time = assignment.expires_at if (assignment.expires_at and assignment.expires_at > timezone.now()) else timezone.now()
+        assignment.expires_at = base_time + timedelta(days=duration_days)
+        assignment.extended_days = (assignment.extended_days or 0) + duration_days
+        assignment.renewal_count = (assignment.renewal_count or 0) + 1
+        assignment.status = 'active'
+        if payment_info and payment_info.get('payment_id'):
+            assignment.payment_id = payment_info['payment_id']
+        if reason:
+            assignment.notes = f"{assignment.notes}\n[续期:{renewal_method}] {reason}".strip()
+        assignment.save()
+        return assignment
+
+    @classmethod
+    @transaction.atomic
+    def revoke_vip_tag(
+        cls,
+        member,
+        tenant,
+        tag: UserTypeTag,
+        reason: str = '管理员撤销',
+        operator_id: Optional[int] = None,
+    ) -> TenantUserTypeTag:
+        assignment = TenantUserTypeTag.objects.select_for_update().filter(
+            tenant=tenant, member=member, tag=tag, is_active=True
+        ).first()
+        if not assignment:
+            raise ValidationError("未找到有效VIP标签记录")
+        assignment.is_active = False
+        assignment.status = 'cancelled'
+        assignment.notes = f"{assignment.notes}\n[撤销:{operator_id}] {reason}".strip()
+        assignment.save(update_fields=['is_active', 'status', 'notes', 'updated_at'])
+        return assignment
+
+    @classmethod
+    @transaction.atomic
+    def grant_app_vip_tag(
+        cls,
+        *,
+        tenant,
+        application,
+        member,
+        tag: UserTypeTag,
+        duration_days: Optional[int] = None,
+        grant_method: str = 'manual',
+        reason: str = '',
+        operator_id: Optional[int] = None,
+        payment_info: Optional[Dict[str, Any]] = None,
+    ) -> TenantUserTypeTag:
+        """
+        Grant an application-scoped VIP / identity tag under Account Root Lock.
+        Bumps `account.entitlement_version` so entitlements refresh immediately.
+        """
+        from common.exceptions import VipTagException
+        from points.services.app_points_ledger import AppPointsLedgerService
+        from points.services.growth_clock import AppGrowthClock
+
+        if tag.application_id and int(tag.application_id) != int(application.id):
+            raise VipTagException(detail="不能将其他应用的 VIP 标签授予当前应用成员")
+        if tag.tenant_id and int(tag.tenant_id) != int(tenant.id):
+            raise VipTagException(detail="不能跨租户授予 VIP 标签")
+
+        AppPointsLedgerService.ensure_account(tenant, application, member)
+        account = AppPointsLedgerService.lock_account(tenant, application, member)
+
+        if duration_days is None:
+            duration_days = tag.default_duration_days
+        now = timezone.now()
+        expires_at = (now + timedelta(days=int(duration_days))) if duration_days else None
+
+        existing = TenantUserTypeTag.objects.filter(
+            tenant=tenant, application=application, member=member, tag=tag, is_active=True
+        ).first()
+        if existing:
+            if duration_days:
+                base = existing.expires_at if (existing.expires_at and existing.expires_at > now) else now
+                existing.expires_at = base + timedelta(days=int(duration_days))
+                existing.extended_days = (existing.extended_days or 0) + int(duration_days)
+            else:
+                existing.expires_at = None
+            existing.status = 'active'
+            existing.grant_reason = reason or existing.grant_reason
+            existing.app_account = account
+            existing.save()
+            AppGrowthClock.bump_account_entitlement_version(account)
+            return existing
+
+        pay_fields = cls()._extract_payment_info(payment_info or {})
+        assignment = TenantUserTypeTag.objects.create(
+            tenant_user_profile=account.tenant_user_profile,
+            tenant=tenant,
+            application=application,
+            app_account=account,
+            member=member,
+            tag=tag,
+            grant_method=grant_method,
+            grant_reason=reason,
+            granted_by_id=operator_id,
+            expires_at=expires_at,
+            original_duration_days=duration_days,
+            grace_period_days=cls.VIP_CONFIG['default_grace_period_days'],
+            is_active=True,
+            status='active',
+            **pay_fields,
+        )
+        AppGrowthClock.bump_account_entitlement_version(account)
+        return assignment
+
+    @classmethod
+    @transaction.atomic
+    def renew_app_vip_tag(
+        cls,
+        assignment: TenantUserTypeTag,
+        duration_days: int,
+        renewal_method: str = 'manual',
+        reason: str = '',
+        operator_id: Optional[int] = None,
+    ) -> TenantUserTypeTag:
+        from common.exceptions import VipTagException
+        from points.services.app_points_ledger import AppPointsLedgerService
+        from points.services.growth_clock import AppGrowthClock
+
+        if duration_days <= 0:
+            raise VipTagException(detail="续期天数必须大于 0")
+        if assignment.application_id:
+            AppPointsLedgerService.ensure_account(assignment.tenant, assignment.application, assignment.member)
+            account = AppPointsLedgerService.lock_account(assignment.tenant, assignment.application, assignment.member)
+        else:
+            account = None
+
+        now = timezone.now()
+        base = assignment.expires_at if (assignment.expires_at and assignment.expires_at > now) else now
+        assignment.expires_at = base + timedelta(days=int(duration_days))
+        assignment.extended_days = (assignment.extended_days or 0) + int(duration_days)
+        assignment.renewal_count = (assignment.renewal_count or 0) + 1
+        assignment.is_active = True
+        assignment.status = 'active'
+        assignment.notes = f"{assignment.notes}\n[续期:{renewal_method}:op={operator_id}] +{duration_days}天 {reason}".strip()
+        assignment.save()
+        if account:
+            AppGrowthClock.bump_account_entitlement_version(account)
+        return assignment
+
+    @classmethod
+    @transaction.atomic
+    def revoke_app_vip_tag(
+        cls,
+        assignment: TenantUserTypeTag,
+        reason: str = '管理员撤销',
+        operator_id: Optional[int] = None,
+    ) -> TenantUserTypeTag:
+        from points.services.app_points_ledger import AppPointsLedgerService
+        from points.services.growth_clock import AppGrowthClock
+
+        account = None
+        if assignment.application_id:
+            AppPointsLedgerService.ensure_account(assignment.tenant, assignment.application, assignment.member)
+            account = AppPointsLedgerService.lock_account(assignment.tenant, assignment.application, assignment.member)
+
+        assignment.is_active = False
+        assignment.status = 'cancelled'
+        assignment.notes = f"{assignment.notes}\n[撤销:op={operator_id}] {reason}".strip()
+        assignment.save(update_fields=['is_active', 'status', 'notes', 'updated_at'])
+        if account:
+            AppGrowthClock.bump_account_entitlement_version(account)
+        return assignment
+
 
 class VipBatchOperations:
     """

@@ -93,13 +93,28 @@ def build_route_from_menu(menu, allowed_menu_ids=None):
     return route
 
 
+APP_ADMIN_ALLOWED_APPLICATION_PATHS = (
+    '/application/capabilities',
+    '/application/points-level',
+    '/application/vip-tags',
+    '/application/achievements',
+    '/application/achievement-progress',
+    '/application/points-rules',
+    '/application/points-account',
+    '/application/checkin-rule',
+    '/application/checkin-record',
+    '/application/quota-audit',
+)
+
+
 def is_route_allowed_for_app_admin(route):
     """
     判断路由项是否对应用管理员开放
-    严格白名单模式：仅放行 CMS、反馈管理（应用级）相关路由以及控制台/首页/仪表盘，
-    严禁放行客户管理、用户管理、应用设置、租户全局邮件模板等其它模块
+    严格白名单模式：仅放行 CMS、反馈管理（应用级）、墨韵内容、控制台，
+    以及 /application 下的 10 个应用级成长/权益/VIP/积分/签到子页面；
+    严禁放行租户级应用增删改（/application/index|create|edit|detail）。
     """
-    path = (route.get('path') or '').lower()
+    path = (route.get('path') or '').lower().rstrip('/')
     name = (route.get('name') or '').lower()
 
     # 1. 严格白名单：CMS、反馈管理（排除租户级邮件模板配置）以及首页/仪表盘开放
@@ -112,6 +127,10 @@ def is_route_allowed_for_app_admin(route):
     if path.startswith('/moyun') or 'moyun' in name:
         if path.startswith('/moyun/ops-monitor') or 'opsmonitor' in name:
             return False
+        return True
+    if path == '/application':
+        return True
+    if path in APP_ADMIN_ALLOWED_APPLICATION_PATHS:
         return True
     if any(k in path for k in ['dashboard', 'welcome', 'home']) or path in ['/', '']:
         return True
@@ -210,12 +229,22 @@ class AdminRoutesView(APIView):
                     )
                     
                     if user_menu_ids:
+                        # 自动补齐已分配叶子菜单的所有祖先目录节点，避免半选父目录未入 user_menu 导致整组菜单丢失
+                        parent_map = dict(Menu.objects.filter(is_active=True).values_list('id', 'parent_id'))
+                        effective_menu_ids = set(user_menu_ids)
+                        queue = list(user_menu_ids)
+                        while queue:
+                            mid = queue.pop()
+                            pid = parent_map.get(mid)
+                            if pid and pid not in effective_menu_ids:
+                                effective_menu_ids.add(pid)
+                                queue.append(pid)
                         top_menus = Menu.objects.filter(
-                            id__in=user_menu_ids, 
-                            is_active=True, 
+                            id__in=effective_menu_ids,
+                            is_active=True,
                             parent__isnull=True
                         ).order_by('rank')
-                        routes = [build_route_from_menu(menu, allowed_menu_ids=user_menu_ids) for menu in top_menus]
+                        routes = [build_route_from_menu(menu, allowed_menu_ids=effective_menu_ids) for menu in top_menus]
                     else:
                         # 仅租户主管理员在从未配置过 UserMenu 时，默认继承租户全量顶级菜单；
                         # 对于应用管理员和普通子管理员，必须在【用户菜单设置】中勾选对应菜单才可见！未勾选任何菜单时，菜单为空！

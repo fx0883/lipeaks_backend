@@ -430,7 +430,8 @@ class ApplicationUserLevelSerializer(serializers.ModelSerializer):
             'id', 'tenant', 'application', 'application_name', 'application_code',
             'level_name', 'level_code', 'level_order', 'min_points', 'max_points',
             'icon', 'icon_url', 'level_color', 'level_description', 'permissions',
-            'quota_config', 'is_active', 'is_default', 'created_at', 'updated_at'
+            'quota_config', 'points_multiplier', 'badge_config', 'allow_auto_downgrade',
+            'is_active', 'is_default', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'tenant', 'created_at', 'updated_at', 'application_name', 'application_code', 'icon_url']
 
@@ -439,6 +440,14 @@ class ApplicationUserLevelSerializer(serializers.ModelSerializer):
         max_p = attrs.get('max_points', getattr(self.instance, 'max_points', None) if self.instance else None)
         if min_p is not None and max_p is not None and max_p <= min_p:
             raise serializers.ValidationError({"max_points": "最高积分上限必须大于最低积分门槛"})
+        request = self.context.get('request')
+        app = attrs.get('application')
+        if app and request and hasattr(request, 'user') and request.user.is_authenticated:
+            user = request.user
+            if not getattr(user, 'is_super_admin', False) and not getattr(user, 'is_superuser', False):
+                user_tenant_id = getattr(user, 'tenant_id', None)
+                if user_tenant_id and int(app.tenant_id) != int(user_tenant_id):
+                    raise serializers.ValidationError({"application": "应用不存在或不属于当前租户"})
         return attrs
 
     @extend_schema_field(serializers.CharField(allow_null=True))
@@ -472,7 +481,8 @@ class AppUserPointsAccountSerializer(serializers.ModelSerializer):
             'level_updated_at', 'is_enabled', 'last_points_update', 'created_at', 'updated_at'
         ]
         read_only_fields = [
-            'id', 'created_at', 'updated_at', 'application_name', 'application_code',
+            'id', 'tenant', 'tenant_user_profile', 'total_points', 'available_points',
+            'current_level', 'created_at', 'updated_at', 'application_name', 'application_code',
             'member_username', 'member_email', 'current_level_info', 'points_earned_total',
             'points_spent_total', 'last_points_update', 'level_updated_at'
         ]
@@ -528,6 +538,17 @@ class CheckinConfigSerializer(serializers.ModelSerializer):
             if not isinstance(item['points'], int) or item['points'] < 0:
                 raise serializers.ValidationError("阶梯 points 必须为非负整数")
         return value
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        app = attrs.get('application')
+        if app and request and hasattr(request, 'user') and request.user.is_authenticated:
+            user = request.user
+            if not getattr(user, 'is_super_admin', False) and not getattr(user, 'is_superuser', False):
+                user_tenant_id = getattr(user, 'tenant_id', None)
+                if user_tenant_id and int(app.tenant_id) != int(user_tenant_id):
+                    raise serializers.ValidationError({"application": "应用不存在或不属于当前租户"})
+        return attrs
 
 
 class UserCheckinStreakSerializer(serializers.ModelSerializer):

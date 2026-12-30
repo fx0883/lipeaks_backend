@@ -86,3 +86,43 @@ class PointsExpiredException(PointsException):
     error_code = 'POINTS_EXPIRED'
     default_detail = ErrorMessages.POINTS_EXPIRED
 
+
+class EntitlementLockedException(PointsException):
+    """功能/权益未解锁异常（4410）"""
+    status_code = 403
+    business_code = ErrorCodes.ENTITLEMENT_LOCKED
+    error_code = 'ENTITLEMENT_LOCKED'
+    default_detail = ErrorMessages.ENTITLEMENT_LOCKED
+
+
+class QuotaExceededException(PointsException):
+    """周期配额已耗尽异常（4411）"""
+    status_code = 429
+    business_code = ErrorCodes.QUOTA_EXCEEDED
+    error_code = 'QUOTA_EXCEEDED'
+    default_detail = ErrorMessages.QUOTA_EXCEEDED
+
+
+class LoginRequiredForEntitlementException(PointsException):
+    """需登录后解锁权益异常（4412）"""
+    status_code = 401
+    business_code = ErrorCodes.LOGIN_REQUIRED_FOR_ENTITLEMENT
+    error_code = 'LOGIN_REQUIRED_FOR_ENTITLEMENT'
+    default_detail = ErrorMessages.LOGIN_REQUIRED_FOR_ENTITLEMENT
+
+
+class AccountGrowthSuspendedException(PointsException):
+    """应用成长/积分账户已停用异常（4413）"""
+    status_code = 403
+    business_code = ErrorCodes.ACCOUNT_GROWTH_SUSPENDED
+    error_code = 'ACCOUNT_GROWTH_SUSPENDED'
+    default_detail = ErrorMessages.ACCOUNT_GROWTH_SUSPENDED
+
+
+class VipTagException(PointsException):
+    """VIP标签操作异常（4415）"""
+    status_code = 400
+    business_code = ErrorCodes.VIP_TAG_ERROR
+    error_code = 'VIP_TAG_ERROR'
+    default_detail = ErrorMessages.VIP_TAG_ERROR
+

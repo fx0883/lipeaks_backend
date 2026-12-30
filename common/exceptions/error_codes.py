@@ -64,6 +64,12 @@ class ErrorCodes:
     POINTS_EXPIRED = 4402               # 积分已过期
     POINTS_NOT_ENABLED = 4403           # 积分功能未启用
     POINTS_DAILY_LIMIT_EXCEEDED = 4404  # 每日积分上限
+    ENTITLEMENT_LOCKED = 4410           # 权益未解锁
+    QUOTA_EXCEEDED = 4411               # 配额已耗尽
+    LOGIN_REQUIRED_FOR_ENTITLEMENT = 4412  # 需登录后解锁权益
+    ACCOUNT_GROWTH_SUSPENDED = 4413     # 成长/积分账户已停用
+    APP_CONTEXT_REQUIRED = 4414         # 缺少或非法应用上下文
+    VIP_TAG_ERROR = 4415                # VIP标签操作失败
     
     # ==================== CMS系统 (45XX) ====================
     
@@ -142,6 +148,12 @@ class ErrorMessages:
     POINTS_EXPIRED = 'Points have expired'
     POINTS_NOT_ENABLED = 'Points feature is not enabled for this user'
     POINTS_DAILY_LIMIT_EXCEEDED = 'Daily points limit reached'
+    ENTITLEMENT_LOCKED = 'Feature is locked for current level or identity'
+    QUOTA_EXCEEDED = 'Quota limit exceeded for current period'
+    LOGIN_REQUIRED_FOR_ENTITLEMENT = 'Please sign in to unlock this feature'
+    ACCOUNT_GROWTH_SUSPENDED = 'Growth and points account is suspended for this application'
+    APP_CONTEXT_REQUIRED = 'Missing or invalid X-Application-ID / application_id'
+    VIP_TAG_ERROR = 'VIP tag operation failed'
     
     # ==================== CMS系统 ====================
     
@@ -207,6 +219,12 @@ ERROR_CODE_TO_STRING = {
     4402: 'POINTS_EXPIRED',
     4403: 'POINTS_NOT_ENABLED',
     4404: 'POINTS_DAILY_LIMIT_EXCEEDED',
+    4410: 'ENTITLEMENT_LOCKED',
+    4411: 'QUOTA_EXCEEDED',
+    4412: 'LOGIN_REQUIRED_FOR_ENTITLEMENT',
+    4413: 'ACCOUNT_GROWTH_SUSPENDED',
+    4414: 'APP_CONTEXT_REQUIRED',
+    4415: 'VIP_TAG_ERROR',
     
     # CMS系统
     4500: 'CMS_ERROR',

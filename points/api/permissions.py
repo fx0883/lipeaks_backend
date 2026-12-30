@@ -3,9 +3,210 @@
 多租户积分系统的API权限控制
 """
 
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import BasePermission, SAFE_METHODS
 from django.core.exceptions import PermissionDenied
 from points.models import TenantUserProfile, TenantUserTypeTag
+
+
+def is_super_admin_user(user) -> bool:
+    """Return True if `user` is a platform User with super admin privileges."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    from users.models import User as AdminUser
+    if not isinstance(user, AdminUser):
+        return False
+    return bool(getattr(user, 'is_super_admin', False) or getattr(user, 'is_superuser', False))
+
+
+def is_tenant_owner_user(user) -> bool:
+    """Return True if `user` is a platform User who owns a tenant (or is super admin)."""
+    if is_super_admin_user(user):
+        return True
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    from users.models import User as AdminUser
+    if not isinstance(user, AdminUser):
+        return False
+    tenant = getattr(user, 'tenant', None)
+    if not tenant or getattr(tenant, 'is_deleted', False) or getattr(tenant, 'status', 'active') != 'active':
+        return False
+    return bool(getattr(user, 'is_admin', False) and getattr(user, 'admin_type', '') == 'tenant_owner')
+
+
+def is_member_user(user) -> bool:
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    from users.models import Member
+    return isinstance(user, Member)
+
+
+def get_user_managed_app_roles(user) -> dict:
+    """
+    Return {application_id: role} strictly filtering `is_deleted=False`
+    on `UserApplication.original_objects`.
+    """
+    if not user or not getattr(user, 'is_authenticated', False):
+        return {}
+    from users.models import User as AdminUser
+    if not isinstance(user, AdminUser):
+        return {}
+    from applications.models import UserApplication
+    rows = UserApplication.original_objects.filter(
+        user=user,
+        is_deleted=False,
+        application__is_deleted=False,
+    ).values_list('application_id', 'role')
+    return {app_id: role for app_id, role in rows}
+
+
+def _extract_request_app_id(request, view=None):
+    raw = request.headers.get('X-Application-ID') if hasattr(request, 'headers') else None
+    if raw in (None, '') and hasattr(request, 'query_params'):
+        raw = request.query_params.get('application_id') or request.query_params.get('application')
+    if raw in (None, '') and request.method in ('POST', 'PUT', 'PATCH') and hasattr(request, 'data'):
+        try:
+            if isinstance(request.data, dict):
+                raw = request.data.get('application_id') or request.data.get('application')
+        except Exception:
+            raw = None
+    if raw in (None, ''):
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+class AppGrowthAdminPermission(BasePermission):
+    """
+    Strict permission class for growth, points, level, achievement, check-in,
+    entitlement, and VIP management endpoints.
+
+    - Rejects Member accounts outright (403).
+    - SuperAdmin: full access across tenants/apps.
+    - Tenant Owner: full access inside active `user.tenant`.
+    - App Admin / Editor / Viewer (via UserApplication with `is_deleted=False`):
+        - viewer: SAFE_METHODS only.
+        - editor: SAFE_METHODS + config CRUD (blocked from DELETE & admin_only_actions).
+        - admin: full access inside assigned applications.
+    """
+
+    def has_permission(self, request, view):
+        user = getattr(request, 'user', None)
+        if not user or not getattr(user, 'is_authenticated', False):
+            return False
+
+        from users.models import User as AdminUser
+        if not isinstance(user, AdminUser):
+            return False
+
+        if is_super_admin_user(user):
+            return True
+
+        tenant = getattr(user, 'tenant', None)
+        if not tenant or getattr(tenant, 'is_deleted', False) or getattr(tenant, 'status', 'active') != 'active':
+            return False
+
+        if not getattr(user, 'is_admin', False):
+            return False
+
+        if is_tenant_owner_user(user):
+            return True
+
+        # App-level admin / sub-admin
+        role_map = get_user_managed_app_roles(user)
+        if not role_map:
+            return False
+
+        action = getattr(view, 'action', None)
+        admin_only_actions = set(getattr(view, 'admin_only_actions', (
+            'destroy', 'adjust', 'grant', 'renew', 'revoke', 'reset',
+            'manual_award', 'apply_blueprint', 'clone_from', 'import_config',
+        )))
+        is_safe = request.method in SAFE_METHODS
+        is_admin_only = (request.method == 'DELETE') or (action in admin_only_actions)
+
+        target_app_id = _extract_request_app_id(request, view)
+        if target_app_id is not None:
+            role = role_map.get(target_app_id)
+            if not role:
+                return False
+            if is_safe:
+                return True
+            if role == 'viewer':
+                return False
+            if is_admin_only and role != 'admin':
+                return False
+            return True
+
+        # Without explicit app_id on list/action, verify user holds required role on at least one app
+        roles = set(role_map.values())
+        if is_safe:
+            return True
+        if is_admin_only:
+            return 'admin' in roles
+        return bool(roles & {'admin', 'editor'})
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if is_super_admin_user(user):
+            return True
+
+        tenant = getattr(user, 'tenant', None)
+        if not tenant or getattr(tenant, 'is_deleted', False) or getattr(tenant, 'status', 'active') != 'active':
+            return False
+
+        obj_tenant_id = getattr(obj, 'tenant_id', None)
+        if obj_tenant_id is not None and int(obj_tenant_id) != int(tenant.id):
+            return False
+
+        if is_tenant_owner_user(user):
+            return True
+
+        role_map = get_user_managed_app_roles(user)
+        obj_app_id = getattr(obj, 'application_id', None)
+        if obj_app_id is None:
+            return False
+        role = role_map.get(obj_app_id)
+        if not role:
+            return False
+
+        if request.method in SAFE_METHODS:
+            return True
+        if role == 'viewer':
+            return False
+        action = getattr(view, 'action', None)
+        admin_only_actions = set(getattr(view, 'admin_only_actions', (
+            'destroy', 'adjust', 'grant', 'renew', 'revoke', 'reset',
+            'manual_award', 'apply_blueprint', 'clone_from', 'import_config',
+        )))
+        if request.method == 'DELETE' or action in admin_only_actions:
+            return role == 'admin'
+        return role in ('admin', 'editor')
+
+
+class IsActiveMemberForTenant(BasePermission):
+    """Require an active primary Member whose tenant is active and matches X-Tenant-ID."""
+
+    def has_permission(self, request, view):
+        user = getattr(request, 'user', None)
+        if not is_member_user(user):
+            return False
+        if not getattr(user, 'is_active', False) or getattr(user, 'is_deleted', False):
+            return False
+        if getattr(user, 'status', 'active') != 'active':
+            return False
+        if getattr(user, 'parent_id', None) is not None:
+            return False
+        tenant = getattr(user, 'tenant', None)
+        if not tenant or getattr(tenant, 'is_deleted', False) or getattr(tenant, 'status', 'active') != 'active':
+            return False
+        from common.utils.tenant_header import get_header_tenant_id
+        header_tid = get_header_tenant_id(request)
+        if header_tid is not None and int(header_tid) != int(tenant.id):
+            return False
+        return True
+
 
 
 class TenantAwarePermission(BasePermission):
@@ -284,49 +485,32 @@ class PointsOperationPermission(BasePermission):
         if action in ['list', 'retrieve', 'summary']:
             return True
         
-        # 积分操作：需要特殊权限
+        # 积分操作：仅限管理员操作，严禁普通成员自助加分/消费/调账
         if action in ['earn_points', 'spend_points', 'adjust_points']:
-            # 仅超级管理员可以跨租户进行所有操作
-            if getattr(request.user, 'is_super_admin', False) or request.user.is_superuser:
+            if is_super_admin_user(request.user):
                 return True
-            
-            # 租户管理员在本租户内可以进行操作
             user_tenant = getattr(request.user, 'tenant', None)
-            if user_tenant and (getattr(request.user, 'is_admin', False) or request.user.is_staff):
+            if user_tenant and not is_member_user(request.user) and getattr(request.user, 'is_admin', False):
                 return True
-            
-            # 检查普通用户的积分操作权限
-            if user_tenant:
-                from points.services.permission_service import TenantAwarePermissionService
-                perms = TenantAwarePermissionService.get_effective_permissions(
-                    request.user, user_tenant
-                )
-                
-                # 根据操作类型检查权限
-                if action == 'earn_points':
-                    return perms.get('can_earn_points', True)  # 默认允许获得积分
-                elif action == 'spend_points':
-                    return perms.get('can_spend_points', True)  # 默认允许消费积分
-                elif action == 'adjust_points':
-                    return perms.get('can_adjust_points', False)  # 默认不允许调整积分
+            return False
         
         return False
 
 
 def get_user_tenant(user):
-    """获取用户的租户"""
+    """获取用户的租户（严禁静默回退到首个租户）"""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return None
     if hasattr(user, 'tenant') and user.tenant:
         return user.tenant
-    
+
     # 对于Member用户，获取第一个关联的租户
     if hasattr(user, 'tenant_user_profiles'):
-        profile = user.tenant_user_profiles.first()
+        profile = user.tenant_user_profiles.select_related('tenant').first()
         if profile:
             return profile.tenant
-    
-    # 超管或未绑定租户的用户，默认回退到系统默认主租户
-    from tenants.models import Tenant
-    return Tenant.objects.filter(is_deleted=False).first()
+
+    return None
 
 
 def ensure_tenant_isolation(request, queryset):

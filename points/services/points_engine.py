@@ -580,6 +580,120 @@ class PointsEngine:
             return {}
         return TenantUserPoints.get_points_summary(profile, days)
 
+    @classmethod
+    @transaction.atomic
+    def earn_points(
+        cls,
+        member,
+        tenant,
+        points_amount: int,
+        category: str = 'manual',
+        subcategory: str = '',
+        reason: str = '',
+        operator_id: Optional[int] = None,
+        expires_at: Optional[datetime] = None,
+        source_type: str = 'manual',
+        source_id: Optional[int] = None,
+    ) -> TenantUserPoints:
+        profile, _ = TenantUserProfile.objects.get_or_create(
+            tenant=tenant, member=member, defaults={'is_points_enabled': True}
+        )
+        expires_days = None
+        if expires_at is not None:
+            delta_days = (expires_at - timezone.now()).days
+            if delta_days > 0:
+                expires_days = delta_days
+        return cls().award_points(
+            tenant_user_profile=profile,
+            points=points_amount,
+            category=category,
+            subcategory=subcategory,
+            reason=reason,
+            source_type=source_type,
+            source_id=source_id,
+            expires_days=expires_days,
+            operator_id=operator_id,
+        )
+
+    @classmethod
+    @transaction.atomic
+    def spend_points(
+        cls,
+        member,
+        tenant,
+        points_amount: int,
+        category: str = 'manual',
+        subcategory: str = '',
+        reason: str = '',
+        operator_id: Optional[int] = None,
+        source_type: str = 'manual',
+        source_id: Optional[int] = None,
+    ) -> TenantUserPoints:
+        profile = TenantUserProfile.objects.get(tenant=tenant, member=member)
+        return cls().consume_points(
+            tenant_user_profile=profile,
+            points=points_amount,
+            category=category,
+            subcategory=subcategory,
+            reason=reason,
+            source_type=source_type,
+            source_id=source_id,
+            operator_id=operator_id,
+        )
+
+    @classmethod
+    @transaction.atomic
+    def adjust_points(
+        cls,
+        member,
+        tenant,
+        points_amount: int,
+        category: str = 'manual',
+        subcategory: str = '',
+        reason: str = '',
+        operator_id: Optional[int] = None,
+        source_type: str = 'manual',
+        source_id: Optional[int] = None,
+    ) -> TenantUserPoints:
+        if points_amount == 0:
+            raise PointsException(error_code='INVALID_POINTS_AMOUNT', detail='调账积分不能为0')
+        profile, _ = TenantUserProfile.objects.get_or_create(
+            tenant=tenant, member=member, defaults={'is_points_enabled': True}
+        )
+        locked = TenantUserProfile.objects.select_for_update().get(id=profile.id)
+        if points_amount < 0 and locked.available_points < abs(points_amount):
+            raise PointsInsufficientException(
+                detail=f'积分余额不足，当前可用: {locked.available_points}，需要扣减: {abs(points_amount)}'
+            )
+        record = TenantUserPoints.create_points_record(
+            tenant_user_profile=locked,
+            point_type='adjust',
+            category=category,
+            points=points_amount,
+            subcategory=subcategory,
+            operation_reason=reason,
+            source_type=source_type,
+            source_id=source_id,
+            operator_id=operator_id,
+            is_manual=(source_type == 'manual'),
+        )
+        if points_amount > 0:
+            TenantUserProfile.objects.filter(id=locked.id).update(
+                total_points=F('total_points') + points_amount,
+                available_points=F('available_points') + points_amount,
+                points_earned_total=F('points_earned_total') + points_amount,
+                last_points_update=timezone.now(),
+            )
+        else:
+            TenantUserProfile.objects.filter(id=locked.id).update(
+                available_points=F('available_points') + points_amount,
+                points_spent_total=F('points_spent_total') + abs(points_amount),
+                last_points_update=timezone.now(),
+            )
+        locked.refresh_from_db()
+        cls()._check_level_upgrade(locked)
+        return record
+
 
 class UserLevelService:
     """

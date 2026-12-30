@@ -1,0 +1,45 @@
+{
+  "blueprint_code": "content_learning_v1",
+  "name": "内容阅读与精学体系",
+  "description": "适用于诗词、阅读、课程讲解类应用：Lv1 每日限读3篇无精讲，Lv2 解锁讲解与更高配额，Lv3/VIP 畅享全量内容与下载。",
+  "timezone": "Asia/Shanghai",
+  "level_calc_mode": "total_points",
+  "features": [
+    {"feature_code": "daily_article_read", "feature_name": "每日文章阅读", "category": "content", "feature_type": "quota", "default_enabled": true, "default_quota_limit": 3, "default_quota_period": "daily", "upgrade_hint_template": "今日免费阅读篇数已用完，升级等级或开通VIP可继续阅读"},
+    {"feature_code": "article_commentary", "feature_name": "名师精讲解析", "category": "content", "feature_type": "boolean", "default_enabled": false, "default_quota_period": "none", "upgrade_hint_template": "名师精讲解析需达到 Lv2 及以上等级或开通VIP解锁"},
+    {"feature_code": "study_pdf_export", "feature_name": "字帖/讲义PDF下载", "category": "media", "feature_type": "quota", "default_enabled": false, "default_quota_limit": 0, "default_quota_period": "monthly"},
+    {"feature_code": "ai_companion_qa", "feature_name": "AI伴读问答", "category": "capability", "feature_type": "quota", "default_enabled": true, "default_quota_limit": 5, "default_quota_period": "daily"}
+  ],
+  "levels": [
+    {"level_code": "LV1", "level_name": "初学童生", "level_order": 1, "min_points": 0, "max_points": 99, "level_color": "#94A3B8", "points_multiplier": "1.00", "is_default": true, "level_description": "每日阅读3篇，基础伴读问答5次"},
+    {"level_code": "LV2", "level_name": "进阶秀才", "level_order": 2, "min_points": 100, "max_points": 499, "level_color": "#3B82F6", "points_multiplier": "1.20", "is_default": false, "level_description": "每日阅读15篇，解锁名师精讲解析与每月3次PDF导出"},
+    {"level_code": "LV3", "level_name": "博学举人", "level_order": 3, "min_points": 500, "max_points": null, "level_color": "#F59E0B", "points_multiplier": "1.50", "is_default": false, "level_description": "无限阅读、全量精讲、每月20次PDF导出"}
+  ],
+  "level_entitlements": [
+    {"level_code": "LV1", "feature_code": "daily_article_read", "is_enabled": true, "quota_limit": 3, "quota_period": "daily"},
+    {"level_code": "LV1", "feature_code": "article_commentary", "is_enabled": false},
+    {"level_code": "LV1", "feature_code": "study_pdf_export", "is_enabled": false, "quota_limit": 0, "quota_period": "monthly"},
+    {"level_code": "LV1", "feature_code": "ai_companion_qa", "is_enabled": true, "quota_limit": 5, "quota_period": "daily"},
+    {"level_code": "LV2", "feature_code": "daily_article_read", "is_enabled": true, "quota_limit": 15, "quota_period": "daily"},
+    {"level_code": "LV2", "feature_code": "article_commentary", "is_enabled": true},
+    {"level_code": "LV2", "feature_code": "study_pdf_export", "is_enabled": true, "quota_limit": 3, "quota_period": "monthly"},
+    {"level_code": "LV2", "feature_code": "ai_companion_qa", "is_enabled": true, "quota_limit": 20, "quota_period": "daily"},
+    {"level_code": "LV3", "feature_code": "daily_article_read", "is_enabled": true, "quota_limit": -1, "quota_period": "daily"},
+    {"level_code": "LV3", "feature_code": "article_commentary", "is_enabled": true},
+    {"level_code": "LV3", "feature_code": "study_pdf_export", "is_enabled": true, "quota_limit": 20, "quota_period": "monthly"},
+    {"level_code": "LV3", "feature_code": "ai_companion_qa", "is_enabled": true, "quota_limit": -1, "quota_period": "daily"}
+  ],
+  "points_rules": [
+    {"rule_code": "READ_COMPLETE", "name": "完成单篇文章阅读", "event_type": "article_read_complete", "points_delta": 15, "max_times_per_day": 10, "daily_points_cap": 150, "dedup_by_target": true},
+    {"rule_code": "STUDY_SHARE", "name": "分享学习卡片", "event_type": "card_shared", "points_delta": 10, "max_times_per_day": 3, "daily_points_cap": 30}
+  ],
+  "achievements": [
+    {"code": "FIRST_READ", "name": "开卷有益", "description": "首次完成1篇文章精读", "category": "onboarding", "rule_type": "event_distinct_target", "trigger_event_type": "article_read_complete", "target_value": 1, "reward_points": 20},
+    {"code": "STREAK_7", "name": "七日书香", "description": "连续签到满7天，奖励3天名师精讲体验", "category": "habit", "rule_type": "streak_days", "trigger_event_type": "checkin", "target_value": 7, "reward_points": 50, "entitlement_grants_json": [{"feature_code": "article_commentary", "grant_mode": "enable", "duration_days": 3}]},
+    {"code": "READ_10", "name": "十篇通读", "description": "累计精读10篇不同文章", "category": "mastery", "rule_type": "event_distinct_target", "trigger_event_type": "article_read_complete", "target_value": 10, "reward_points": 100}
+  ],
+  "vip_tags": [
+    {"tag_code": "VIP", "tag_name": "学堂VIP会员", "tag_type": "vip", "tag_color": "#D97706", "tag_level": 10, "default_duration_days": 30, "requires_payment": true, "points_multiplier": "1.50", "feature_grants_json": [{"feature_code": "daily_article_read", "is_enabled": true, "quota_limit": -1, "quota_period": "daily"}, {"feature_code": "article_commentary", "is_enabled": true}, {"feature_code": "study_pdf_export", "is_enabled": true, "quota_limit": -1, "quota_period": "monthly"}]}
+  ],
+  "checkin_config": {"name": "每日晨读签到", "cycle_days": 7, "cycle_mode": "repeat", "allow_recheckin": true, "recheckin_cost": 30}
+}

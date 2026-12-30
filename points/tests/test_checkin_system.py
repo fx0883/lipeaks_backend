@@ -3,7 +3,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 from common.exceptions import PointsException
 from tenants.models import Tenant
-from users.models import Member
+from users.models import Member, User
 from applications.models import Application
 from points.models import (
     TenantUserProfile,
@@ -186,6 +186,14 @@ class CheckinAPITests(TestCase):
             code="app_color_workshop",
             status="active"
         )
+        self.admin = User.objects.create_user(
+            username="api_chk_admin",
+            email="chk_admin@example.com",
+            password="Password123!",
+            tenant=self.tenant,
+            is_admin=True,
+            admin_type="tenant_owner",
+        )
         self.member = Member.objects.create_user(
             username="api_chk_user",
             email="chk_api@example.com",
@@ -195,6 +203,9 @@ class CheckinAPITests(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(user=self.member)
         self.client.credentials(HTTP_X_TENANT_ID=str(self.tenant.id), HTTP_HOST='localhost')
+        self.admin_client = APIClient()
+        self.admin_client.force_authenticate(user=self.admin)
+        self.admin_client.credentials(HTTP_X_TENANT_ID=str(self.tenant.id), HTTP_HOST='localhost')
 
     def test_default_ladder_endpoint(self):
         res = self.client.get("/api/v1/points/checkin-configs/default_ladder/")
@@ -206,8 +217,19 @@ class CheckinAPITests(TestCase):
         self.assertEqual(ladder[6]['points'], 100)
 
     def test_checkin_config_crud_api(self):
-        # 1. 创建配置
-        create_res = self.client.post("/api/v1/points/checkin-configs/", {
+        # 0. 安全校验：普通成员不可创建签到配置（403）
+        forbidden_res = self.client.post("/api/v1/points/checkin-configs/", {
+            "application": self.app.id,
+            "name": "非法配置",
+            "cycle_days": 7,
+            "cycle_mode": "repeat",
+            "reward_ladder": [{"day": 1, "points": 999}],
+            "is_active": True
+        }, format='json')
+        self.assertEqual(forbidden_res.status_code, 403)
+
+        # 1. 管理员创建配置
+        create_res = self.admin_client.post("/api/v1/points/checkin-configs/", {
             "application": self.app.id,
             "name": "色彩工坊专属签到",
             "cycle_days": 7,
@@ -228,7 +250,7 @@ class CheckinAPITests(TestCase):
         self.assertEqual(create_res.status_code, 201)
 
         # 2. 查询列表过滤
-        list_res = self.client.get(f"/api/v1/points/checkin-configs/?application={self.app.id}")
+        list_res = self.admin_client.get(f"/api/v1/points/checkin-configs/?application={self.app.id}")
         self.assertEqual(list_res.status_code, 200)
         data = list_res.data.get("data", list_res.data)
         results = data.get("results", data) if isinstance(data, dict) else data
@@ -266,7 +288,7 @@ class CheckinAPITests(TestCase):
             "application_id": self.app.id
         }, format='json')
         self.assertEqual(exec_dup.status_code, 400)
-        err_data = exec_dup.data.get("data", exec_dup.data)
+        err_data = exec_dup.data.get("data") if isinstance(exec_dup.data.get("data"), dict) else exec_dup.data
         self.assertEqual(err_data.get("error_code") or exec_dup.data.get("error_code"), "ALREADY_CHECKED_IN")
 
         # 5. 查看流水记录
@@ -338,8 +360,12 @@ class CheckinAPITests(TestCase):
         self.assertEqual(t_data["current_streak"], 3)
         self.assertEqual(t_data["points_earned"], 20)
 
-        # 6. 管理员端查询用户签到总览与明细
-        streak_res = self.client.get(f"/api/v1/points/checkin-streaks/?application={self.app.id}")
+        # 6. 管理员端查询用户签到总览与明细（普通成员被 403 拒绝）
+        self.assertEqual(
+            self.client.get(f"/api/v1/points/checkin-streaks/?application={self.app.id}").status_code,
+            403
+        )
+        streak_res = self.admin_client.get(f"/api/v1/points/checkin-streaks/?application={self.app.id}")
         self.assertEqual(streak_res.status_code, 200)
         s_data = streak_res.data.get("data", streak_res.data)
         s_items = s_data.get("results", s_data) if isinstance(s_data, dict) else s_data
@@ -347,7 +373,7 @@ class CheckinAPITests(TestCase):
         self.assertEqual(s_items[0]["current_streak"], 3)
         self.assertEqual(s_items[0]["total_days"], 3)
 
-        records_res = self.client.get(f"/api/v1/points/checkin-records/?application={self.app.id}")
+        records_res = self.admin_client.get(f"/api/v1/points/checkin-records/?application={self.app.id}")
         self.assertEqual(records_res.status_code, 200)
         r_data = records_res.data.get("data", records_res.data)
         r_items = r_data.get("results", r_data) if isinstance(r_data, dict) else r_data

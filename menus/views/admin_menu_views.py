@@ -233,6 +233,26 @@ class AdminMenuViewSet(mixins.ListModelMixin,
                 {"detail": "包含无效的菜单ID"},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        # 非超级管理员（租户主管理员）只能在自己有权访问的菜单范围内分配菜单
+        if not is_super_admin(request.user):
+            operator_has_explicit_menus = UserMenu.objects.filter(user=request.user).exists()
+            if operator_has_explicit_menus:
+                allowed_ids = set(
+                    UserMenu.objects.filter(user=request.user, is_active=True).values_list('menu_id', flat=True)
+                )
+                parent_map = dict(Menu.objects.filter(is_active=True).values_list('id', 'parent_id'))
+                for mid in list(allowed_ids):
+                    pid = parent_map.get(mid)
+                    while pid:
+                        allowed_ids.add(pid)
+                        pid = parent_map.get(pid)
+                unauthorized = set(menu_ids) - allowed_ids
+                if unauthorized:
+                    return Response(
+                        {"detail": f"无权分配超出自身权限范围的菜单: {sorted(unauthorized)}"},
+                        status=status.HTTP_403_FORBIDDEN
+                    )
         
         assigned_menus = []
         with transaction.atomic():

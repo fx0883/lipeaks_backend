@@ -187,7 +187,9 @@ class TenantAwarePermissionService:
         
         # 比较权限值
         if isinstance(required_value, (int, float)):
-            # 数值类型，检查是否满足最小要求
+            # 数值类型：-1 表示无限制，直接满足要求
+            if current == -1:
+                return True
             return isinstance(current, (int, float)) and current >= required_value
         elif isinstance(required_value, bool):
             # 布尔类型，直接比较
@@ -351,9 +353,7 @@ class TenantAwarePermissionService:
             # 应用标签权限
             permissions = self._apply_tag_modifiers(permissions, user_tag.tag.permission_modifiers)
             permissions = self._apply_tag_modifiers(permissions, user_tag.tag.quota_modifiers, is_quota=True)
-            
-            # 记录标签使用
-            user_tag.record_usage('permission_calculation')
+            # Read-only permission calculation must NOT perform DB writes.
         
         return permissions
     

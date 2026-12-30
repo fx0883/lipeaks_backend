@@ -390,6 +390,15 @@ class TenantModelViewSet(viewsets.ModelViewSet):
                         return int(body_tid)
                     except (TypeError, ValueError):
                         pass
+                body_app_id = request.data.get('application_id') or request.data.get('application')
+                if body_app_id is not None:
+                    try:
+                        from applications.models import Application
+                        app_obj = Application.objects.filter(id=int(body_app_id), is_deleted=False).only('tenant_id').first()
+                        if app_obj and app_obj.tenant_id:
+                            return int(app_obj.tenant_id)
+                    except (TypeError, ValueError):
+                        pass
             # 若未显式提供，平滑回退到默认主租户
             return getattr(settings, 'DEFAULT_TENANT_ID', 1)
 

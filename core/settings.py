@@ -385,6 +385,7 @@ CORS_ALLOW_HEADERS = [
     "x-csrftoken",  # 明确允许CSRF token头
     "x-requested-with",
     "x-tenant-id",
+    "x-application-id",
 ]
 
 # 允许前端访问的响应头

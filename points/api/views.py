@@ -35,7 +35,9 @@ from points.services.checkin_service import CheckinService
 from points.api.permissions import (
     TenantUserProfilePermission, PointsManagementPermission,
     VipManagementPermission, ReadOnlyOrAdminPermission,
-    PointsOperationPermission, get_user_tenant, ensure_tenant_isolation
+    PointsOperationPermission, AppGrowthAdminPermission,
+    is_member_user, is_super_admin_user,
+    get_user_tenant, ensure_tenant_isolation
 )
 from points.services.points_engine import PointsEngineService
 from points.services.permission_service import TenantAwarePermissionService
@@ -85,12 +87,24 @@ class TenantUserProfileViewSet(TenantModelViewSet):
         'member', 'tenant', 'current_level'
     ).prefetch_related('user_tags__tag')
     serializer_class = TenantUserProfileSerializer
-    permission_classes = [IsAuthenticated, TenantUserProfilePermission]
+    permission_classes = [IsAuthenticated, TenantUserProfilePermission, PointsOperationPermission]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['tenant', 'current_level', 'is_points_enabled']
     search_fields = ['member__username', 'member__email']
     ordering_fields = ['total_points', 'created_at', 'last_points_update']
     ordering = ['-total_points']
+
+    def get_permissions(self):
+        if getattr(self, 'action', None) == 'me':
+            return [IsAuthenticated()]
+        return super().get_permissions()
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        user = getattr(self.request, 'user', None)
+        if is_member_user(user):
+            return qs.filter(member=user)
+        return qs
     
     @action(detail=False, methods=['get'])
     def me(self, request):
@@ -274,8 +288,10 @@ class TenantUserPointsViewSet(viewsets.ReadOnlyModelViewSet):
         queryset = TenantUserPoints.objects.select_related(
             'tenant_user_profile', 'member', 'tenant'
         )
-        
-        return ensure_tenant_isolation(self.request, queryset)
+        queryset = ensure_tenant_isolation(self.request, queryset)
+        if is_member_user(self.request.user):
+            queryset = queryset.filter(member=self.request.user)
+        return queryset
     
     @action(detail=False, methods=['get'])
     def summary(self, request):
@@ -332,6 +348,12 @@ class TenantUserTypeTagViewSet(TenantModelViewSet):
     search_fields = ['grant_reason', 'notes']
     ordering_fields = ['granted_at', 'expires_at', 'usage_count']
     ordering = ['-granted_at']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if is_member_user(self.request.user):
+            return qs.filter(member=self.request.user)
+        return qs
     
     @action(detail=False, methods=['post'])
     def grant_vip_tag(self, request):
@@ -354,7 +376,7 @@ class TenantUserTypeTagViewSet(TenantModelViewSet):
                 tag = get_object_or_404(UserTypeTag, id=serializer.validated_data['tag_id'])
                 
                 with transaction.atomic():
-                    tag_assignment = VipExpirationService.grant_vip_tag(
+                    tag_assignment = VipExpirationService.grant_for_member(
                         member=member,
                         tenant=user_tenant,
                         tag=tag,
@@ -489,7 +511,7 @@ class PointsStatisticsViewSet(viewsets.ViewSet):
     提供各种积分统计数据
     """
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, AppGrowthAdminPermission]
     serializer_class = None  # ViewSet返回动态数据，使用extend_schema定义响应
     
     @extend_schema(
@@ -615,12 +637,17 @@ class ApplicationUserLevelViewSet(TenantModelViewSet):
     """
     queryset = ApplicationUserLevel.objects.select_related('tenant', 'application')
     serializer_class = ApplicationUserLevelSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, AppGrowthAdminPermission]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['application', 'is_active', 'is_default']
     search_fields = ['level_name', 'level_code', 'level_description']
     ordering_fields = ['level_order', 'min_points', 'created_at']
     ordering = ['level_order']
+
+    def get_permissions(self):
+        if getattr(self, 'action', None) in ('list', 'retrieve', 'preset_icons'):
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), AppGrowthAdminPermission()]
 
     @action(detail=False, methods=['get'])
     def preset_icons(self, request):
@@ -647,7 +674,7 @@ class ApplicationUserLevelViewSet(TenantModelViewSet):
         icons = []
         if os.path.exists(images_dir):
             for filename in os.listdir(images_dir):
-                if filename.endswith(('.png', '.jpg', '.jpeg', '.svg', '.webp')) and not filename.startswith('.'):
+                if filename.endswith(('.png', '.jpg', '.jpeg', '.webp')) and not filename.startswith('.'):
                     icons.append({
                         'filename': filename,
                         'name': preset_names.get(filename, filename),
@@ -659,23 +686,35 @@ class ApplicationUserLevelViewSet(TenantModelViewSet):
 
     @action(detail=False, methods=['post'])
     def upload_icon(self, request):
-        """上传自定义等级图标"""
+        """上传自定义等级图标（禁用 SVG，校验魔数与 <=2MB 大小）"""
         import os, uuid
-        from django.conf import settings
         from django.core.files.storage import default_storage
         file_obj = request.FILES.get('file')
         if not file_obj:
             return Response({'error': '未提供文件'}, status=status.HTTP_400_BAD_REQUEST)
-        
+
+        if file_obj.size > 2 * 1024 * 1024:
+            return Response({'error': '图标大小不能超过 2MB'}, status=status.HTTP_400_BAD_REQUEST)
+
         ext = os.path.splitext(file_obj.name)[1].lower()
-        if ext not in ['.png', '.jpg', '.jpeg', '.svg', '.webp']:
-            return Response({'error': '仅支持 png, jpg, jpeg, svg, webp 格式图片'}, status=status.HTTP_400_BAD_REQUEST)
-        
+        if ext not in ['.png', '.jpg', '.jpeg', '.webp']:
+            return Response({'error': '仅支持 png, jpg, jpeg, webp 格式图片（出于安全考虑禁止上传 SVG）'}, status=status.HTTP_400_BAD_REQUEST)
+
+        head = file_obj.read(16)
+        file_obj.seek(0)
+        is_valid_magic = (
+            (ext == '.png' and head.startswith(b'\x89PNG\r\n\x1a\n'))
+            or (ext in ('.jpg', '.jpeg') and head.startswith(b'\xff\xd8\xff'))
+            or (ext == '.webp' and len(head) >= 12 and head[:4] == b'RIFF' and head[8:12] == b'WEBP')
+        )
+        if not is_valid_magic:
+            return Response({'error': '文件内容与图片格式不匹配，上传已拒绝'}, status=status.HTTP_400_BAD_REQUEST)
+
         filename = f"custom_{uuid.uuid4().hex[:10]}{ext}"
         rel_path = f"application/images/uploads/{filename}"
         saved_path = default_storage.save(rel_path, file_obj)
         url = request.build_absolute_uri(f"/media/{saved_path}")
-        return Response({'success': True, 'path': saved_path, 'url': url})
+        return Response({'success': True, 'code': 2000, 'message': '上传成功', 'data': {'path': saved_path, 'url': url}})
 
 
 class AppUserPointsAccountViewSet(TenantModelViewSet):
@@ -687,20 +726,29 @@ class AppUserPointsAccountViewSet(TenantModelViewSet):
         'tenant', 'application', 'member', 'current_level', 'tenant_user_profile'
     )
     serializer_class = AppUserPointsAccountSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, AppGrowthAdminPermission]
+    admin_only_actions = ('adjust', 'destroy')
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['application', 'member', 'is_enabled', 'current_level']
     search_fields = ['member__username', 'member__email', 'application__name']
     ordering_fields = ['total_points', 'available_points', 'created_at', 'last_points_update']
     ordering = ['-total_points']
 
+    def get_permissions(self):
+        if getattr(self, 'action', None) in ('me', 'my_records', 'list', 'retrieve', 'records'):
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), AppGrowthAdminPermission()]
+
     def get_queryset(self):
         qs = super().get_queryset()
         user = getattr(self.request, 'user', None)
         if user and user.is_authenticated:
-            from users.models import Member
-            if isinstance(user, Member):
+            if is_member_user(user):
                 qs = qs.filter(member=user)
+            elif not is_super_admin_user(user) and getattr(user, 'admin_type', '') != 'tenant_owner':
+                from points.api.permissions import get_user_managed_app_roles
+                app_ids = list(get_user_managed_app_roles(user).keys())
+                qs = qs.filter(application_id__in=app_ids) if app_ids else qs.none()
         return qs
 
     @action(detail=False, methods=['get'])
@@ -841,6 +889,22 @@ class AppUserPointsAccountViewSet(TenantModelViewSet):
         serializer = TenantUserPointsSerializer(records, many=True, context={'request': request})
         return Response(serializer.data)
 
+    @extend_schema(summary="查看成员在该应用的有效权益快照", tags=["成长与权益"])
+    @action(detail=True, methods=['get'], url_path='effective-entitlements')
+    def effective_entitlements(self, request, pk=None):
+        """管理端/成员本人查看该应用账户实时解析的5层有效权益与配额"""
+        account = self.get_object()
+        from points.services.entitlement_resolver import EntitlementResolver
+        snapshot = EntitlementResolver.resolve(
+            account.tenant, account.application, account.member, force_refresh=True, include_hidden=True
+        )
+        return Response({
+            'success': True,
+            'code': 2000,
+            'message': '操作成功',
+            'data': snapshot,
+        })
+
 
 class CheckinConfigViewSet(TenantModelViewSet):
     """
@@ -849,12 +913,17 @@ class CheckinConfigViewSet(TenantModelViewSet):
     """
     queryset = CheckinConfig.objects.select_related('tenant', 'application')
     serializer_class = CheckinConfigSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, AppGrowthAdminPermission]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['application', 'is_active', 'cycle_mode']
     search_fields = ['name', 'application__name']
     ordering_fields = ['created_at', 'updated_at', 'cycle_days']
     ordering = ['-created_at']
+
+    def get_permissions(self):
+        if getattr(self, 'action', None) == 'default_ladder':
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), AppGrowthAdminPermission()]
 
     @action(detail=False, methods=['get'])
     def default_ladder(self, request):
@@ -869,7 +938,7 @@ class UserCheckinStreakViewSet(TenantModelViewSet):
     """
     queryset = UserCheckinStreak.objects.select_related('tenant', 'application', 'member')
     serializer_class = UserCheckinStreakSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, AppGrowthAdminPermission]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['application']
     search_fields = ['member__username', 'member__email', 'application__name']
@@ -884,7 +953,7 @@ class UserCheckinRecordViewSet(TenantModelViewSet):
     """
     queryset = UserCheckinRecord.objects.select_related('tenant', 'application', 'member')
     serializer_class = UserCheckinRecordSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, AppGrowthAdminPermission]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['application', 'is_recheckin', 'checkin_date']
     search_fields = ['member__username', 'member__email', 'application__name']
@@ -898,6 +967,11 @@ class MemberCheckinViewSet(viewsets.ViewSet):
     """
     permission_classes = [IsAuthenticated]
 
+    def finalize_response(self, request, response, *args, **kwargs):
+        resp = super().finalize_response(request, response, *args, **kwargs)
+        resp["Cache-Control"] = "private, no-store"
+        return resp
+
     def _get_tenant(self, request):
         return getattr(request, 'tenant', None) or get_user_tenant(request.user)
 
@@ -905,8 +979,11 @@ class MemberCheckinViewSet(viewsets.ViewSet):
         app_id = None
         if hasattr(request, 'query_params') and request.query_params.get('application_id'):
             app_id = request.query_params.get('application_id')
-        elif hasattr(request, 'data') and hasattr(request.data, 'get'):
+        elif hasattr(request, 'data') and hasattr(request.data, 'get') and request.data.get('application_id'):
             app_id = request.data.get('application_id')
+        else:
+            from common.utils.application_header import get_header_application_id
+            app_id = get_header_application_id(request)
 
         if not app_id:
             return None
@@ -947,8 +1024,10 @@ class MemberCheckinViewSet(viewsets.ViewSet):
         except PointsException as e:
             return Response({
                 'success': False,
-                'error_code': e.error_code,
-                'message': e.detail
+                'code': e.business_code or 4400,
+                'message': str(e.detail),
+                'data': getattr(e, 'response_data', None),
+                'error_code': e.error_code
             }, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=False, methods=['post'])
@@ -970,8 +1049,10 @@ class MemberCheckinViewSet(viewsets.ViewSet):
         except PointsException as e:
             return Response({
                 'success': False,
-                'error_code': e.error_code,
-                'message': e.detail
+                'code': e.business_code or 4400,
+                'message': str(e.detail),
+                'data': getattr(e, 'response_data', None),
+                'error_code': e.error_code
             }, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=False, methods=['get'])
