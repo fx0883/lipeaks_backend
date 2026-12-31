@@ -1,0 +1,98 @@
+name: Generate & Sync Stratagems Media (Production)
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Regenerate all media even if public files exist"
+        type: boolean
+        required: false
+        default: false
+      skip_tts:
+        description: "Skip MiniMax TTS & vocab TTS"
+        type: boolean
+        required: false
+        default: false
+      skip_pdfs:
+        description: "Skip 4-variant PDF rendering"
+        type: boolean
+        required: false
+        default: false
+      slug:
+        description: "Optional single stratagem slug filter"
+        type: string
+        required: false
+        default: ""
+
+concurrency:
+  group: generate-stratagems-media
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    name: Generate 36 Stratagems Audio & Vector PDFs on Server
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: SSH and Generate Stratagems Media
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          command_timeout: 30m
+          script_stop: true
+          script: |
+            echo "=== 1. Checking & rebuilding MOYUN Celery containers with original compose config ==="
+            if docker inspect moyun_celery_worker >/dev/null 2>&1; then
+              CELERY_WORKDIR=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' moyun_celery_worker || true)
+              CELERY_FILES=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.config_files" }}' moyun_celery_worker || true)
+              CELERY_PROJ=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' moyun_celery_worker || true)
+              echo "Detected Celery project=${CELERY_PROJ} workdir=${CELERY_WORKDIR} files=${CELERY_FILES}"
+              if [ -n "$CELERY_WORKDIR" ] && [ -n "$CELERY_FILES" ]; then
+                cd "$CELERY_WORKDIR"
+                COMPOSE_ARGS=""
+                IFS=',' read -ra CF_ARR <<< "$CELERY_FILES"
+                for cf in "${CF_ARR[@]}"; do COMPOSE_ARGS="$COMPOSE_ARGS -f $cf"; done
+                docker compose -p "$CELERY_PROJ" $COMPOSE_ARGS up -d --no-deps --build celery-worker celery-beat
+              fi
+            fi
+
+            echo "=== 2. Preflight ffmpeg/libopus & MINIMAX_API_KEY check ==="
+            docker exec lipeaks_backend python -c "
+            import shutil, subprocess
+            from django.conf import settings
+            print('ffmpeg:', shutil.which('ffmpeg'))
+            r = subprocess.run(['ffmpeg', '-hide_banner', '-encoders'], capture_output=True, text=True)
+            print('libopus:', 'libopus' in r.stdout)
+            print('MINIMAX_API_KEY set:', bool((getattr(settings, 'MINIMAX_API_KEY', '') or '').strip()))
+            print('MINIMAX_MODEL:', getattr(settings, 'MINIMAX_MODEL', ''))
+            "
+
+            echo "=== 3. Generating PDFs + MiniMax dual-speed TTS (.mp3/.opus) + vocab TTS for all 36 stratagems ==="
+            FLAGS="--wave=all"
+            if [ "${{ github.event.inputs.force }}" = "true" ]; then FLAGS="$FLAGS --force"; fi
+            if [ "${{ github.event.inputs.skip_tts }}" = "true" ]; then FLAGS="$FLAGS --skip-tts --skip-vocab-tts"; fi
+            if [ "${{ github.event.inputs.skip_pdfs }}" = "true" ]; then FLAGS="$FLAGS --skip-pdfs"; fi
+            if [ -n "${{ github.event.inputs.slug }}" ]; then FLAGS="$FLAGS --slug=${{ github.event.inputs.slug }}"; fi
+            docker exec lipeaks_backend python manage.py generate_stratagems_media $FLAGS
+
+            echo "=== 4. Revalidating MOYUN Web ISR cache ==="
+            cd /opt/lipeaks/lipeaks_moyun
+            REVAL_SECRET=""
+            if [ -f .env ]; then
+              REVAL_SECRET=$(grep '^MOYUN_REVALIDATE_SECRET=' .env | cut -d= -f2- || true)
+            fi
+            if [ -n "$REVAL_SECRET" ]; then
+              curl -fsS -X POST http://127.0.0.1:3004/api/revalidate/ \
+                -H "x-moyun-revalidate-secret: ${REVAL_SECRET}" \
+                -H "Content-Type: application/json" \
+                -d '{"tags":["moyun:stratagems","moyun:status"]}' || true
+              echo ""
+            fi
+            for route in /stratagems/ /stratagems/man-tian-guo-hai/ /stratagems/wei-wei-jiu-zhao/; do
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "http://127.0.0.1:3004${route}" || true)
+              echo "Warmup ${route} -> HTTP ${CODE}"
+            done
+            echo "Stratagems media sync completed!"

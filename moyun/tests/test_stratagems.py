@@ -320,3 +320,19 @@ def test_set_1_mastery_unlocks_completed_set(stratagem_env):
         last_data = resp.data["data"] if "data" in resp.data else resp.data
     assert last_data is not None
     assert last_data["summary"]["completed_sets"] == [1]
+
+
+@pytest.mark.django_db
+def test_generate_stratagems_media_command_pdfs_and_promote(stratagem_env):
+    tenant = stratagem_env["tenant"]
+    call_command(
+        "generate_stratagems_media",
+        "--wave=1a",
+        "--slug=man-tian-guo-hai",
+        "--skip-tts",
+        "--skip-vocab-tts",
+    )
+    s = Stratagem.objects.get(tenant=tenant, slug="man-tian-guo-hai")
+    for attr in ("pdf_hans_letter_path", "pdf_hans_a4_path", "pdf_hant_letter_path", "pdf_hant_a4_path"):
+        assert getattr(s, attr).startswith("moyun/public/stratagems/pdf/")
+    assert validate_stratagem_for_publish(s, require_media_files=True) == []

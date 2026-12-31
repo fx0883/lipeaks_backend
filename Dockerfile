@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     default-libmysqlclient-dev \
     pkg-config \
     curl \
+    ffmpeg \
     libpango-1.0-0 \
     libpangocairo-1.0-0 \
     libharfbuzz0b \

@@ -93,7 +93,7 @@ def _build_stratagem_html(stratagem, variant: str) -> str:
 <meta charset="utf-8" />
 <style>
   @page {{ size: {page_css}; margin: 16mm 14mm 18mm 14mm; }}
-  body {{ font-family: 'LXGW WenKai TC', 'LXGW WenKai', 'Noto Serif CJK TC', 'Noto Serif SC', serif; color: #181A18; background: #FFFFFF; font-size: 11pt; line-height: 1.55; }}
+  body {{ font-family: 'LXGW WenKai TC', 'LXGW WenKai', 'Noto Serif CJK SC', 'Noto Serif CJK TC', 'Noto Sans CJK SC', 'Noto Sans CJK TC', serif; color: #181A18; background: #FFFFFF; font-size: 11pt; line-height: 1.55; }}
   .kicker {{ color: #6B4C1E; font-size: 8.5pt; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }}
   h1 {{ margin: 4px 0 2px; font-size: 24pt; color: #181A18; }}
   .sub {{ font-size: 10.5pt; color: #535852; margin-bottom: 12px; border-bottom: 1.5px solid #181A18; padding-bottom: 8px; }}
