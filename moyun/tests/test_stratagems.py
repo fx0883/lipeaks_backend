@@ -336,3 +336,81 @@ def test_generate_stratagems_media_command_pdfs_and_promote(stratagem_env):
     for attr in ("pdf_hans_letter_path", "pdf_hans_a4_path", "pdf_hant_letter_path", "pdf_hant_a4_path"):
         assert getattr(s, attr).startswith("moyun/public/stratagems/pdf/")
     assert validate_stratagem_for_publish(s, require_media_files=True) == []
+
+
+@pytest.mark.django_db
+def test_import_stratagems_media_bundle_promotes_all_assets(stratagem_env, tmp_path):
+    import tarfile
+
+    tenant = stratagem_env["tenant"]
+    s = Stratagem.objects.get(tenant=tenant, slug="man-tian-guo-hai")
+
+    # Build minimal valid monotonic timings for maxim + commentary
+    def _stamp(lines):
+        cursor = 0
+        out = []
+        for ln in lines:
+            row = json.loads(json.dumps(ln))
+            end = cursor + 1000
+            row["timing"] = {
+                "normal": {"start_ms": cursor, "end_ms": end},
+                "slow": {"start_ms": cursor, "end_ms": end},
+            }
+            c_cur = cursor
+            for ch in row["chars"]:
+                ch["timing"] = {
+                    "normal": {"start_ms": c_cur, "end_ms": c_cur + 10},
+                    "slow": {"start_ms": c_cur, "end_ms": c_cur + 10},
+                }
+                c_cur += 10
+            cursor = end + 100
+            out.append(row)
+        return out
+
+    audio_dir = tmp_path / "audio_src"
+    (audio_dir / "audio" / s.slug).mkdir(parents=True)
+    (audio_dir / "vocab").mkdir(parents=True)
+    for fn in ("normal.mp3", "slow.mp3", "normal.opus", "slow.opus"):
+        (audio_dir / "audio" / s.slug / fn).write_bytes(b"ID3fake" if fn.endswith(".mp3") else b"OggSfake")
+    (audio_dir / "vocab" / "aabbccddeeff.mp3").write_bytes(b"ID3vocab")
+
+    manifest = {
+        "stratagems": {
+            s.slug: {
+                "audio_normal": f"audio/{s.slug}/normal.mp3",
+                "audio_slow": f"audio/{s.slug}/slow.mp3",
+                "audio_normal_opus": f"audio/{s.slug}/normal.opus",
+                "audio_slow_opus": f"audio/{s.slug}/slow.opus",
+                "audio_alignment_json": {"normal": {"duration_ms": 2000}, "slow": {"duration_ms": 2000}},
+                "maxim_lines_json": _stamp(s.maxim_lines_json),
+                "commentary_lines_json": _stamp(s.commentary_lines_json),
+                "vocab_audio_map_json": {
+                    s.title_hans: {"hash12": "aabbccddeeff", "file": "vocab/aabbccddeeff.mp3", "duration_ms": 500}
+                },
+            }
+        }
+    }
+    (audio_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    audio_tar = tmp_path / "audio.tar.gz"
+    with tarfile.open(audio_tar, "w:gz") as tf:
+        tf.add(audio_dir / "manifest.json", arcname="manifest.json")
+        tf.add(audio_dir / "audio", arcname="audio")
+        tf.add(audio_dir / "vocab", arcname="vocab")
+
+    pdf_dir = tmp_path / "pdf_src" / "pdfs" / s.slug
+    pdf_dir.mkdir(parents=True)
+    for v in ("hans-letter", "hans-a4", "hant-letter", "hant-a4"):
+        (pdf_dir / f"{v}.pdf").write_bytes(b"%PDF-1.7 fake\n%%EOF\n")
+    pdf_tar = tmp_path / "pdfs.tar.gz"
+    with tarfile.open(pdf_tar, "w:gz") as tf:
+        tf.add(tmp_path / "pdf_src" / "pdfs", arcname="pdfs")
+
+    call_command("import_stratagems_media_bundle", f"--audio-tar={audio_tar}", f"--pdf-tar={pdf_tar}")
+    s.refresh_from_db()
+    for attr in (
+        "audio_normal_path", "audio_slow_path", "audio_normal_opus_path", "audio_slow_opus_path",
+        "pdf_hans_letter_path", "pdf_hans_a4_path", "pdf_hant_letter_path", "pdf_hant_a4_path",
+    ):
+        assert getattr(s, attr).startswith("moyun/public/stratagems/")
+    assert s.vocab_audio_map_json[s.title_hans]["path"].startswith("moyun/public/stratagems/vocab/")
+    assert validate_stratagem_for_publish(s, require_media_files=True) == []
