@@ -9,9 +9,9 @@ x-backend-env: &backend-env
   REDIS_URL: ${REDIS_URL:-redis://redis:6379/1}
   CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
   CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
-  MOYUN_WEB_URL: ${MOYUN_WEB_URL:-https://moyun.145.223.97.208.sslip.io}
+  MOYUN_WEB_URL: ${MOYUN_WEB_URL:-https://moyunchinese.online}
   MOYUN_WEB_INTERNAL_URL: ${MOYUN_WEB_INTERNAL_URL:-http://lipeaks_moyun_web:3000}
-  MOYUN_ALLOWED_ORIGINS: ${MOYUN_ALLOWED_ORIGINS:-https://moyun.145.223.97.208.sslip.io,https://moyun.cloud,https://www.moyun.cloud,https://admin.lipeaks.cloud}
+  MOYUN_ALLOWED_ORIGINS: ${MOYUN_ALLOWED_ORIGINS:-https://moyunchinese.online,https://www.moyunchinese.online,https://moyun.145.223.97.208.sslip.io,https://moyun.cloud,https://www.moyun.cloud,https://admin.lipeaks.cloud}
   MOYUN_PUBLIC_MEDIA_ORIGIN: ${MOYUN_PUBLIC_MEDIA_ORIGIN:-https://api.lipeaks.cloud}
   MOYUN_TOKEN_PEPPER: ${MOYUN_TOKEN_PEPPER}
   MOYUN_REVALIDATE_SECRET: ${MOYUN_REVALIDATE_SECRET}
