@@ -1159,7 +1159,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.6, p.7)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "圍魏救趙",
+          "variant_text": "围魏救赵",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.6, p.7).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 6, 7 页）核校。"
         }
       ],
       "iching_hexagram_json": null,
@@ -1184,45 +1189,76 @@
           {
             "domain": "Project Rescue",
             "title_en": "Project Rescue",
-            "scenario_en": "Instead of arguing over symptoms inside a jammed launch meeting, fix the upstream dependency blocking both teams."
+            "scenario_en": "Instead of arguing over symptoms inside a jammed launch meeting, fix the upstream dependency blocking both teams.",
+            "constructive_takeaway_en": "Instead of arguing over symptoms inside a jammed launch meeting, fix the upstream dependency blocking both teams."
           },
           {
             "domain": "Time Allocation",
             "title_en": "Time Allocation",
-            "scenario_en": "When a backlog surges, clear the single recurring interruption rather than working late nights on individual tickets."
+            "scenario_en": "When a backlog surges, clear the single recurring interruption rather than working late nights on individual tickets.",
+            "constructive_takeaway_en": "When a backlog surges, clear the single recurring interruption rather than working late nights on individual tickets."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Besiege Wei to rescue Zhao, what deserves attention first?",
-        "option_a_en": "Relieve pressure indirectly by targeting an exposed core.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Besiege Wei to rescue Zhao\" (围魏救赵). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Relieve pressure indirectly by targeting an exposed core."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (围魏救赵): Splitting a concentrated rival is stronger than confronting it head-on. Indirect problem-solving shines when head-on resistance drains everyone. Use it constructively to remove root bottlenecks and rebalance overloaded priorities rather than escalating conflict."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "围",
-          "char_hant": "圍",
-          "gloss_en": "surround"
+          "term_hans": "围",
+          "term_hant": "圍",
+          "pinyin": "wéi",
+          "zhuyin": "ㄨㄟˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "surround",
+          "contrast_en": "Key character in 围魏救赵 (Besiege Wei to rescue Zhao)."
         },
         {
-          "char_hans": "魏",
-          "char_hant": "魏",
-          "gloss_en": "Wei state"
+          "term_hans": "魏",
+          "term_hant": "魏",
+          "pinyin": "wèi",
+          "zhuyin": "ㄨㄟˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "Wei state",
+          "contrast_en": "Key character in 围魏救赵 (Besiege Wei to rescue Zhao)."
         },
         {
-          "char_hans": "救",
-          "char_hant": "救",
-          "gloss_en": "rescue"
+          "term_hans": "救",
+          "term_hant": "救",
+          "pinyin": "jiù",
+          "zhuyin": "ㄐㄧㄡˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "rescue",
+          "contrast_en": "Key character in 围魏救赵 (Besiege Wei to rescue Zhao)."
         },
         {
-          "char_hans": "赵",
-          "char_hant": "趙",
-          "gloss_en": "Zhao state"
+          "term_hans": "赵",
+          "term_hant": "趙",
+          "pinyin": "zhào",
+          "zhuyin": "ㄓㄠˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "Zhao state",
+          "contrast_en": "Key character in 围魏救赵 (Besiege Wei to rescue Zhao)."
         },
         {
-          "char_hans": "敌",
-          "char_hant": "敵",
-          "gloss_en": "rival"
+          "term_hans": "敌",
+          "term_hant": "敵",
+          "pinyin": "dí",
+          "zhuyin": "ㄉㄧˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "rival",
+          "contrast_en": "Key character in 围魏救赵 (Besiege Wei to rescue Zhao)."
         }
       ],
       "counterplay_json": {
@@ -1795,7 +1831,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.7)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "借刀殺人",
+          "variant_text": "借刀杀人",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.7).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 7 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -1830,45 +1871,76 @@
           {
             "domain": "Workplace Mediation",
             "title_en": "Workplace Mediation",
-            "scenario_en": "Spot when a colleague tries to push you into escalating a complaint they refuse to sign themselves."
+            "scenario_en": "Spot when a colleague tries to push you into escalating a complaint they refuse to sign themselves.",
+            "constructive_takeaway_en": "Spot when a colleague tries to push you into escalating a complaint they refuse to sign themselves."
           },
           {
             "domain": "Vendor Escalation",
             "title_en": "Vendor Escalation",
-            "scenario_en": "Verify who actually benefits before taking a rigid stance against another department."
+            "scenario_en": "Verify who actually benefits before taking a rigid stance against another department.",
+            "constructive_takeaway_en": "Verify who actually benefits before taking a rigid stance against another department."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Borrow a knife to act, what deserves attention first?",
-        "option_a_en": "Leverage third-party incentives rather than direct friction.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Borrow a knife to act\" (借刀杀人). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Leverage third-party incentives rather than direct friction."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (借刀杀人): When the issue is clear and allies hesitate, align third-party incentives cleanly. Taught strictly as systems & coalition literacy: learn to recognize when an intermediary is steering you toward fighting their battle. Healthy coalitions rest on transparent, mutually declared incentives."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "借",
-          "char_hant": "借",
-          "gloss_en": "borrow"
+          "term_hans": "借",
+          "term_hant": "借",
+          "pinyin": "jiè",
+          "zhuyin": "ㄐㄧㄝˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "borrow",
+          "contrast_en": "Key character in 借刀杀人 (Borrow a knife to act)."
         },
         {
-          "char_hans": "刀",
-          "char_hant": "刀",
-          "gloss_en": "blade"
+          "term_hans": "刀",
+          "term_hant": "刀",
+          "pinyin": "dāo",
+          "zhuyin": "ㄉㄠ",
+          "pos_tag": "core-char",
+          "gloss_en": "blade",
+          "contrast_en": "Key character in 借刀杀人 (Borrow a knife to act)."
         },
         {
-          "char_hans": "杀",
-          "char_hant": "殺",
-          "gloss_en": "diminish/act"
+          "term_hans": "杀",
+          "term_hant": "殺",
+          "pinyin": "shā",
+          "zhuyin": "ㄕㄚ",
+          "pos_tag": "core-char",
+          "gloss_en": "diminish/act",
+          "contrast_en": "Key character in 借刀杀人 (Borrow a knife to act)."
         },
         {
-          "char_hans": "人",
-          "char_hant": "人",
-          "gloss_en": "person"
+          "term_hans": "人",
+          "term_hant": "人",
+          "pinyin": "rén",
+          "zhuyin": "ㄖㄣˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "person",
+          "contrast_en": "Key character in 借刀杀人 (Borrow a knife to act)."
         },
         {
-          "char_hans": "友",
-          "char_hant": "友",
-          "gloss_en": "ally"
+          "term_hans": "友",
+          "term_hant": "友",
+          "pinyin": "yǒu",
+          "zhuyin": "ㄧㄡˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "ally",
+          "contrast_en": "Key character in 借刀杀人 (Borrow a knife to act)."
         }
       ],
       "counterplay_json": {
@@ -2335,7 +2407,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.7, p.8)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "以逸待勞",
+          "variant_text": "以逸待劳",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.7, p.8).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 7, 8 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -2370,45 +2447,76 @@
           {
             "domain": "Negotiation Pacing",
             "title_en": "Negotiation Pacing",
-            "scenario_en": "Let impatient deadlines pass calmly so you review contracts with a rested mind."
+            "scenario_en": "Let impatient deadlines pass calmly so you review contracts with a rested mind.",
+            "constructive_takeaway_en": "Let impatient deadlines pass calmly so you review contracts with a rested mind."
           },
           {
             "domain": "Exam & Study Rhythm",
             "title_en": "Exam & Study Rhythm",
-            "scenario_en": "Conserve focus for core concepts instead of burning out on low-value cramming."
+            "scenario_en": "Conserve focus for core concepts instead of burning out on low-value cramming.",
+            "constructive_takeaway_en": "Conserve focus for core concepts instead of burning out on low-value cramming."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Wait at ease for the tired rival, what deserves attention first?",
-        "option_a_en": "Preserve energy until the decisive turning point arrives.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Wait at ease for the tired rival\" (以逸待劳). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Preserve energy until the decisive turning point arrives."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (以逸待劳): Wear down overextension without reckless clashes; temper hardness with patience. Pacing is one of the healthiest strategic habits in modern life. Resting deliberately, automating routine prep, and picking the right moment prevent burnout and hasty mistakes."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "逸",
-          "char_hant": "逸",
-          "gloss_en": "ease/rest"
+          "term_hans": "逸",
+          "term_hant": "逸",
+          "pinyin": "yì",
+          "zhuyin": "ㄧˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "ease/rest",
+          "contrast_en": "Key character in 以逸待劳 (Wait at ease for the tired rival)."
         },
         {
-          "char_hans": "待",
-          "char_hant": "待",
-          "gloss_en": "await"
+          "term_hans": "待",
+          "term_hant": "待",
+          "pinyin": "dài",
+          "zhuyin": "ㄉㄞˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "await",
+          "contrast_en": "Key character in 以逸待劳 (Wait at ease for the tired rival)."
         },
         {
-          "char_hans": "劳",
-          "char_hant": "勞",
-          "gloss_en": "fatigue"
+          "term_hans": "劳",
+          "term_hant": "勞",
+          "pinyin": "láo",
+          "zhuyin": "ㄌㄠˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "fatigue",
+          "contrast_en": "Key character in 以逸待劳 (Wait at ease for the tired rival)."
         },
         {
-          "char_hans": "柔",
-          "char_hant": "柔",
-          "gloss_en": "yielding"
+          "term_hans": "柔",
+          "term_hant": "柔",
+          "pinyin": "róu",
+          "zhuyin": "ㄖㄡˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "yielding",
+          "contrast_en": "Key character in 以逸待劳 (Wait at ease for the tired rival)."
         },
         {
-          "char_hans": "困",
-          "char_hant": "困",
-          "gloss_en": "wear down"
+          "term_hans": "困",
+          "term_hant": "困",
+          "pinyin": "kùn",
+          "zhuyin": "ㄎㄨㄣˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "wear down",
+          "contrast_en": "Key character in 以逸待劳 (Wait at ease for the tired rival)."
         }
       ],
       "counterplay_json": {
@@ -2922,7 +3030,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.8)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "趁火打劫",
+          "variant_text": "趁火打劫",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.8).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 8 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -2957,45 +3070,76 @@
           {
             "domain": "Crisis Contracting",
             "title_en": "Crisis Contracting",
-            "scenario_en": "Avoid signing emergency vendor lock-in deals during an outage without reading exit clauses."
+            "scenario_en": "Avoid signing emergency vendor lock-in deals during an outage without reading exit clauses.",
+            "constructive_takeaway_en": "Avoid signing emergency vendor lock-in deals during an outage without reading exit clauses."
           },
           {
             "domain": "Market Panic",
             "title_en": "Market Panic",
-            "scenario_en": "Keep liquidity buffers so downturns never force distressed asset sales."
+            "scenario_en": "Keep liquidity buffers so downturns never force distressed asset sales.",
+            "constructive_takeaway_en": "Keep liquidity buffers so downturns never force distressed asset sales."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Exploit a crisis, what deserves attention first?",
-        "option_a_en": "Spot opportunism early and fortify your own house first.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Exploit a crisis\" (趁火打劫). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Spot opportunism early and fortify your own house first."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (趁火打劫): When external disruption grows severe, decisive timing shifts the balance. Studied strictly as crisis-resilience literacy: never prey on others in distress. Learn instead how vulnerable periods invite predatory terms, and protect your team or household with backups before a storm hits."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "趁",
-          "char_hant": "趁",
-          "gloss_en": "seize/while"
+          "term_hans": "趁",
+          "term_hant": "趁",
+          "pinyin": "chèn",
+          "zhuyin": "ㄔㄣˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "seize/while",
+          "contrast_en": "Key character in 趁火打劫 (Exploit a crisis)."
         },
         {
-          "char_hans": "火",
-          "char_hant": "火",
-          "gloss_en": "fire/crisis"
+          "term_hans": "火",
+          "term_hant": "火",
+          "pinyin": "huǒ",
+          "zhuyin": "ㄏㄨㄛˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "fire/crisis",
+          "contrast_en": "Key character in 趁火打劫 (Exploit a crisis)."
         },
         {
-          "char_hans": "打",
-          "char_hant": "打",
-          "gloss_en": "strike"
+          "term_hans": "打",
+          "term_hant": "打",
+          "pinyin": "dǎ",
+          "zhuyin": "ㄉㄚˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "strike",
+          "contrast_en": "Key character in 趁火打劫 (Exploit a crisis)."
         },
         {
-          "char_hans": "劫",
-          "char_hant": "劫",
-          "gloss_en": "plunder"
+          "term_hans": "劫",
+          "term_hant": "劫",
+          "pinyin": "jié",
+          "zhuyin": "ㄐㄧㄝˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "plunder",
+          "contrast_en": "Key character in 趁火打劫 (Exploit a crisis)."
         },
         {
-          "char_hans": "利",
-          "char_hant": "利",
-          "gloss_en": "advantage"
+          "term_hans": "利",
+          "term_hant": "利",
+          "pinyin": "lì",
+          "zhuyin": "ㄌㄧˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "advantage",
+          "contrast_en": "Key character in 趁火打劫 (Exploit a crisis)."
         }
       ],
       "counterplay_json": {
@@ -3530,7 +3674,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.9)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "聲東擊西",
+          "variant_text": "声东击西",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.9).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 9 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -3565,45 +3714,76 @@
           {
             "domain": "Media Literacy",
             "title_en": "Media Literacy",
-            "scenario_en": "When one headline explodes, check which quiet filing or deadline occurs the same afternoon."
+            "scenario_en": "When one headline explodes, check which quiet filing or deadline occurs the same afternoon.",
+            "constructive_takeaway_en": "When one headline explodes, check which quiet filing or deadline occurs the same afternoon."
           },
           {
             "domain": "Design Critique",
             "title_en": "Design Critique",
-            "scenario_en": "Keep focus on core usability metrics instead of loud cosmetic debates."
+            "scenario_en": "Keep focus on core usability metrics instead of loud cosmetic debates.",
+            "constructive_takeaway_en": "Keep focus on core usability metrics instead of loud cosmetic debates."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Sound in the east, strike in the west, what deserves attention first?",
-        "option_a_en": "Direct attention calmly to open the true focal lane.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Sound in the east, strike in the west\" (声东击西). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Direct attention calmly to open the true focal lane."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (声东击西): When attention scatters, unguarded flanks open unexpectedly. In modern life this teaches attentional hygiene: loud controversies often pull focus away from quiet policy or budget changes. Guard where your real attention goes."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "声",
-          "char_hant": "聲",
-          "gloss_en": "sound/signal"
+          "term_hans": "声",
+          "term_hant": "聲",
+          "pinyin": "shēng",
+          "zhuyin": "ㄕㄥ",
+          "pos_tag": "core-char",
+          "gloss_en": "sound/signal",
+          "contrast_en": "Key character in 声东击西 (Sound in the east, strike in the west)."
         },
         {
-          "char_hans": "东",
-          "char_hant": "東",
-          "gloss_en": "east"
+          "term_hans": "东",
+          "term_hant": "東",
+          "pinyin": "dōng",
+          "zhuyin": "ㄉㄨㄥ",
+          "pos_tag": "core-char",
+          "gloss_en": "east",
+          "contrast_en": "Key character in 声东击西 (Sound in the east, strike in the west)."
         },
         {
-          "char_hans": "击",
-          "char_hant": "擊",
-          "gloss_en": "strike"
+          "term_hans": "击",
+          "term_hant": "擊",
+          "pinyin": "jī",
+          "zhuyin": "ㄐㄧ",
+          "pos_tag": "core-char",
+          "gloss_en": "strike",
+          "contrast_en": "Key character in 声东击西 (Sound in the east, strike in the west)."
         },
         {
-          "char_hans": "西",
-          "char_hant": "西",
-          "gloss_en": "west"
+          "term_hans": "西",
+          "term_hant": "西",
+          "pinyin": "xī",
+          "zhuyin": "ㄒㄧ",
+          "pos_tag": "core-char",
+          "gloss_en": "west",
+          "contrast_en": "Key character in 声东击西 (Sound in the east, strike in the west)."
         },
         {
-          "char_hans": "乱",
-          "char_hant": "亂",
-          "gloss_en": "scatter"
+          "term_hans": "乱",
+          "term_hant": "亂",
+          "pinyin": "luàn",
+          "zhuyin": "ㄌㄨㄢˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "scatter",
+          "contrast_en": "Key character in 声东击西 (Sound in the east, strike in the west)."
         }
       ],
       "counterplay_json": {
@@ -4044,7 +4224,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.9, p.10)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "無中生有",
+          "variant_text": "无中生有",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.9, p.10).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 9, 10 页）核校。"
         }
       ],
       "iching_hexagram_json": null,
@@ -4069,45 +4254,76 @@
           {
             "domain": "Alert Fatigue",
             "title_en": "Alert Fatigue",
-            "scenario_en": "Noisy dashboards train engineers to ignore the one genuine incident alarm."
+            "scenario_en": "Noisy dashboards train engineers to ignore the one genuine incident alarm.",
+            "constructive_takeaway_en": "Noisy dashboards train engineers to ignore the one genuine incident alarm."
           },
           {
             "domain": "Rumor Verification",
             "title_en": "Rumor Verification",
-            "scenario_en": "Require primary evidence before escalating unverified screenshots."
+            "scenario_en": "Require primary evidence before escalating unverified screenshots.",
+            "constructive_takeaway_en": "Require primary evidence before escalating unverified screenshots."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Create something from nothing, what deserves attention first?",
-        "option_a_en": "Recognize alert fatigue when false alarms dull vigilance.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Create something from nothing\" (无中生有). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Recognize alert fatigue when false alarms dull vigilance."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (无中生有): What starts as a thin signal gains force when complacency drops guard. Learn why repeated false alarms cause even sharp teams to silence real warnings. Calibrate monitoring thresholds so alerts stay meaningful and verifiable."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "无",
-          "char_hant": "無",
-          "gloss_en": "nothing"
+          "term_hans": "无",
+          "term_hant": "無",
+          "pinyin": "wú",
+          "zhuyin": "ㄨˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "nothing",
+          "contrast_en": "Key character in 无中生有 (Create something from nothing)."
         },
         {
-          "char_hans": "中",
-          "char_hant": "中",
-          "gloss_en": "within"
+          "term_hans": "中",
+          "term_hant": "中",
+          "pinyin": "zhōng",
+          "zhuyin": "ㄓㄨㄥ",
+          "pos_tag": "core-char",
+          "gloss_en": "within",
+          "contrast_en": "Key character in 无中生有 (Create something from nothing)."
         },
         {
-          "char_hans": "生",
-          "char_hant": "生",
-          "gloss_en": "arise"
+          "term_hans": "生",
+          "term_hant": "生",
+          "pinyin": "shēng",
+          "zhuyin": "ㄕㄥ",
+          "pos_tag": "core-char",
+          "gloss_en": "arise",
+          "contrast_en": "Key character in 无中生有 (Create something from nothing)."
         },
         {
-          "char_hans": "有",
-          "char_hant": "有",
-          "gloss_en": "existence"
+          "term_hans": "有",
+          "term_hant": "有",
+          "pinyin": "yǒu",
+          "zhuyin": "ㄧㄡˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "existence",
+          "contrast_en": "Key character in 无中生有 (Create something from nothing)."
         },
         {
-          "char_hans": "实",
-          "char_hant": "實",
-          "gloss_en": "real"
+          "term_hans": "实",
+          "term_hant": "實",
+          "pinyin": "shí",
+          "zhuyin": "ㄕˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "real",
+          "contrast_en": "Key character in 无中生有 (Create something from nothing)."
         }
       ],
       "counterplay_json": {
@@ -4589,7 +4805,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.10, p.11)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "暗渡陳倉",
+          "variant_text": "暗渡陈仓",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.10, p.11).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 10, 11 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -4624,45 +4845,76 @@
           {
             "domain": "Platform Migration",
             "title_en": "Platform Migration",
-            "scenario_en": "Keep routine maintenance visible while shipping the next-generation core safely behind feature flags."
+            "scenario_en": "Keep routine maintenance visible while shipping the next-generation core safely behind feature flags.",
+            "constructive_takeaway_en": "Keep routine maintenance visible while shipping the next-generation core safely behind feature flags."
           },
           {
             "domain": "Skill Building",
             "title_en": "Skill Building",
-            "scenario_en": "Perform daily work reliably while quietly cultivating long-term mastery."
+            "scenario_en": "Perform daily work reliably while quietly cultivating long-term mastery.",
+            "constructive_takeaway_en": "Perform daily work reliably while quietly cultivating long-term mastery."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Cross via Chencang in secret, what deserves attention first?",
-        "option_a_en": "Pair visible maintenance with a quiet primary track.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Cross via Chencang in secret\" (暗渡陈仓). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Pair visible maintenance with a quiet primary track."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (暗渡陈仓): Show steady routine openly while advancing a well-prepared secondary path. Constructive dual-track planning lets teams keep legacy operations running steadily while migrating quietly to a cleaner architecture behind the scenes."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "暗",
-          "char_hant": "暗",
-          "gloss_en": "hidden"
+          "term_hans": "暗",
+          "term_hant": "暗",
+          "pinyin": "àn",
+          "zhuyin": "ㄢˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "hidden",
+          "contrast_en": "Key character in 暗渡陈仓 (Cross via Chencang in secret)."
         },
         {
-          "char_hans": "渡",
-          "char_hant": "渡",
-          "gloss_en": "cross"
+          "term_hans": "渡",
+          "term_hant": "渡",
+          "pinyin": "dù",
+          "zhuyin": "ㄉㄨˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "cross",
+          "contrast_en": "Key character in 暗渡陈仓 (Cross via Chencang in secret)."
         },
         {
-          "char_hans": "陈",
-          "char_hant": "陳",
-          "gloss_en": "Chen"
+          "term_hans": "陈",
+          "term_hant": "陳",
+          "pinyin": "chén",
+          "zhuyin": "ㄔㄣˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "Chen",
+          "contrast_en": "Key character in 暗渡陈仓 (Cross via Chencang in secret)."
         },
         {
-          "char_hans": "仓",
-          "char_hant": "倉",
-          "gloss_en": "granary"
+          "term_hans": "仓",
+          "term_hant": "倉",
+          "pinyin": "cāng",
+          "zhuyin": "ㄘㄤ",
+          "pos_tag": "core-char",
+          "gloss_en": "granary",
+          "contrast_en": "Key character in 暗渡陈仓 (Cross via Chencang in secret)."
         },
         {
-          "char_hans": "栈",
-          "char_hant": "棧",
-          "gloss_en": "plank road"
+          "term_hans": "栈",
+          "term_hant": "棧",
+          "pinyin": "zhàn",
+          "zhuyin": "ㄓㄢˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "plank road",
+          "contrast_en": "Key character in 暗渡陈仓 (Cross via Chencang in secret)."
         }
       ],
       "counterplay_json": {
@@ -5200,7 +5452,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.11, p.12)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "隔岸觀火",
+          "variant_text": "隔岸观火",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.11, p.12).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 11, 12 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -5235,45 +5492,76 @@
           {
             "domain": "Community Moderation",
             "title_en": "Community Moderation",
-            "scenario_en": "Avoid escalating transient heated threads when calm silence cools tempers naturally."
+            "scenario_en": "Avoid escalating transient heated threads when calm silence cools tempers naturally.",
+            "constructive_takeaway_en": "Avoid escalating transient heated threads when calm silence cools tempers naturally."
           },
           {
             "domain": "Partner Conflict",
             "title_en": "Partner Conflict",
-            "scenario_en": "Clarify boundaries instead of rescuing someone from choices they must learn to navigate."
+            "scenario_en": "Clarify boundaries instead of rescuing someone from choices they must learn to navigate.",
+            "constructive_takeaway_en": "Clarify boundaries instead of rescuing someone from choices they must learn to navigate."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Watch fires across the river, what deserves attention first?",
-        "option_a_en": "Pause before intervening prematurely in others' disputes.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Watch fires across the river\" (隔岸观火). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Pause before intervening prematurely in others' disputes."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (隔岸观火): When internal order collapses, rushing in only redirects friction onto yourself. Restraint prevents unnecessary collateral damage. Step back to observe whether a heated dispute settles on its own before investing energy or taking sides."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "隔",
-          "char_hant": "隔",
-          "gloss_en": "separate"
+          "term_hans": "隔",
+          "term_hant": "隔",
+          "pinyin": "gé",
+          "zhuyin": "ㄍㄜˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "separate",
+          "contrast_en": "Key character in 隔岸观火 (Watch fires across the river)."
         },
         {
-          "char_hans": "岸",
-          "char_hant": "岸",
-          "gloss_en": "bank/shore"
+          "term_hans": "岸",
+          "term_hant": "岸",
+          "pinyin": "àn",
+          "zhuyin": "ㄢˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "bank/shore",
+          "contrast_en": "Key character in 隔岸观火 (Watch fires across the river)."
         },
         {
-          "char_hans": "观",
-          "char_hant": "觀",
-          "gloss_en": "observe"
+          "term_hans": "观",
+          "term_hant": "觀",
+          "pinyin": "guān",
+          "zhuyin": "ㄍㄨㄢ",
+          "pos_tag": "core-char",
+          "gloss_en": "observe",
+          "contrast_en": "Key character in 隔岸观火 (Watch fires across the river)."
         },
         {
-          "char_hans": "火",
-          "char_hant": "火",
-          "gloss_en": "fire"
+          "term_hans": "火",
+          "term_hant": "火",
+          "pinyin": "huǒ",
+          "zhuyin": "ㄏㄨㄛˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "fire",
+          "contrast_en": "Key character in 隔岸观火 (Watch fires across the river)."
         },
         {
-          "char_hans": "顺",
-          "char_hant": "順",
-          "gloss_en": "align"
+          "term_hans": "顺",
+          "term_hant": "順",
+          "pinyin": "shùn",
+          "zhuyin": "ㄕㄨㄣˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "align",
+          "contrast_en": "Key character in 隔岸观火 (Watch fires across the river)."
         }
       ],
       "counterplay_json": {
@@ -6643,7 +6931,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.13)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "李代桃僵",
+          "variant_text": "李代桃僵",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.13).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 13 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -6678,45 +6971,76 @@
           {
             "domain": "Scope Triage",
             "title_en": "Scope Triage",
-            "scenario_en": "Cut secondary polish features to hit the core reliability milestone on time."
+            "scenario_en": "Cut secondary polish features to hit the core reliability milestone on time.",
+            "constructive_takeaway_en": "Cut secondary polish features to hit the core reliability milestone on time."
           },
           {
             "domain": "Portfolio Risk",
             "title_en": "Portfolio Risk",
-            "scenario_en": "Accept a small defined loss early instead of letting a bad bet sink everything."
+            "scenario_en": "Accept a small defined loss early instead of letting a bad bet sink everything.",
+            "constructive_takeaway_en": "Accept a small defined loss early instead of letting a bad bet sink everything."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Plum tree sacrifices for the peach, what deserves attention first?",
-        "option_a_en": "Accept a small calculated trade-off to safeguard core goals.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Plum tree sacrifices for the peach\" (李代桃僵). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Accept a small calculated trade-off to safeguard core goals."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (李代桃僵): When loss is unavoidable, trim a secondary branch to preserve the core. Every finite schedule or budget demands honest trade-offs. Sacrificing a low-priority feature protects shipping quality and team health."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "李",
-          "char_hant": "李",
-          "gloss_en": "plum"
+          "term_hans": "李",
+          "term_hant": "李",
+          "pinyin": "lǐ",
+          "zhuyin": "ㄌㄧˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "plum",
+          "contrast_en": "Key character in 李代桃僵 (Plum tree sacrifices for the peach)."
         },
         {
-          "char_hans": "代",
-          "char_hant": "代",
-          "gloss_en": "substitute"
+          "term_hans": "代",
+          "term_hant": "代",
+          "pinyin": "dài",
+          "zhuyin": "ㄉㄞˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "substitute",
+          "contrast_en": "Key character in 李代桃僵 (Plum tree sacrifices for the peach)."
         },
         {
-          "char_hans": "桃",
-          "char_hant": "桃",
-          "gloss_en": "peach"
+          "term_hans": "桃",
+          "term_hant": "桃",
+          "pinyin": "táo",
+          "zhuyin": "ㄊㄠˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "peach",
+          "contrast_en": "Key character in 李代桃僵 (Plum tree sacrifices for the peach)."
         },
         {
-          "char_hans": "僵",
-          "char_hant": "僵",
-          "gloss_en": "wither"
+          "term_hans": "僵",
+          "term_hant": "僵",
+          "pinyin": "jiāng",
+          "zhuyin": "ㄐㄧㄤ",
+          "pos_tag": "core-char",
+          "gloss_en": "wither",
+          "contrast_en": "Key character in 李代桃僵 (Plum tree sacrifices for the peach)."
         },
         {
-          "char_hans": "损",
-          "char_hant": "損",
-          "gloss_en": "trim"
+          "term_hans": "损",
+          "term_hant": "損",
+          "pinyin": "sǔn",
+          "zhuyin": "ㄙㄨㄣˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "trim",
+          "contrast_en": "Key character in 李代桃僵 (Plum tree sacrifices for the peach)."
         }
       ],
       "counterplay_json": {
@@ -7189,7 +7513,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.13, p.14)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "順手牽羊",
+          "variant_text": "顺手牵羊",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.13, p.14).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 13, 14 页）核校。"
         }
       ],
       "iching_hexagram_json": null,
@@ -7214,45 +7543,76 @@
           {
             "domain": "Boy Scout Rule",
             "title_en": "Boy Scout Rule",
-            "scenario_en": "Clean up a tiny broken link or comment while already editing that file."
+            "scenario_en": "Clean up a tiny broken link or comment while already editing that file.",
+            "constructive_takeaway_en": "Clean up a tiny broken link or comment while already editing that file."
           },
           {
             "domain": "Habit Stacking",
             "title_en": "Habit Stacking",
-            "scenario_en": "Pair a two-minute reflection right after an existing daily routine."
+            "scenario_en": "Pair a two-minute reflection right after an existing daily routine.",
+            "constructive_takeaway_en": "Pair a two-minute reflection right after an existing daily routine."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Lead away a stray goat in passing, what deserves attention first?",
-        "option_a_en": "Notice low-cost incidental gains without losing your main path.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Lead away a stray goat in passing\" (顺手牵羊). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Notice low-cost incidental gains without losing your main path."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (顺手牵羊): Small legitimate openings compound quietly when noticed in stride. Never take anything belonging to someone else. In modern ethics, this teaches noticing low-cost compounding improvements — fixing a small doc typo while reading a file, or saving reusable templates as you work."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "顺",
-          "char_hant": "順",
-          "gloss_en": "in stride"
+          "term_hans": "顺",
+          "term_hant": "順",
+          "pinyin": "shùn",
+          "zhuyin": "ㄕㄨㄣˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "in stride",
+          "contrast_en": "Key character in 顺手牵羊 (Lead away a stray goat in passing)."
         },
         {
-          "char_hans": "手",
-          "char_hant": "手",
-          "gloss_en": "hand"
+          "term_hans": "手",
+          "term_hant": "手",
+          "pinyin": "shǒu",
+          "zhuyin": "ㄕㄡˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "hand",
+          "contrast_en": "Key character in 顺手牵羊 (Lead away a stray goat in passing)."
         },
         {
-          "char_hans": "牵",
-          "char_hant": "牽",
-          "gloss_en": "lead"
+          "term_hans": "牵",
+          "term_hant": "牽",
+          "pinyin": "qiān",
+          "zhuyin": "ㄑㄧㄢ",
+          "pos_tag": "core-char",
+          "gloss_en": "lead",
+          "contrast_en": "Key character in 顺手牵羊 (Lead away a stray goat in passing)."
         },
         {
-          "char_hans": "羊",
-          "char_hant": "羊",
-          "gloss_en": "goat/sheep"
+          "term_hans": "羊",
+          "term_hant": "羊",
+          "pinyin": "yáng",
+          "zhuyin": "ㄧㄤˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "goat/sheep",
+          "contrast_en": "Key character in 顺手牵羊 (Lead away a stray goat in passing)."
         },
         {
-          "char_hans": "隙",
-          "char_hant": "隙",
-          "gloss_en": "opening"
+          "term_hans": "隙",
+          "term_hant": "隙",
+          "pinyin": "xì",
+          "zhuyin": "ㄒㄧˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "opening",
+          "contrast_en": "Key character in 顺手牵羊 (Lead away a stray goat in passing)."
         }
       ],
       "counterplay_json": {
@@ -7747,7 +8107,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.14)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "打草驚蛇",
+          "variant_text": "打草惊蛇",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.14).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 14 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -7782,45 +8147,76 @@
           {
             "domain": "Pilot Testing",
             "title_en": "Pilot Testing",
-            "scenario_en": "Launch a small beta cohort before committing a full company-wide rollout."
+            "scenario_en": "Launch a small beta cohort before committing a full company-wide rollout.",
+            "constructive_takeaway_en": "Launch a small beta cohort before committing a full company-wide rollout."
           },
           {
             "domain": "Discovery Calls",
             "title_en": "Discovery Calls",
-            "scenario_en": "Ask open exploratory questions before pitching a rigid proposal."
+            "scenario_en": "Ask open exploratory questions before pitching a rigid proposal.",
+            "constructive_takeaway_en": "Ask open exploratory questions before pitching a rigid proposal."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Beat the grass to startle the snake, what deserves attention first?",
-        "option_a_en": "Run small reversible probes before committing major effort.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Beat the grass to startle the snake\" (打草惊蛇). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Run small reversible probes before committing major effort."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (打草惊蛇): Test uncertainty gently to uncover facts before acting fully. Small reversible experiments uncover hidden constraints far more safely than giant blind bets. Equally remember: careless leaks can tip off problems before you are ready."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "打",
-          "char_hant": "打",
-          "gloss_en": "strike/tap"
+          "term_hans": "打",
+          "term_hant": "打",
+          "pinyin": "dǎ",
+          "zhuyin": "ㄉㄚˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "strike/tap",
+          "contrast_en": "Key character in 打草惊蛇 (Beat the grass to startle the snake)."
         },
         {
-          "char_hans": "草",
-          "char_hant": "草",
-          "gloss_en": "grass"
+          "term_hans": "草",
+          "term_hant": "草",
+          "pinyin": "cǎo",
+          "zhuyin": "ㄘㄠˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "grass",
+          "contrast_en": "Key character in 打草惊蛇 (Beat the grass to startle the snake)."
         },
         {
-          "char_hans": "惊",
-          "char_hant": "驚",
-          "gloss_en": "startle"
+          "term_hans": "惊",
+          "term_hant": "驚",
+          "pinyin": "jīng",
+          "zhuyin": "ㄐㄧㄥ",
+          "pos_tag": "core-char",
+          "gloss_en": "startle",
+          "contrast_en": "Key character in 打草惊蛇 (Beat the grass to startle the snake)."
         },
         {
-          "char_hans": "蛇",
-          "char_hant": "蛇",
-          "gloss_en": "snake"
+          "term_hans": "蛇",
+          "term_hant": "蛇",
+          "pinyin": "shé",
+          "zhuyin": "ㄕㄜˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "snake",
+          "contrast_en": "Key character in 打草惊蛇 (Beat the grass to startle the snake)."
         },
         {
-          "char_hans": "察",
-          "char_hant": "察",
-          "gloss_en": "observe"
+          "term_hans": "察",
+          "term_hant": "察",
+          "pinyin": "chá",
+          "zhuyin": "ㄔㄚˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "observe",
+          "contrast_en": "Key character in 打草惊蛇 (Beat the grass to startle the snake)."
         }
       ],
       "counterplay_json": {
@@ -8328,7 +8724,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.14, p.15)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "借屍還魂",
+          "variant_text": "借尸还魂",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.14, p.15).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 14, 15 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -8363,45 +8764,76 @@
           {
             "domain": "Legacy Modernization",
             "title_en": "Legacy Modernization",
-            "scenario_en": "Keep a familiar URL structure and file format while upgrading the engine underneath."
+            "scenario_en": "Keep a familiar URL structure and file format while upgrading the engine underneath.",
+            "constructive_takeaway_en": "Keep a familiar URL structure and file format while upgrading the engine underneath."
           },
           {
             "domain": "Brand Heritage",
             "title_en": "Brand Heritage",
-            "scenario_en": "Honor an old craft name with sustainable contemporary design."
+            "scenario_en": "Honor an old craft name with sustainable contemporary design.",
+            "constructive_takeaway_en": "Honor an old craft name with sustainable contemporary design."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Borrow an old vessel to revive purpose, what deserves attention first?",
-        "option_a_en": "Revitalize a trusted legacy platform with fresh energy.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Borrow an old vessel to revive purpose\" (借尸还魂). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Revitalize a trusted legacy platform with fresh energy."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (借尸还魂): Active powers resist takeover; neglected vessels welcome renewed purpose. Constructive revitalization turns legacy standards, classic tools, or dormant open-source libraries into thriving modern platforms without discarding earned trust."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "借",
-          "char_hant": "借",
-          "gloss_en": "borrow"
+          "term_hans": "借",
+          "term_hant": "借",
+          "pinyin": "jiè",
+          "zhuyin": "ㄐㄧㄝˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "borrow",
+          "contrast_en": "Key character in 借尸还魂 (Borrow an old vessel to revive purpose)."
         },
         {
-          "char_hans": "尸",
-          "char_hant": "屍",
-          "gloss_en": "shell/vessel"
+          "term_hans": "尸",
+          "term_hant": "屍",
+          "pinyin": "shī",
+          "zhuyin": "ㄕ",
+          "pos_tag": "core-char",
+          "gloss_en": "shell/vessel",
+          "contrast_en": "Key character in 借尸还魂 (Borrow an old vessel to revive purpose)."
         },
         {
-          "char_hans": "还",
-          "char_hant": "還",
-          "gloss_en": "return"
+          "term_hans": "还",
+          "term_hant": "還",
+          "pinyin": "hái",
+          "zhuyin": "ㄏㄨㄢˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "return",
+          "contrast_en": "Key character in 借尸还魂 (Borrow an old vessel to revive purpose)."
         },
         {
-          "char_hans": "魂",
-          "char_hant": "魂",
-          "gloss_en": "spirit"
+          "term_hans": "魂",
+          "term_hant": "魂",
+          "pinyin": "hún",
+          "zhuyin": "ㄏㄨㄣˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "spirit",
+          "contrast_en": "Key character in 借尸还魂 (Borrow an old vessel to revive purpose)."
         },
         {
-          "char_hans": "用",
-          "char_hant": "用",
-          "gloss_en": "utility"
+          "term_hans": "用",
+          "term_hant": "用",
+          "pinyin": "yòng",
+          "zhuyin": "ㄩㄥˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "utility",
+          "contrast_en": "Key character in 借尸还魂 (Borrow an old vessel to revive purpose)."
         }
       ],
       "counterplay_json": {
@@ -9573,7 +10005,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.16)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "欲擒故縱",
+          "variant_text": "欲擒故纵",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.16).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 16 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -9608,45 +10045,76 @@
           {
             "domain": "De-escalation",
             "title_en": "De-escalation",
-            "scenario_en": "Pause a tense debate and propose a graceful face-saving compromise."
+            "scenario_en": "Pause a tense debate and propose a graceful face-saving compromise.",
+            "constructive_takeaway_en": "Pause a tense debate and propose a graceful face-saving compromise."
           },
           {
             "domain": "Customer Churn",
             "title_en": "Customer Churn",
-            "scenario_en": "Make canceling effortless; respectful offboarding builds lifelong goodwill."
+            "scenario_en": "Make canceling effortless; respectful offboarding builds lifelong goodwill.",
+            "constructive_takeaway_en": "Make canceling effortless; respectful offboarding builds lifelong goodwill."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Loosen the net to settle the contest, what deserves attention first?",
-        "option_a_en": "Leave room to retreat so tensions de-escalate cleanly.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Loosen the net to settle the contest\" (欲擒故纵). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Leave room to retreat so tensions de-escalate cleanly."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (欲擒故纵): Cornering invites desperate pushback; leaving space drains tension safely. Giving people a dignified exit saves energy, relationships, and pride. Lasting resolution comes from voluntary agreement, never cornering someone into panic."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "欲",
-          "char_hant": "欲",
-          "gloss_en": "desire"
+          "term_hans": "欲",
+          "term_hant": "欲",
+          "pinyin": "yù",
+          "zhuyin": "ㄩˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "desire",
+          "contrast_en": "Key character in 欲擒故纵 (Loosen the net to settle the contest)."
         },
         {
-          "char_hans": "擒",
-          "char_hant": "擒",
-          "gloss_en": "capture"
+          "term_hans": "擒",
+          "term_hant": "擒",
+          "pinyin": "qín",
+          "zhuyin": "ㄑㄧㄣˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "capture",
+          "contrast_en": "Key character in 欲擒故纵 (Loosen the net to settle the contest)."
         },
         {
-          "char_hans": "故",
-          "char_hant": "故",
-          "gloss_en": "deliberately"
+          "term_hans": "故",
+          "term_hant": "故",
+          "pinyin": "gù",
+          "zhuyin": "ㄍㄨˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "deliberately",
+          "contrast_en": "Key character in 欲擒故纵 (Loosen the net to settle the contest)."
         },
         {
-          "char_hans": "纵",
-          "char_hant": "縱",
-          "gloss_en": "release"
+          "term_hans": "纵",
+          "term_hant": "縱",
+          "pinyin": "zòng",
+          "zhuyin": "ㄗㄨㄥˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "release",
+          "contrast_en": "Key character in 欲擒故纵 (Loosen the net to settle the contest)."
         },
         {
-          "char_hans": "势",
-          "char_hant": "勢",
-          "gloss_en": "momentum"
+          "term_hans": "势",
+          "term_hant": "勢",
+          "pinyin": "shì",
+          "zhuyin": "ㄕˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "momentum",
+          "contrast_en": "Key character in 欲擒故纵 (Loosen the net to settle the contest)."
         }
       ],
       "counterplay_json": {
@@ -10079,7 +10547,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.17)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "拋磚引玉",
+          "variant_text": "抛砖引玉",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.17).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 17 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -10114,45 +10587,76 @@
           {
             "domain": "Design Reviews",
             "title_en": "Design Reviews",
-            "scenario_en": "Share a low-fidelity wireframe early to uncover real requirements."
+            "scenario_en": "Share a low-fidelity wireframe early to uncover real requirements.",
+            "constructive_takeaway_en": "Share a low-fidelity wireframe early to uncover real requirements."
           },
           {
             "domain": "RFC Drafting",
             "title_en": "RFC Drafting",
-            "scenario_en": "Post an honest strawman proposal so experts can strengthen its weak points."
+            "scenario_en": "Post an honest strawman proposal so experts can strengthen its weak points.",
+            "constructive_takeaway_en": "Post an honest strawman proposal so experts can strengthen its weak points."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Toss a brick to invite jade, what deserves attention first?",
-        "option_a_en": "Share a rough prototype to draw out stronger ideas.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Toss a brick to invite jade\" (抛砖引玉). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Share a rough prototype to draw out stronger ideas."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (抛砖引玉): Offer something modest of the same kind to awaken finer contributions. One of the friendliest creative tools in teamwork: putting a rough sketch on the whiteboard breaks blank-page paralysis and invites smarter feedback immediately."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "抛",
-          "char_hant": "拋",
-          "gloss_en": "toss"
+          "term_hans": "抛",
+          "term_hant": "拋",
+          "pinyin": "pāo",
+          "zhuyin": "ㄆㄠ",
+          "pos_tag": "core-char",
+          "gloss_en": "toss",
+          "contrast_en": "Key character in 抛砖引玉 (Toss a brick to invite jade)."
         },
         {
-          "char_hans": "砖",
-          "char_hant": "磚",
-          "gloss_en": "brick"
+          "term_hans": "砖",
+          "term_hant": "磚",
+          "pinyin": "zhuān",
+          "zhuyin": "ㄓㄨㄢ",
+          "pos_tag": "core-char",
+          "gloss_en": "brick",
+          "contrast_en": "Key character in 抛砖引玉 (Toss a brick to invite jade)."
         },
         {
-          "char_hans": "引",
-          "char_hant": "引",
-          "gloss_en": "invite"
+          "term_hans": "引",
+          "term_hant": "引",
+          "pinyin": "yǐn",
+          "zhuyin": "ㄧㄣˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "invite",
+          "contrast_en": "Key character in 抛砖引玉 (Toss a brick to invite jade)."
         },
         {
-          "char_hans": "玉",
-          "char_hant": "玉",
-          "gloss_en": "jade"
+          "term_hans": "玉",
+          "term_hant": "玉",
+          "pinyin": "yù",
+          "zhuyin": "ㄩˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "jade",
+          "contrast_en": "Key character in 抛砖引玉 (Toss a brick to invite jade)."
         },
         {
-          "char_hans": "类",
-          "char_hant": "類",
-          "gloss_en": "similar"
+          "term_hans": "类",
+          "term_hant": "類",
+          "pinyin": "lèi",
+          "zhuyin": "ㄌㄟˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "similar",
+          "contrast_en": "Key character in 抛砖引玉 (Toss a brick to invite jade)."
         }
       ],
       "counterplay_json": {
@@ -10600,7 +11104,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.17, p.18)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "擒賊擒王",
+          "variant_text": "擒贼擒王",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.17, p.18).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 17, 18 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -10635,45 +11144,76 @@
           {
             "domain": "Debugging",
             "title_en": "Debugging",
-            "scenario_en": "Trace a cascading outage back to the single failing config service rather than restarting 50 workers."
+            "scenario_en": "Trace a cascading outage back to the single failing config service rather than restarting 50 workers.",
+            "constructive_takeaway_en": "Trace a cascading outage back to the single failing config service rather than restarting 50 workers."
           },
           {
             "domain": "Governance",
             "title_en": "Governance",
-            "scenario_en": "Align key decision-makers directly instead of repeating side-channel updates."
+            "scenario_en": "Align key decision-makers directly instead of repeating side-channel updates.",
+            "constructive_takeaway_en": "Align key decision-makers directly instead of repeating side-channel updates."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Capture the chief to calm the band, what deserves attention first?",
-        "option_a_en": "Resolve systemic bottlenecks by addressing the central lever.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Capture the chief to calm the band\" (擒贼擒王). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Resolve systemic bottlenecks by addressing the central lever."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (擒贼擒王): Unbind the tangled network by neutralizing its central anchor node. Systems thinking teaches us to find the single highest-leverage root node instead of exhausting ourselves swatting endless secondary issues."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "擒",
-          "char_hant": "擒",
-          "gloss_en": "capture"
+          "term_hans": "擒",
+          "term_hant": "擒",
+          "pinyin": "qín",
+          "zhuyin": "ㄑㄧㄣˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "capture",
+          "contrast_en": "Key character in 擒贼擒王 (Capture the chief to calm the band)."
         },
         {
-          "char_hans": "贼",
-          "char_hant": "賊",
-          "gloss_en": "raider"
+          "term_hans": "贼",
+          "term_hant": "賊",
+          "pinyin": "zéi",
+          "zhuyin": "ㄗㄟˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "raider",
+          "contrast_en": "Key character in 擒贼擒王 (Capture the chief to calm the band)."
         },
         {
-          "char_hans": "王",
-          "char_hant": "王",
-          "gloss_en": "chief"
+          "term_hans": "王",
+          "term_hant": "王",
+          "pinyin": "wáng",
+          "zhuyin": "ㄨㄤˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "chief",
+          "contrast_en": "Key character in 擒贼擒王 (Capture the chief to calm the band)."
         },
         {
-          "char_hans": "坚",
-          "char_hant": "堅",
-          "gloss_en": "strong"
+          "term_hans": "坚",
+          "term_hant": "堅",
+          "pinyin": "jiān",
+          "zhuyin": "ㄐㄧㄢ",
+          "pos_tag": "core-char",
+          "gloss_en": "strong",
+          "contrast_en": "Key character in 擒贼擒王 (Capture the chief to calm the band)."
         },
         {
-          "char_hans": "魁",
-          "char_hant": "魁",
-          "gloss_en": "leader"
+          "term_hans": "魁",
+          "term_hant": "魁",
+          "pinyin": "kuí",
+          "zhuyin": "ㄎㄨㄟˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "leader",
+          "contrast_en": "Key character in 擒贼擒王 (Capture the chief to calm the band)."
         }
       ],
       "counterplay_json": {
@@ -11776,7 +12316,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.19, p.20)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "混水摸魚",
+          "variant_text": "混水摸鱼",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.19, p.20).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 19, 20 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -11811,45 +12356,76 @@
           {
             "domain": "Info Hygiene",
             "title_en": "Info Hygiene",
-            "scenario_en": "Pause reacting during breaking-news confusion until primary documents settle."
+            "scenario_en": "Pause reacting during breaking-news confusion until primary documents settle.",
+            "constructive_takeaway_en": "Pause reacting during breaking-news confusion until primary documents settle."
           },
           {
             "domain": "Org Change",
             "title_en": "Org Change",
-            "scenario_en": "Keep clear written priorities while surrounding teams scramble."
+            "scenario_en": "Keep clear written priorities while surrounding teams scramble.",
+            "constructive_takeaway_en": "Keep clear written priorities while surrounding teams scramble."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Feel for fish in muddied water, what deserves attention first?",
-        "option_a_en": "Stay clear-headed amid noisy distraction and chaos.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Feel for fish in muddied water\" (混水摸鱼). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Stay clear-headed amid noisy distraction and chaos."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (混水摸鱼): 1941 print reads 渾水摸魚 — when clarity disappears, calm eyes spot what anxious crowds miss. Never stir up chaos to profit from others. Use this strictly to stay grounded during turbulent news cycles, rapid reorganizations, or noisy rumor storms."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "混",
-          "char_hant": "混",
-          "gloss_en": "muddy"
+          "term_hans": "混",
+          "term_hant": "混",
+          "pinyin": "hùn",
+          "zhuyin": "ㄏㄨㄣˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "muddy",
+          "contrast_en": "Key character in 混水摸鱼 (Feel for fish in muddied water)."
         },
         {
-          "char_hans": "水",
-          "char_hant": "水",
-          "gloss_en": "water"
+          "term_hans": "水",
+          "term_hant": "水",
+          "pinyin": "shuǐ",
+          "zhuyin": "ㄕㄨㄟˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "water",
+          "contrast_en": "Key character in 混水摸鱼 (Feel for fish in muddied water)."
         },
         {
-          "char_hans": "摸",
-          "char_hant": "摸",
-          "gloss_en": "feel for"
+          "term_hans": "摸",
+          "term_hant": "摸",
+          "pinyin": "mō",
+          "zhuyin": "ㄇㄛ",
+          "pos_tag": "core-char",
+          "gloss_en": "feel for",
+          "contrast_en": "Key character in 混水摸鱼 (Feel for fish in muddied water)."
         },
         {
-          "char_hans": "鱼",
-          "char_hant": "魚",
-          "gloss_en": "fish"
+          "term_hans": "鱼",
+          "term_hant": "魚",
+          "pinyin": "yú",
+          "zhuyin": "ㄩˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "fish",
+          "contrast_en": "Key character in 混水摸鱼 (Feel for fish in muddied water)."
         },
         {
-          "char_hans": "乱",
-          "char_hant": "亂",
-          "gloss_en": "chaos"
+          "term_hans": "乱",
+          "term_hant": "亂",
+          "pinyin": "luàn",
+          "zhuyin": "ㄌㄨㄢˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "chaos",
+          "contrast_en": "Key character in 混水摸鱼 (Feel for fish in muddied water)."
         }
       ],
       "counterplay_json": {
@@ -12384,7 +12960,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.20, p.21)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "金蟬脫殼",
+          "variant_text": "金蝉脱壳",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.20, p.21).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 20, 21 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -12419,45 +13000,76 @@
           {
             "domain": "Zero-Downtime Upgrade",
             "title_en": "Zero-Downtime Upgrade",
-            "scenario_en": "Maintain old API responses while routing fresh traffic onto the new backend."
+            "scenario_en": "Maintain old API responses while routing fresh traffic onto the new backend.",
+            "constructive_takeaway_en": "Maintain old API responses while routing fresh traffic onto the new backend."
           },
           {
             "domain": "Leadership Handoff",
             "title_en": "Leadership Handoff",
-            "scenario_en": "Overlap mentorship steadily so teams feel calm continuity."
+            "scenario_en": "Overlap mentorship steadily so teams feel calm continuity.",
+            "constructive_takeaway_en": "Overlap mentorship steadily so teams feel calm continuity."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Cicada sheds its golden shell, what deserves attention first?",
-        "option_a_en": "Preserve outward continuity while pivoting gracefully.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Cicada sheds its golden shell\" (金蝉脱壳). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Preserve outward continuity while pivoting gracefully."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (金蝉脱壳): Keep visible form steady so allies stay reassured while the core evolves. Healthy transitions minimize shock. Keep service interfaces stable while upgrading internals, or hand off responsibilities cleanly so teams stay confident."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "金",
-          "char_hant": "金",
-          "gloss_en": "gold"
+          "term_hans": "金",
+          "term_hant": "金",
+          "pinyin": "jīn",
+          "zhuyin": "ㄐㄧㄣ",
+          "pos_tag": "core-char",
+          "gloss_en": "gold",
+          "contrast_en": "Key character in 金蝉脱壳 (Cicada sheds its golden shell)."
         },
         {
-          "char_hans": "蝉",
-          "char_hant": "蟬",
-          "gloss_en": "cicada"
+          "term_hans": "蝉",
+          "term_hant": "蟬",
+          "pinyin": "chán",
+          "zhuyin": "ㄔㄢˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "cicada",
+          "contrast_en": "Key character in 金蝉脱壳 (Cicada sheds its golden shell)."
         },
         {
-          "char_hans": "脱",
-          "char_hant": "脫",
-          "gloss_en": "shed"
+          "term_hans": "脱",
+          "term_hant": "脫",
+          "pinyin": "tuō",
+          "zhuyin": "ㄊㄨㄛ",
+          "pos_tag": "core-char",
+          "gloss_en": "shed",
+          "contrast_en": "Key character in 金蝉脱壳 (Cicada sheds its golden shell)."
         },
         {
-          "char_hans": "壳",
-          "char_hant": "殼",
-          "gloss_en": "shell"
+          "term_hans": "壳",
+          "term_hant": "殼",
+          "pinyin": "ké",
+          "zhuyin": "ㄎㄜˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "shell",
+          "contrast_en": "Key character in 金蝉脱壳 (Cicada sheds its golden shell)."
         },
         {
-          "char_hans": "形",
-          "char_hant": "形",
-          "gloss_en": "form"
+          "term_hans": "形",
+          "term_hant": "形",
+          "pinyin": "xíng",
+          "zhuyin": "ㄒㄧㄥˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "form",
+          "contrast_en": "Key character in 金蝉脱壳 (Cicada sheds its golden shell)."
         }
       ],
       "counterplay_json": {
@@ -12981,7 +13593,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.21)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "關門捉賊",
+          "variant_text": "关门捉贼",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.21).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 21 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -13016,45 +13633,76 @@
           {
             "domain": "Security Response",
             "title_en": "Security Response",
-            "scenario_en": "Revoke compromised tokens and lock the boundary before tracing forensic logs."
+            "scenario_en": "Revoke compromised tokens and lock the boundary before tracing forensic logs.",
+            "constructive_takeaway_en": "Revoke compromised tokens and lock the boundary before tracing forensic logs."
           },
           {
             "domain": "Bug Triage",
             "title_en": "Bug Triage",
-            "scenario_en": "Reproduce an issue in a minimal sandbox instead of patching live traffic."
+            "scenario_en": "Reproduce an issue in a minimal sandbox instead of patching live traffic.",
+            "constructive_takeaway_en": "Reproduce an issue in a minimal sandbox instead of patching live traffic."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Shut the gate to contain the breach, what deserves attention first?",
-        "option_a_en": "Close off scope cleanly before resolving small disruptions.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Shut the gate to contain the breach\" (关门捉贼). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Close off scope cleanly before resolving small disruptions."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (关门捉贼): Isolate small contained problems immediately instead of letting them scatter. Incident containment comes before root-cause debugging. Isolate affected accounts, freeze leaking scope, and only then run a calm thorough fix."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "关",
-          "char_hant": "關",
-          "gloss_en": "shut"
+          "term_hans": "关",
+          "term_hant": "關",
+          "pinyin": "guān",
+          "zhuyin": "ㄍㄨㄢ",
+          "pos_tag": "core-char",
+          "gloss_en": "shut",
+          "contrast_en": "Key character in 关门捉贼 (Shut the gate to contain the breach)."
         },
         {
-          "char_hans": "门",
-          "char_hant": "門",
-          "gloss_en": "gate"
+          "term_hans": "门",
+          "term_hant": "門",
+          "pinyin": "mén",
+          "zhuyin": "ㄇㄣˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "gate",
+          "contrast_en": "Key character in 关门捉贼 (Shut the gate to contain the breach)."
         },
         {
-          "char_hans": "捉",
-          "char_hant": "捉",
-          "gloss_en": "catch"
+          "term_hans": "捉",
+          "term_hant": "捉",
+          "pinyin": "zhuō",
+          "zhuyin": "ㄓㄨㄛ",
+          "pos_tag": "core-char",
+          "gloss_en": "catch",
+          "contrast_en": "Key character in 关门捉贼 (Shut the gate to contain the breach)."
         },
         {
-          "char_hans": "贼",
-          "char_hant": "賊",
-          "gloss_en": "breach/thief"
+          "term_hans": "贼",
+          "term_hant": "賊",
+          "pinyin": "zéi",
+          "zhuyin": "ㄗㄟˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "breach/thief",
+          "contrast_en": "Key character in 关门捉贼 (Shut the gate to contain the breach)."
         },
         {
-          "char_hans": "困",
-          "char_hant": "困",
-          "gloss_en": "contain"
+          "term_hans": "困",
+          "term_hant": "困",
+          "pinyin": "kùn",
+          "zhuyin": "ㄎㄨㄣˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "contain",
+          "contrast_en": "Key character in 关门捉贼 (Shut the gate to contain the breach)."
         }
       ],
       "counterplay_json": {
@@ -13519,7 +14167,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.22)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "遠交近攻",
+          "variant_text": "远交近攻",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.22).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 22 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -13554,45 +14207,76 @@
           {
             "domain": "Product Roadmap",
             "title_en": "Product Roadmap",
-            "scenario_en": "Maintain goodwill with enterprise partners while perfecting onboarding for your immediate core users."
+            "scenario_en": "Maintain goodwill with enterprise partners while perfecting onboarding for your immediate core users.",
+            "constructive_takeaway_en": "Maintain goodwill with enterprise partners while perfecting onboarding for your immediate core users."
           },
           {
             "domain": "Personal Growth",
             "title_en": "Personal Growth",
-            "scenario_en": "Keep broad curiosity while mastering one immediate skill deeply."
+            "scenario_en": "Keep broad curiosity while mastering one immediate skill deeply.",
+            "constructive_takeaway_en": "Keep broad curiosity while mastering one immediate skill deeply."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Befriend afar, settle what is near, what deserves attention first?",
-        "option_a_en": "Prioritize immediate bottlenecks while keeping broad goodwill.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Befriend afar, settle what is near\" (远交近攻). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Prioritize immediate bottlenecks while keeping broad goodwill."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (远交近攻): Geography and sequencing constrain reach; resolve nearby obstacles first. Focus beats overreach. Build friendly relationships across the broader ecosystem while calmly completing the closest concrete milestone right in front of you."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "远",
-          "char_hant": "遠",
-          "gloss_en": "far"
+          "term_hans": "远",
+          "term_hant": "遠",
+          "pinyin": "yuǎn",
+          "zhuyin": "ㄩㄢˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "far",
+          "contrast_en": "Key character in 远交近攻 (Befriend afar, settle what is near)."
         },
         {
-          "char_hans": "交",
-          "char_hant": "交",
-          "gloss_en": "befriend"
+          "term_hans": "交",
+          "term_hant": "交",
+          "pinyin": "jiāo",
+          "zhuyin": "ㄐㄧㄠ",
+          "pos_tag": "core-char",
+          "gloss_en": "befriend",
+          "contrast_en": "Key character in 远交近攻 (Befriend afar, settle what is near)."
         },
         {
-          "char_hans": "近",
-          "char_hant": "近",
-          "gloss_en": "near"
+          "term_hans": "近",
+          "term_hant": "近",
+          "pinyin": "jìn",
+          "zhuyin": "ㄐㄧㄣˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "near",
+          "contrast_en": "Key character in 远交近攻 (Befriend afar, settle what is near)."
         },
         {
-          "char_hans": "攻",
-          "char_hant": "攻",
-          "gloss_en": "tackle"
+          "term_hans": "攻",
+          "term_hant": "攻",
+          "pinyin": "gōng",
+          "zhuyin": "ㄍㄨㄥ",
+          "pos_tag": "core-char",
+          "gloss_en": "tackle",
+          "contrast_en": "Key character in 远交近攻 (Befriend afar, settle what is near)."
         },
         {
-          "char_hans": "利",
-          "char_hant": "利",
-          "gloss_en": "benefit"
+          "term_hans": "利",
+          "term_hant": "利",
+          "pinyin": "lì",
+          "zhuyin": "ㄌㄧˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "benefit",
+          "contrast_en": "Key character in 远交近攻 (Befriend afar, settle what is near)."
         }
       ],
       "counterplay_json": {
@@ -14054,7 +14738,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.22, p.23)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "假道伐虢",
+          "variant_text": "假道伐虢",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.22, p.23).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 22, 23 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -14089,45 +14778,76 @@
           {
             "domain": "API & Data Access",
             "title_en": "API & Data Access",
-            "scenario_en": "Review third-party OAuth scopes and exit clauses before letting platforms route your core data."
+            "scenario_en": "Review third-party OAuth scopes and exit clauses before letting platforms route your core data.",
+            "constructive_takeaway_en": "Review third-party OAuth scopes and exit clauses before letting platforms route your core data."
           },
           {
             "domain": "Supply Chain",
             "title_en": "Supply Chain",
-            "scenario_en": "Never let a single dominant intermediary own both your upstream vendor and your customer channel."
+            "scenario_en": "Never let a single dominant intermediary own both your upstream vendor and your customer channel.",
+            "constructive_takeaway_en": "Never let a single dominant intermediary own both your upstream vendor and your customer channel."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Request safe passage through Guo, what deserves attention first?",
-        "option_a_en": "Guard transit dependencies carefully against hidden terms.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Request safe passage through Guo\" (假道伐虢). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Guard transit dependencies carefully against hidden terms."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (假道伐虢): 1941 print reads 假途伐虢 — caught between powers, unchecked transit invites takeover. Critical platform-dependency literacy: never grant sweeping access or irreversible transit rights to a powerful partner just because the upfront gift sounds flattering."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "假",
-          "char_hant": "假",
-          "gloss_en": "borrow"
+          "term_hans": "假",
+          "term_hant": "假",
+          "pinyin": "jiǎ",
+          "zhuyin": "ㄐㄧㄚˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "borrow",
+          "contrast_en": "Key character in 假道伐虢 (Request safe passage through Guo)."
         },
         {
-          "char_hans": "道",
-          "char_hant": "道",
-          "gloss_en": "road/passage"
+          "term_hans": "道",
+          "term_hant": "道",
+          "pinyin": "dào",
+          "zhuyin": "ㄉㄠˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "road/passage",
+          "contrast_en": "Key character in 假道伐虢 (Request safe passage through Guo)."
         },
         {
-          "char_hans": "伐",
-          "char_hant": "伐",
-          "gloss_en": "attack"
+          "term_hans": "伐",
+          "term_hant": "伐",
+          "pinyin": "fá",
+          "zhuyin": "ㄈㄚˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "attack",
+          "contrast_en": "Key character in 假道伐虢 (Request safe passage through Guo)."
         },
         {
-          "char_hans": "虢",
-          "char_hant": "虢",
-          "gloss_en": "Guo state"
+          "term_hans": "虢",
+          "term_hant": "虢",
+          "pinyin": "guó",
+          "zhuyin": "ㄍㄨㄛˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "Guo state",
+          "contrast_en": "Key character in 假道伐虢 (Request safe passage through Guo)."
         },
         {
-          "char_hans": "唇",
-          "char_hant": "唇",
-          "gloss_en": "lip"
+          "term_hans": "唇",
+          "term_hant": "唇",
+          "pinyin": "chún",
+          "zhuyin": "ㄔㄨㄣˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "lip",
+          "contrast_en": "Key character in 假道伐虢 (Request safe passage through Guo)."
         }
       ],
       "counterplay_json": {
@@ -14702,7 +15422,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.23)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "偷梁換柱",
+          "variant_text": "偷梁换柱",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.23).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 23 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -14737,45 +15462,76 @@
           {
             "domain": "Term Revisions",
             "title_en": "Term Revisions",
-            "scenario_en": "Diff redlined legal clauses word-by-word so silent definition swaps never slip past."
+            "scenario_en": "Diff redlined legal clauses word-by-word so silent definition swaps never slip past.",
+            "constructive_takeaway_en": "Diff redlined legal clauses word-by-word so silent definition swaps never slip past."
           },
           {
             "domain": "Software Architecture",
             "title_en": "Software Architecture",
-            "scenario_en": "Watch hidden dependency upgrades that change runtime assumptions underneath unchanged APIs."
+            "scenario_en": "Watch hidden dependency upgrades that change runtime assumptions underneath unchanged APIs.",
+            "constructive_takeaway_en": "Watch hidden dependency upgrades that change runtime assumptions underneath unchanged APIs."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Replace the supporting beams, what deserves attention first?",
-        "option_a_en": "Inspect structural assumptions before trusting appearances.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Replace the supporting beams\" (偷梁换柱). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Inspect structural assumptions before trusting appearances."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (偷梁换柱): Repeated quiet substitutions alter core integrity while the facade looks unchanged. Taught strictly as architectural & contract-audit literacy: read the load-bearing definitions, not just the familiar title page."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "偷",
-          "char_hant": "偷",
-          "gloss_en": "stealthily"
+          "term_hans": "偷",
+          "term_hant": "偷",
+          "pinyin": "tōu",
+          "zhuyin": "ㄊㄡ",
+          "pos_tag": "core-char",
+          "gloss_en": "stealthily",
+          "contrast_en": "Key character in 偷梁换柱 (Replace the supporting beams)."
         },
         {
-          "char_hans": "梁",
-          "char_hant": "梁",
-          "gloss_en": "beam"
+          "term_hans": "梁",
+          "term_hant": "梁",
+          "pinyin": "liáng",
+          "zhuyin": "ㄌㄧㄤˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "beam",
+          "contrast_en": "Key character in 偷梁换柱 (Replace the supporting beams)."
         },
         {
-          "char_hans": "换",
-          "char_hant": "換",
-          "gloss_en": "swap"
+          "term_hans": "换",
+          "term_hant": "換",
+          "pinyin": "huàn",
+          "zhuyin": "ㄏㄨㄢˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "swap",
+          "contrast_en": "Key character in 偷梁换柱 (Replace the supporting beams)."
         },
         {
-          "char_hans": "柱",
-          "char_hant": "柱",
-          "gloss_en": "pillar"
+          "term_hans": "柱",
+          "term_hant": "柱",
+          "pinyin": "zhù",
+          "zhuyin": "ㄓㄨˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "pillar",
+          "contrast_en": "Key character in 偷梁换柱 (Replace the supporting beams)."
         },
         {
-          "char_hans": "阵",
-          "char_hant": "陣",
-          "gloss_en": "formation"
+          "term_hans": "阵",
+          "term_hant": "陣",
+          "pinyin": "zhèn",
+          "zhuyin": "ㄓㄣˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "formation",
+          "contrast_en": "Key character in 偷梁换柱 (Replace the supporting beams)."
         }
       ],
       "counterplay_json": {
@@ -15228,7 +15984,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.24)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "指桑罵槐",
+          "variant_text": "指桑骂槐",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.24).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 24 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -15263,45 +16024,76 @@
           {
             "domain": "Team Culture",
             "title_en": "Team Culture",
-            "scenario_en": "Read a general 'please double-check PR notes' message as a helpful reminder rather than brooding privately."
+            "scenario_en": "Read a general 'please double-check PR notes' message as a helpful reminder rather than brooding privately.",
+            "constructive_takeaway_en": "Read a general 'please double-check PR notes' message as a helpful reminder rather than brooding privately."
           },
           {
             "domain": "Feedback Literacy",
             "title_en": "Feedback Literacy",
-            "scenario_en": "Cross-check vague rumors against explicit published team guidelines."
+            "scenario_en": "Cross-check vague rumors against explicit published team guidelines.",
+            "constructive_takeaway_en": "Cross-check vague rumors against explicit published team guidelines."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Point at mulberry to warn the locust, what deserves attention first?",
-        "option_a_en": "Read indirect feedback calmly without defensive reaction.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Point at mulberry to warn the locust\" (指桑骂槐). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Read indirect feedback calmly without defensive reaction."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (指桑骂槐): Firmness anchored in fairness uses clear indirect cues to restore order. Sometimes workplace norms are communicated indirectly to protect dignity. Learn to catch policy cues calmly without taking them as personal attacks — and when leading, prefer clear direct standards."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "指",
-          "char_hant": "指",
-          "gloss_en": "point"
+          "term_hans": "指",
+          "term_hant": "指",
+          "pinyin": "zhǐ",
+          "zhuyin": "ㄓˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "point",
+          "contrast_en": "Key character in 指桑骂槐 (Point at mulberry to warn the locust)."
         },
         {
-          "char_hans": "桑",
-          "char_hant": "桑",
-          "gloss_en": "mulberry"
+          "term_hans": "桑",
+          "term_hant": "桑",
+          "pinyin": "sāng",
+          "zhuyin": "ㄙㄤ",
+          "pos_tag": "core-char",
+          "gloss_en": "mulberry",
+          "contrast_en": "Key character in 指桑骂槐 (Point at mulberry to warn the locust)."
         },
         {
-          "char_hans": "骂",
-          "char_hant": "罵",
-          "gloss_en": "scold"
+          "term_hans": "骂",
+          "term_hant": "罵",
+          "pinyin": "mà",
+          "zhuyin": "ㄇㄚˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "scold",
+          "contrast_en": "Key character in 指桑骂槐 (Point at mulberry to warn the locust)."
         },
         {
-          "char_hans": "槐",
-          "char_hant": "槐",
-          "gloss_en": "locust tree"
+          "term_hans": "槐",
+          "term_hant": "槐",
+          "pinyin": "huái",
+          "zhuyin": "ㄏㄨㄞˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "locust tree",
+          "contrast_en": "Key character in 指桑骂槐 (Point at mulberry to warn the locust)."
         },
         {
-          "char_hans": "警",
-          "char_hant": "警",
-          "gloss_en": "warn"
+          "term_hans": "警",
+          "term_hant": "警",
+          "pinyin": "jǐng",
+          "zhuyin": "ㄐㄧㄥˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "warn",
+          "contrast_en": "Key character in 指桑骂槐 (Point at mulberry to warn the locust)."
         }
       ],
       "counterplay_json": {
@@ -15888,7 +16680,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.24, p.25)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "假癡不癲",
+          "variant_text": "假痴不癫",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.24, p.25).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 24, 25 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -15923,45 +16720,76 @@
           {
             "domain": "High-Stakes Meetings",
             "title_en": "High-Stakes Meetings",
-            "scenario_en": "Resist the pressure to bluff an instant answer — take notes and respond after checking data."
+            "scenario_en": "Resist the pressure to bluff an instant answer — take notes and respond after checking data.",
+            "constructive_takeaway_en": "Resist the pressure to bluff an instant answer — take notes and respond after checking data."
           },
           {
             "domain": "New Environment",
             "title_en": "New Environment",
-            "scenario_en": "Observe norms quietly for your first month before proposing sweeping reforms."
+            "scenario_en": "Observe norms quietly for your first month before proposing sweeping reforms.",
+            "constructive_takeaway_en": "Observe norms quietly for your first month before proposing sweeping reforms."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Feign simplicity, keep clear judgment, what deserves attention first?",
-        "option_a_en": "Hold composure and stay quiet until the moment is ripe.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Feign simplicity, keep clear judgment\" (假痴不癫). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Hold composure and stay quiet until the moment is ripe."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (假痴不癫): Better to appear quiet and unhurried than to fake expertise and blunder. Intellectual humility protects you from ego-driven mistakes. Listening more than you speak lets you verify facts clearly before taking any irreversible position."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "假",
-          "char_hant": "假",
-          "gloss_en": "feign"
+          "term_hans": "假",
+          "term_hant": "假",
+          "pinyin": "jiǎ",
+          "zhuyin": "ㄐㄧㄚˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "feign",
+          "contrast_en": "Key character in 假痴不癫 (Feign simplicity, keep clear judgment)."
         },
         {
-          "char_hans": "痴",
-          "char_hant": "癡",
-          "gloss_en": "simple"
+          "term_hans": "痴",
+          "term_hant": "癡",
+          "pinyin": "chī",
+          "zhuyin": "ㄔ",
+          "pos_tag": "core-char",
+          "gloss_en": "simple",
+          "contrast_en": "Key character in 假痴不癫 (Feign simplicity, keep clear judgment)."
         },
         {
-          "char_hans": "不",
-          "char_hant": "不",
-          "gloss_en": "not"
+          "term_hans": "不",
+          "term_hant": "不",
+          "pinyin": "bù",
+          "zhuyin": "ㄅㄨˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "not",
+          "contrast_en": "Key character in 假痴不癫 (Feign simplicity, keep clear judgment)."
         },
         {
-          "char_hans": "癫",
-          "char_hant": "癲",
-          "gloss_en": "reckless"
+          "term_hans": "癫",
+          "term_hant": "癲",
+          "pinyin": "diān",
+          "zhuyin": "ㄉㄧㄢ",
+          "pos_tag": "core-char",
+          "gloss_en": "reckless",
+          "contrast_en": "Key character in 假痴不癫 (Feign simplicity, keep clear judgment)."
         },
         {
-          "char_hans": "静",
-          "char_hant": "靜",
-          "gloss_en": "still"
+          "term_hans": "静",
+          "term_hant": "靜",
+          "pinyin": "jìng",
+          "zhuyin": "ㄐㄧㄥˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "still",
+          "contrast_en": "Key character in 假痴不癫 (Feign simplicity, keep clear judgment)."
         }
       ],
       "counterplay_json": {
@@ -16444,7 +17272,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.26)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "上屋抽梯",
+          "variant_text": "上屋抽梯",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.26).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 26 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -16479,45 +17312,76 @@
           {
             "domain": "Vendor Lock-In",
             "title_en": "Vendor Lock-In",
-            "scenario_en": "Verify data export formats and termination rights before migrating onto a proprietary platform."
+            "scenario_en": "Verify data export formats and termination rights before migrating onto a proprietary platform.",
+            "constructive_takeaway_en": "Verify data export formats and termination rights before migrating onto a proprietary platform."
           },
           {
             "domain": "Career Moves",
             "title_en": "Career Moves",
-            "scenario_en": "Keep independent savings and network ties intact before taking a single-point-of-failure role."
+            "scenario_en": "Keep independent savings and network ties intact before taking a single-point-of-failure role.",
+            "constructive_takeaway_en": "Keep independent savings and network ties intact before taking a single-point-of-failure role."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Remove the ladder above the roof, what deserves attention first?",
-        "option_a_en": "Defensive literacy: always verify your exit path before climbing.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Remove the ladder above the roof\" (上屋抽梯). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Defensive literacy: always verify your exit path before climbing."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (上屋抽梯): Inviting someone onto a high ledge only works if they stop checking their exit ladder. Taught strictly from a defensive perspective: before accepting any irreversible career move, lock-in vendor contract, or lofty commitment, verify who holds your exit ladder and backup plan."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "上",
-          "char_hant": "上",
-          "gloss_en": "climb"
+          "term_hans": "上",
+          "term_hant": "上",
+          "pinyin": "shàng",
+          "zhuyin": "ㄕㄤˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "climb",
+          "contrast_en": "Key character in 上屋抽梯 (Remove the ladder above the roof)."
         },
         {
-          "char_hans": "屋",
-          "char_hant": "屋",
-          "gloss_en": "roof"
+          "term_hans": "屋",
+          "term_hant": "屋",
+          "pinyin": "wū",
+          "zhuyin": "ㄨ",
+          "pos_tag": "core-char",
+          "gloss_en": "roof",
+          "contrast_en": "Key character in 上屋抽梯 (Remove the ladder above the roof)."
         },
         {
-          "char_hans": "抽",
-          "char_hant": "抽",
-          "gloss_en": "pull away"
+          "term_hans": "抽",
+          "term_hant": "抽",
+          "pinyin": "chōu",
+          "zhuyin": "ㄔㄡ",
+          "pos_tag": "core-char",
+          "gloss_en": "pull away",
+          "contrast_en": "Key character in 上屋抽梯 (Remove the ladder above the roof)."
         },
         {
-          "char_hans": "梯",
-          "char_hant": "梯",
-          "gloss_en": "ladder"
+          "term_hans": "梯",
+          "term_hant": "梯",
+          "pinyin": "tī",
+          "zhuyin": "ㄊㄧ",
+          "pos_tag": "core-char",
+          "gloss_en": "ladder",
+          "contrast_en": "Key character in 上屋抽梯 (Remove the ladder above the roof)."
         },
         {
-          "char_hans": "毒",
-          "char_hant": "毒",
-          "gloss_en": "hidden risk"
+          "term_hans": "毒",
+          "term_hant": "毒",
+          "pinyin": "dú",
+          "zhuyin": "ㄉㄨˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "hidden risk",
+          "contrast_en": "Key character in 上屋抽梯 (Remove the ladder above the roof)."
         }
       ],
       "counterplay_json": {
@@ -16968,7 +17832,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.26)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "樹上開花",
+          "variant_text": "树上开花",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.26).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 26 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -17003,45 +17872,76 @@
           {
             "domain": "Vendor Evaluation",
             "title_en": "Vendor Evaluation",
-            "scenario_en": "Look past flashy 'As Seen In' logo walls to verify real paying references."
+            "scenario_en": "Look past flashy 'As Seen In' logo walls to verify real paying references.",
+            "constructive_takeaway_en": "Look past flashy 'As Seen In' logo walls to verify real paying references."
           },
           {
             "domain": "Design Framing",
             "title_en": "Design Framing",
-            "scenario_en": "Use clear layout hierarchy to highlight genuine strengths without inflating metrics."
+            "scenario_en": "Use clear layout hierarchy to highlight genuine strengths without inflating metrics.",
+            "constructive_takeaway_en": "Use clear layout hierarchy to highlight genuine strengths without inflating metrics."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Deck bare branches with blossoms, what deserves attention first?",
-        "option_a_en": "Distinguish genuine substance from borrowed presentation.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Deck bare branches with blossoms\" (树上开花). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Distinguish genuine substance from borrowed presentation."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (树上开花): A modest core gains apparent stature when framed by borrowed context. Presentation can help good work shine, yet critical readers must always peel back borrowed prestige to verify actual fundamentals underneath."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "树",
-          "char_hant": "樹",
-          "gloss_en": "tree"
+          "term_hans": "树",
+          "term_hant": "樹",
+          "pinyin": "shù",
+          "zhuyin": "ㄕㄨˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "tree",
+          "contrast_en": "Key character in 树上开花 (Deck bare branches with blossoms)."
         },
         {
-          "char_hans": "上",
-          "char_hant": "上",
-          "gloss_en": "on/above"
+          "term_hans": "上",
+          "term_hant": "上",
+          "pinyin": "shàng",
+          "zhuyin": "ㄕㄤˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "on/above",
+          "contrast_en": "Key character in 树上开花 (Deck bare branches with blossoms)."
         },
         {
-          "char_hans": "开",
-          "char_hant": "開",
-          "gloss_en": "bloom"
+          "term_hans": "开",
+          "term_hant": "開",
+          "pinyin": "kāi",
+          "zhuyin": "ㄎㄞ",
+          "pos_tag": "core-char",
+          "gloss_en": "bloom",
+          "contrast_en": "Key character in 树上开花 (Deck bare branches with blossoms)."
         },
         {
-          "char_hans": "花",
-          "char_hant": "花",
-          "gloss_en": "flower"
+          "term_hans": "花",
+          "term_hant": "花",
+          "pinyin": "huā",
+          "zhuyin": "ㄏㄨㄚ",
+          "pos_tag": "core-char",
+          "gloss_en": "flower",
+          "contrast_en": "Key character in 树上开花 (Deck bare branches with blossoms)."
         },
         {
-          "char_hans": "势",
-          "char_hant": "勢",
-          "gloss_en": "appearance"
+          "term_hans": "势",
+          "term_hant": "勢",
+          "pinyin": "shì",
+          "zhuyin": "ㄕˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "appearance",
+          "contrast_en": "Key character in 树上开花 (Deck bare branches with blossoms)."
         }
       ],
       "counterplay_json": {
@@ -18277,7 +19177,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.27, p.28)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "美人計",
+          "variant_text": "美人计",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.27, p.28).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 27, 28 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -18312,45 +19217,76 @@
           {
             "domain": "Executive Audit",
             "title_en": "Executive Audit",
-            "scenario_en": "Separate lavish vendor hospitality dinners from actual pricing, SLA terms, and renewal caps."
+            "scenario_en": "Separate lavish vendor hospitality dinners from actual pricing, SLA terms, and renewal caps.",
+            "constructive_takeaway_en": "Separate lavish vendor hospitality dinners from actual pricing, SLA terms, and renewal caps."
           },
           {
             "domain": "Social Engineering",
             "title_en": "Social Engineering",
-            "scenario_en": "Notice when excessive personal praise precedes an unusual request to bypass approval."
+            "scenario_en": "Notice when excessive personal praise precedes an unusual request to bypass approval.",
+            "constructive_takeaway_en": "Notice when excessive personal praise precedes an unusual request to bypass approval."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of The allure distraction, what deserves attention first?",
-        "option_a_en": "Defensive audit: separate flattery from concrete financial records.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"The allure distraction\" (美人计). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Defensive audit: separate flattery from concrete financial records."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (美人计): Where force hits a wall, emotional distraction tests self-control and discipline. Taught strictly as anti-manipulation & fiscal audit literacy: learn how flattery, prestige perks, and luxury hospitality distract decision-makers from scrutinizing real ledger numbers."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "美",
-          "char_hant": "美",
-          "gloss_en": "allure/fine"
+          "term_hans": "美",
+          "term_hant": "美",
+          "pinyin": "měi",
+          "zhuyin": "ㄇㄟˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "allure/fine",
+          "contrast_en": "Key character in 美人计 (The allure distraction)."
         },
         {
-          "char_hans": "人",
-          "char_hant": "人",
-          "gloss_en": "person"
+          "term_hans": "人",
+          "term_hant": "人",
+          "pinyin": "rén",
+          "zhuyin": "ㄖㄣˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "person",
+          "contrast_en": "Key character in 美人计 (The allure distraction)."
         },
         {
-          "char_hans": "计",
-          "char_hant": "計",
-          "gloss_en": "stratagem"
+          "term_hans": "计",
+          "term_hant": "計",
+          "pinyin": "jì",
+          "zhuyin": "ㄐㄧˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "stratagem",
+          "contrast_en": "Key character in 美人计 (The allure distraction)."
         },
         {
-          "char_hans": "情",
-          "char_hant": "情",
-          "gloss_en": "desire"
+          "term_hans": "情",
+          "term_hant": "情",
+          "pinyin": "qíng",
+          "zhuyin": "ㄑㄧㄥˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "desire",
+          "contrast_en": "Key character in 美人计 (The allure distraction)."
         },
         {
-          "char_hans": "志",
-          "char_hant": "志",
-          "gloss_en": "discipline"
+          "term_hans": "志",
+          "term_hant": "志",
+          "pinyin": "zhì",
+          "zhuyin": "ㄓˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "discipline",
+          "contrast_en": "Key character in 美人计 (The allure distraction)."
         }
       ],
       "counterplay_json": {
@@ -19688,7 +20624,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.29, p.30)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "反間計",
+          "variant_text": "反间计",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.29, p.30).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 29, 30 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -19723,45 +20664,76 @@
           {
             "domain": "Workplace Gossip",
             "title_en": "Workplace Gossip",
-            "scenario_en": "Verify anonymous complaints against direct factual work logs before taking action."
+            "scenario_en": "Verify anonymous complaints against direct factual work logs before taking action.",
+            "constructive_takeaway_en": "Verify anonymous complaints against direct factual work logs before taking action."
           },
           {
             "domain": "Disinformation",
             "title_en": "Disinformation",
-            "scenario_en": "Check who benefits whenever a convenient leak tries to split a healthy coalition."
+            "scenario_en": "Check who benefits whenever a convenient leak tries to split a healthy coalition.",
+            "constructive_takeaway_en": "Check who benefits whenever a convenient leak tries to split a healthy coalition."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Turn the rival's own rumor, what deserves attention first?",
-        "option_a_en": "Verify insider rumors independently to prevent internal division.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Turn the rival's own rumor\" (反间计). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Verify insider rumors independently to prevent internal division."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (反间计): Layer calm verification inside doubt so external rumors never fracture your own trust. Critical rumor-defense literacy: never fire, break with, or distrust a proven teammate solely because a convenient third-party whisper arrived."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "反",
-          "char_hant": "反",
-          "gloss_en": "reverse"
+          "term_hans": "反",
+          "term_hant": "反",
+          "pinyin": "fǎn",
+          "zhuyin": "ㄈㄢˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "reverse",
+          "contrast_en": "Key character in 反间计 (Turn the rival's own rumor)."
         },
         {
-          "char_hans": "间",
-          "char_hant": "間",
-          "gloss_en": "spy/rumor"
+          "term_hans": "间",
+          "term_hant": "間",
+          "pinyin": "jiān",
+          "zhuyin": "ㄐㄧㄢ",
+          "pos_tag": "core-char",
+          "gloss_en": "spy/rumor",
+          "contrast_en": "Key character in 反间计 (Turn the rival's own rumor)."
         },
         {
-          "char_hans": "计",
-          "char_hant": "計",
-          "gloss_en": "plan"
+          "term_hans": "计",
+          "term_hant": "計",
+          "pinyin": "jì",
+          "zhuyin": "ㄐㄧˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "plan",
+          "contrast_en": "Key character in 反间计 (Turn the rival's own rumor)."
         },
         {
-          "char_hans": "疑",
-          "char_hant": "疑",
-          "gloss_en": "doubt"
+          "term_hans": "疑",
+          "term_hant": "疑",
+          "pinyin": "yí",
+          "zhuyin": "ㄧˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "doubt",
+          "contrast_en": "Key character in 反间计 (Turn the rival's own rumor)."
         },
         {
-          "char_hans": "比",
-          "char_hant": "比",
-          "gloss_en": "unity"
+          "term_hans": "比",
+          "term_hant": "比",
+          "pinyin": "bǐ",
+          "zhuyin": "ㄅㄧˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "unity",
+          "contrast_en": "Key character in 反间计 (Turn the rival's own rumor)."
         }
       ],
       "counterplay_json": {
@@ -20335,7 +21307,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.30)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "苦肉計",
+          "variant_text": "苦肉计",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.30).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 30 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -20370,45 +21347,76 @@
           {
             "domain": "Emotional Coercion",
             "title_en": "Emotional Coercion",
-            "scenario_en": "Pause when someone frames an ordinary boundary as an intolerable personal wound."
+            "scenario_en": "Pause when someone frames an ordinary boundary as an intolerable personal wound.",
+            "constructive_takeaway_en": "Pause when someone frames an ordinary boundary as an intolerable personal wound."
           },
           {
             "domain": "Costly Signal Audit",
             "title_en": "Costly Signal Audit",
-            "scenario_en": "Verify underlying incentives even when an offer comes wrapped in dramatic sacrifice."
+            "scenario_en": "Verify underlying incentives even when an offer comes wrapped in dramatic sacrifice.",
+            "constructive_takeaway_en": "Verify underlying incentives even when an offer comes wrapped in dramatic sacrifice."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Costly signal of self-loss, what deserves attention first?",
-        "option_a_en": "Weigh extreme sacrifices critically instead of reacting emotionally.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Costly signal of self-loss\" (苦肉计). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Weigh extreme sacrifices critically instead of reacting emotionally."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (苦肉计): Because self-harm seems irrational, dramatic loss signals disarm ordinary skepticism. Critical empathy protects integrity: never harm yourself to prove loyalty, and remain calm when dramatic martyrdom or guilt-tripping pressures you into ignoring facts."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "苦",
-          "char_hant": "苦",
-          "gloss_en": "bitter"
+          "term_hans": "苦",
+          "term_hant": "苦",
+          "pinyin": "kǔ",
+          "zhuyin": "ㄎㄨˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "bitter",
+          "contrast_en": "Key character in 苦肉计 (Costly signal of self-loss)."
         },
         {
-          "char_hans": "肉",
-          "char_hant": "肉",
-          "gloss_en": "flesh"
+          "term_hans": "肉",
+          "term_hant": "肉",
+          "pinyin": "ròu",
+          "zhuyin": "ㄖㄡˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "flesh",
+          "contrast_en": "Key character in 苦肉计 (Costly signal of self-loss)."
         },
         {
-          "char_hans": "计",
-          "char_hant": "計",
-          "gloss_en": "plan"
+          "term_hans": "计",
+          "term_hant": "計",
+          "pinyin": "jì",
+          "zhuyin": "ㄐㄧˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "plan",
+          "contrast_en": "Key character in 苦肉计 (Costly signal of self-loss)."
         },
         {
-          "char_hans": "害",
-          "char_hant": "害",
-          "gloss_en": "harm"
+          "term_hans": "害",
+          "term_hant": "害",
+          "pinyin": "hài",
+          "zhuyin": "ㄏㄞˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "harm",
+          "contrast_en": "Key character in 苦肉计 (Costly signal of self-loss)."
         },
         {
-          "char_hans": "真",
-          "char_hant": "真",
-          "gloss_en": "genuine"
+          "term_hans": "真",
+          "term_hant": "真",
+          "pinyin": "zhēn",
+          "zhuyin": "ㄓㄣ",
+          "pos_tag": "core-char",
+          "gloss_en": "genuine",
+          "contrast_en": "Key character in 苦肉计 (Costly signal of self-loss)."
         }
       ],
       "counterplay_json": {
@@ -20918,7 +21926,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.31)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "連環計",
+          "variant_text": "连环计",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.31).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 31 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -20953,45 +21966,76 @@
           {
             "domain": "Systems Sequencing",
             "title_en": "Systems Sequencing",
-            "scenario_en": "Run database migrations -> API rollout -> client toggle in exact dependency order."
+            "scenario_en": "Run database migrations -> API rollout -> client toggle in exact dependency order.",
+            "constructive_takeaway_en": "Run database migrations -> API rollout -> client toggle in exact dependency order."
           },
           {
             "domain": "Risk Decoupling",
             "title_en": "Risk Decoupling",
-            "scenario_en": "Add bulkheads so one failing microservice cannot sink the whole product."
+            "scenario_en": "Add bulkheads so one failing microservice cannot sink the whole product.",
+            "constructive_takeaway_en": "Add bulkheads so one failing microservice cannot sink the whole product."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of Chain interlocking plans, what deserves attention first?",
-        "option_a_en": "Trace how cascading dependencies reinforce each other.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"Chain interlocking plans\" (连环计). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Trace how cascading dependencies reinforce each other."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (连环计): Note classical reading shài (diminish): tangled systems weaken under their own interlocking links. Powerful architecture aligns steps sequentially; reckless coupling creates single-point-of-failure cascades. Always design circuit-breakers between linked systems."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "连",
-          "char_hant": "連",
-          "gloss_en": "link"
+          "term_hans": "连",
+          "term_hant": "連",
+          "pinyin": "lián",
+          "zhuyin": "ㄌㄧㄢˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "link",
+          "contrast_en": "Key character in 连环计 (Chain interlocking plans)."
         },
         {
-          "char_hans": "环",
-          "char_hant": "環",
-          "gloss_en": "ring/chain"
+          "term_hans": "环",
+          "term_hant": "環",
+          "pinyin": "huán",
+          "zhuyin": "ㄏㄨㄢˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "ring/chain",
+          "contrast_en": "Key character in 连环计 (Chain interlocking plans)."
         },
         {
-          "char_hans": "计",
-          "char_hant": "計",
-          "gloss_en": "plan"
+          "term_hans": "计",
+          "term_hant": "計",
+          "pinyin": "jì",
+          "zhuyin": "ㄐㄧˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "plan",
+          "contrast_en": "Key character in 连环计 (Chain interlocking plans)."
         },
         {
-          "char_hans": "累",
-          "char_hant": "累",
-          "gloss_en": "entangle"
+          "term_hans": "累",
+          "term_hant": "累",
+          "pinyin": "lèi",
+          "zhuyin": "ㄌㄟˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "entangle",
+          "contrast_en": "Key character in 连环计 (Chain interlocking plans)."
         },
         {
-          "char_hans": "杀",
-          "char_hant": "殺",
-          "gloss_en": "diminish"
+          "term_hans": "杀",
+          "term_hant": "殺",
+          "pinyin": "shā",
+          "zhuyin": "ㄕㄚ",
+          "pos_tag": "core-char",
+          "gloss_en": "diminish",
+          "contrast_en": "Key character in 连环计 (Chain interlocking plans)."
         }
       ],
       "counterplay_json": {
@@ -21457,7 +22501,12 @@
       ],
       "variant_notes_json": [
         {
-          "note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.31, p.32)."
+          "location": "folio_text",
+          "ruiqinlou_1941": "走為上計",
+          "variant_text": "走为上计",
+          "source_family": "1941 Chengdu Ruiqinlou Print (Public Domain)",
+          "editorial_note_en": "Verified against the 1941 Chengdu Ruiqinlou print (PDF p.31, p.32).",
+          "editorial_note_zh": "已据 1941 年成都瑞琴楼印本（PDF 第 31, 32 页）核校。"
         }
       ],
       "iching_hexagram_json": {
@@ -21492,45 +22541,76 @@
           {
             "domain": "Sunk Cost Exit",
             "title_en": "Sunk Cost Exit",
-            "scenario_en": "Sunset an unproductive initiative cleanly while resources remain healthy."
+            "scenario_en": "Sunset an unproductive initiative cleanly while resources remain healthy.",
+            "constructive_takeaway_en": "Sunset an unproductive initiative cleanly while resources remain healthy."
           },
           {
             "domain": "Personal Boundaries",
             "title_en": "Personal Boundaries",
-            "scenario_en": "Step away from unconstructive conflict calmly without burning bridges."
+            "scenario_en": "Step away from unconstructive conflict calmly without burning bridges.",
+            "constructive_takeaway_en": "Step away from unconstructive conflict calmly without burning bridges."
           }
         ]
       },
       "hook_dilemma_json": {
-        "question_en": "When facing a real-world version of When outmatched, retreat wisely, what deserves attention first?",
-        "option_a_en": "Stepping back preserves strength for a healthier next chapter.",
-        "option_b_en": "React quickly without pausing to inspect incentives or timing."
+        "prompt_en": "You face a high-pressure situation resembling \"When outmatched, retreat wisely\" (走为上计). Which first move shows steadier strategic judgment?",
+        "options": [
+          {
+            "id": "a",
+            "label_en": "Stepping back preserves strength for a healthier next chapter."
+          },
+          {
+            "id": "b",
+            "label_en": "React immediately at full force without pausing to examine root leverage, incentives, or timing."
+          }
+        ],
+        "bridge_note_en": "Classical principle (走为上计): 1941 print reads 走為上 — preserving the whole force by stepping back carries zero blame. Walking away from a toxic commitment, sunk-cost project, or unwinnable argument is strength, not defeat. Leaving cleanly preserves energy for what genuinely matters."
       },
       "classical_lexicon_json": [
         {
-          "char_hans": "走",
-          "char_hant": "走",
-          "gloss_en": "leave/exit"
+          "term_hans": "走",
+          "term_hant": "走",
+          "pinyin": "zǒu",
+          "zhuyin": "ㄗㄡˇ",
+          "pos_tag": "core-char",
+          "gloss_en": "leave/exit",
+          "contrast_en": "Key character in 走为上计 (When outmatched, retreat wisely)."
         },
         {
-          "char_hans": "为",
-          "char_hant": "為",
-          "gloss_en": "be/count as"
+          "term_hans": "为",
+          "term_hant": "為",
+          "pinyin": "wèi",
+          "zhuyin": "ㄨㄟˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "be/count as",
+          "contrast_en": "Key character in 走为上计 (When outmatched, retreat wisely)."
         },
         {
-          "char_hans": "上",
-          "char_hant": "上",
-          "gloss_en": "highest"
+          "term_hans": "上",
+          "term_hant": "上",
+          "pinyin": "shàng",
+          "zhuyin": "ㄕㄤˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "highest",
+          "contrast_en": "Key character in 走为上计 (When outmatched, retreat wisely)."
         },
         {
-          "char_hans": "计",
-          "char_hant": "計",
-          "gloss_en": "plan"
+          "term_hans": "计",
+          "term_hant": "計",
+          "pinyin": "jì",
+          "zhuyin": "ㄐㄧˋ",
+          "pos_tag": "core-char",
+          "gloss_en": "plan",
+          "contrast_en": "Key character in 走为上计 (When outmatched, retreat wisely)."
         },
         {
-          "char_hans": "全",
-          "char_hant": "全",
-          "gloss_en": "preserve"
+          "term_hans": "全",
+          "term_hant": "全",
+          "pinyin": "quán",
+          "zhuyin": "ㄑㄩㄢˊ",
+          "pos_tag": "core-char",
+          "gloss_en": "preserve",
+          "contrast_en": "Key character in 走为上计 (When outmatched, retreat wisely)."
         }
       ],
       "counterplay_json": {

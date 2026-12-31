@@ -53,6 +53,15 @@ jobs:
               exit 1
             fi
 
+            echo "=== 3.5. Idempotently seeding MOYUN menus, growth rules, and all 36 stratagems ==="
+            docker exec lipeaks_backend python manage.py init_moyun --grant-existing-app-admins
+            docker exec lipeaks_backend python manage.py seed_moyun_growth
+            docker exec lipeaks_backend python manage.py seed_stratagems_canon --wave=all --publish --no-media-check
+            if docker ps -a --format '{{.Names}}' | grep -q '^moyun_celery_worker$'; then
+              echo "=== 3.6. Updating MOYUN Celery worker & beat ==="
+              docker compose -f /opt/lipeaks/lipeaks_backend/docker-compose.moyun.yml up -d --build celery-worker celery-beat
+            fi
+
             echo "=== 4. Verifying backend status ==="
             docker compose ps backend
             echo "Backend deployment completed successfully!"
