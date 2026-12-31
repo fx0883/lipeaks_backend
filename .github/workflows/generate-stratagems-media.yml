@@ -60,15 +60,7 @@ jobs:
             fi
 
             echo "=== 2. Preflight ffmpeg/libopus & MINIMAX_API_KEY check ==="
-            docker exec lipeaks_backend python -c "
-            import shutil, subprocess
-            from django.conf import settings
-            print('ffmpeg:', shutil.which('ffmpeg'))
-            r = subprocess.run(['ffmpeg', '-hide_banner', '-encoders'], capture_output=True, text=True)
-            print('libopus:', 'libopus' in r.stdout)
-            print('MINIMAX_API_KEY set:', bool((getattr(settings, 'MINIMAX_API_KEY', '') or '').strip()))
-            print('MINIMAX_MODEL:', getattr(settings, 'MINIMAX_MODEL', ''))
-            "
+            docker exec lipeaks_backend python -c "import os, shutil, subprocess, django; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings_docker'); django.setup(); from django.conf import settings; print('ffmpeg:', shutil.which('ffmpeg')); r = subprocess.run(['ffmpeg', '-hide_banner', '-encoders'], capture_output=True, text=True); print('libopus:', 'libopus' in r.stdout); print('MINIMAX_API_KEY set:', bool((getattr(settings, 'MINIMAX_API_KEY', '') or '').strip())); print('MINIMAX_MODEL:', getattr(settings, 'MINIMAX_MODEL', ''))"
 
             echo "=== 3. Generating PDFs + MiniMax dual-speed TTS (.mp3/.opus) + vocab TTS for all 36 stratagems ==="
             FLAGS="--wave=all"
