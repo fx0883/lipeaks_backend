@@ -711,17 +711,37 @@ class MemberGrowthAchievementsView(_BaseMemberGrowthView):
         return self.success_response({"results": items})
 
 
+from rest_framework.response import Response
+
+
+SERVER_ONLY_EVENT_TYPES = frozenset({
+    "stratagem_studied",
+    "stratagem_game_cleared",
+    "stratagem_set_mastered",
+})
+
+
 class MemberGrowthEventReportView(_BaseMemberGrowthView):
     @extend_schema(request=MemberEventReportSerializer, summary="上报成员行为事件", tags=["成员成长中心"])
     def post(self, request):
         tenant, app, member = self._get_context(request)
         ser = MemberEventReportSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        event_type = ser.validated_data["event_type"]
+        if event_type in SERVER_ONLY_EVENT_TYPES:
+            return Response(
+                {
+                    "code": 4003,
+                    "msg": f"Event type '{event_type}' can only be emitted by the server.",
+                    "data": {"error_code": "SERVER_ONLY_EVENT"},
+                },
+                status=403,
+            )
         res = GrowthEventService.emit(
             tenant=tenant,
             application=app,
             member=member,
-            event_type=ser.validated_data["event_type"],
+            event_type=event_type,
             target_type=ser.validated_data.get("target_type", ""),
             target_id=ser.validated_data.get("target_id", ""),
             idempotency_key=ser.validated_data["idempotency_key"],

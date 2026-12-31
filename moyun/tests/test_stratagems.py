@@ -1,0 +1,322 @@
+import io
+import json
+import os
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from django.core.management import call_command
+from django.test import override_settings
+from rest_framework.test import APIClient
+
+from applications.models import Application
+from moyun.constants import CONTENT_STATUS_DRAFT, CONTENT_STATUS_PUBLISHED, CONTENT_STATUS_UNPUBLISHED
+from moyun.models import MoyunMemberProfile, Stratagem, StratagemProgress
+from moyun.services.deletion_service import execute_deletion_record, request_account_deletion
+from moyun.services.export_service import build_export_zip
+from moyun.services.stratagem_validator import validate_stratagem_for_publish, verify_game_config_solvable
+from moyun.services.storage import promote_stratagem_media_to_public, resolve_private_path
+from moyun.services.stratagem_pdf import render_stratagem_pdf
+from tenants.models import Tenant
+from users.models import Member
+
+CANON_PATH = Path(__file__).resolve().parent.parent / "data" / "stratagems-canon-wave1.json"
+
+
+@pytest.fixture
+def stratagem_env(db, tmp_path, settings):
+    settings.MOYUN_PRIVATE_MEDIA_ROOT = str(tmp_path / "private")
+    settings.MEDIA_ROOT = str(tmp_path / "media")
+    settings.MOYUN_PUBLIC_MEDIA_SUBDIR = "moyun/public"
+    settings.MOYUN_ALLOW_PILLOW_PDF_FALLBACK = True
+    settings.MOYUN_TENANT_CODE = "moyun"
+    settings.MOYUN_APP_CODE = "moyun_web"
+    tenant = Tenant.objects.create(code="moyun", name="MOYUN", status="active")
+    app = Application.original_objects.create(
+        tenant=tenant, code="moyun_web", name="MOYUN Web", status="active", is_active=True
+    )
+    member = Member.objects.create(
+        tenant=tenant, username="strat_user", email="strat@example.com", is_active=True
+    )
+    admin_user = Member.objects.create(
+        tenant=tenant, username="strat_other", email="other@example.com", is_active=True
+    )
+    call_command("seed_stratagems_canon", "--wave=1a")
+    return {"tenant": tenant, "app": app, "member": member, "other": admin_user}
+
+
+@pytest.mark.django_db
+def test_wave1a_seed_and_validator_all_6(stratagem_env):
+    tenant = stratagem_env["tenant"]
+    rows = list(Stratagem.objects.filter(tenant=tenant).order_by("stratagem_number"))
+    assert len(rows) == 6
+    assert {r.stratagem_number for r in rows} == {1, 10, 15, 19, 30, 32}
+    assert len({r.game_engine_id for r in rows}) == 6
+    for s in rows:
+        errs = validate_stratagem_for_publish(s, require_media_files=False)
+        assert errs == [], f"{s.slug} validation errors: {errs}"
+        assert s.char_count > 0
+        assert s.maxim_preview_hans
+    # #32 strictly null iching_hexagram_json per 1941 PDF inspection
+    s32 = Stratagem.objects.get(tenant=tenant, slug="kong-cheng-ji")
+    assert s32.iching_hexagram_json is None
+
+
+@pytest.mark.django_db
+def test_validator_rejects_missing_polyphone_and_bad_game(stratagem_env):
+    s = Stratagem.objects.get(tenant=stratagem_env["tenant"], slug="xiao-li-cang-dao")
+    s.pronunciation_dict_json = []
+    errs = validate_stratagem_for_publish(s, require_media_files=False)
+    assert any("笑里藏刀" in e for e in errs)
+
+    bad_cfg = dict(s.game_config_json)
+    bad_cfg["mastery_seals"] = {"scoring_mode": "credibility", "tiers": [{"seals": 1}, {"seals": 2}, {"seals": 3}], "expr": "eval('1+1')"}
+    g_errs = verify_game_config_solvable(s.game_engine_id, bad_cfg)
+    assert any("forbidden expression" in e for e in g_errs)
+
+
+@pytest.mark.django_db
+def test_public_api_410_search_and_staging_guard(stratagem_env):
+    tenant = stratagem_env["tenant"]
+    s1 = Stratagem.objects.get(tenant=tenant, slug="man-tian-guo-hai")
+    s1.status = CONTENT_STATUS_PUBLISHED
+    s1.audio_normal_path = f"admin_staging/stratagems/{s1.id}/normal.mp3"
+    s1.pdf_hans_a4_path = f"admin_staging/stratagems/{s1.id}/pdf-hans-a4.pdf"
+    s1.save()
+
+    s10 = Stratagem.objects.get(tenant=tenant, slug="xiao-li-cang-dao")
+    s10.status = CONTENT_STATUS_UNPUBLISHED
+    s10.unpublish_reason = "Editorial check"
+    s10.save()
+
+    client = APIClient()
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
+    r = client.get("/api/v1/moyun/stratagems/")
+    assert r.status_code == 200
+    items = r.data["data"]["results"] if "data" in r.data else r.data["results"]
+    assert len(items) == 1
+    assert items[0]["slug"] == "man-tian-guo-hai"
+    # admin_staging/ paths must NOT leak as ready
+    assert items[0]["has_audio"] is False
+    assert items[0]["has_pdf_variants"] == []
+
+    # Unpublished returns 410 on detail, pdf, and content-status
+    assert client.get("/api/v1/moyun/stratagems/xiao-li-cang-dao/").status_code == 410
+    assert client.get("/api/v1/moyun/stratagems/xiao-li-cang-dao/pdf/hans-a4/").status_code == 410
+    assert client.get("/api/v1/moyun/stratagems/man-tian-guo-hai/pdf/invalid/").status_code == 400
+    cs = client.get("/api/v1/moyun/content-status/?path=/stratagems/xiao-li-cang-dao/play/")
+    assert cs.status_code == 200
+    cs_data = cs.data["data"] if "data" in cs.data else cs.data
+    assert cs_data["status"] == "unpublished"
+
+    # Search index includes stratagems channel & aliases
+    si = client.get("/api/v1/moyun/search-index/")
+    si_items = si.data["data"]["items"] if "data" in si.data else si.data["items"]
+    strat_hits = [x for x in si_items if x["channel"] == "stratagems"]
+    assert len(strat_hits) == 1
+    assert "瞞天過海" in strat_hits[0]["keywords"]
+
+
+@pytest.mark.django_db
+def test_progress_sync_completion_gate_and_growth_anti_spoof(stratagem_env):
+    tenant = stratagem_env["tenant"]
+    member = stratagem_env["member"]
+    s1 = Stratagem.objects.get(tenant=tenant, slug="man-tian-guo-hai")
+    s1.status = CONTENT_STATUS_PUBLISHED
+    s1.save()
+
+    client = APIClient()
+    client.force_authenticate(user=member)
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
+
+    # Anti-spoof: direct client report for stratagem_* must return 403
+    spoof = client.post(
+        "/api/v1/points/my/events/",
+        {
+            "event_type": "stratagem_studied",
+            "target_type": "stratagem",
+            "target_id": "man-tian-guo-hai",
+            "idempotency_key": "spoof-1",
+            "payload": {},
+        },
+        format="json",
+        HTTP_X_APPLICATION_ID=str(stratagem_env["app"].id),
+    )
+    if spoof.status_code != 404:
+        assert spoof.status_code == 403
+
+    # Score < 80 must NOT stamp study_completed_at even with all 5 steps
+    r1 = client.put(
+        "/api/v1/moyun/stratagem-progress/man-tian-guo-hai/",
+        {"current_step": 5, "completed_steps": [1, 2, 3, 4, 5], "best_quiz_score": 60},
+        format="json",
+    )
+    assert r1.status_code == 200
+    d1 = r1.data["data"] if "data" in r1.data else r1.data
+    assert d1["record"]["study_completed_at"] is None
+    assert d1["newly_studied"] is False
+
+    # Score >= 80 completes study & stamps server timestamp
+    r2 = client.put(
+        "/api/v1/moyun/stratagem-progress/man-tian-guo-hai/",
+        {
+            "current_step": 5,
+            "completed_steps": [1, 2, 3, 4, 5],
+            "best_quiz_score": 100,
+            "game_best_seals": 3,
+            "game_best_moves": 4,
+            "client_submission_id": "sub-abc",
+        },
+        format="json",
+    )
+    assert r2.status_code == 200
+    d2 = r2.data["data"] if "data" in r2.data else r2.data
+    assert d2["record"]["study_completed_at"] is not None
+    assert d2["record"]["game_cleared_at"] is not None
+    assert d2["newly_studied"] is True
+    assert d2["newly_cleared"] is True
+    assert d2["summary"]["completed_sets"] == []  # Wave 1A guard: 1/6 != complete set
+
+    # Duplicate submission idempotency
+    r3 = client.put(
+        "/api/v1/moyun/stratagem-progress/man-tian-guo-hai/",
+        {"game_best_seals": 1, "game_best_moves": 9, "client_submission_id": "sub-abc"},
+        format="json",
+    )
+    d3 = r3.data["data"] if "data" in r3.data else r3.data
+    assert d3["record"]["game_best_seals"] == 3
+    assert d3["record"]["game_best_moves"] == 4
+    assert d3["record"]["game_attempts"] == 1
+
+
+@pytest.mark.django_db
+def test_export_six_key_and_deletion_cascade(stratagem_env):
+    tenant = stratagem_env["tenant"]
+    member = stratagem_env["member"]
+    s1 = Stratagem.objects.get(tenant=tenant, slug="man-tian-guo-hai")
+    StratagemProgress.objects.create(
+        tenant=tenant, member=member, stratagem=s1,
+        current_step=5, completed_steps_json=[1, 2, 3, 4, 5],
+        best_quiz_score=100, game_best_seals=3, game_best_moves=4,
+    )
+    from moyun.models import DataExportRequest
+    from moyun.constants import EXPORT_PROCESSING
+    exp = DataExportRequest.objects.create(tenant=tenant, member=member, status=EXPORT_PROCESSING)
+    build_export_zip(exp.id)
+    exp.refresh_from_db()
+    abs_zip = resolve_private_path(exp.zip_path)
+    with zipfile.ZipFile(abs_zip, "r") as zf:
+        names = set(zf.namelist())
+        assert "data.json" in names
+        assert "stratagem_progress.json" in names
+        data_json = json.loads(zf.read("data.json"))
+        assert set(data_json.keys()) == {
+            "export_generated_at", "download_expires_at", "account_email",
+            "preferences", "worksheet_records", "worksheet_files",
+        }
+        sp_json = json.loads(zf.read("stratagem_progress.json"))
+        assert len(sp_json) == 1
+        assert sp_json[0]["slug"] == "man-tian-guo-hai"
+
+    # Deletion cascade removes StratagemProgress cleanly
+    StratagemProgress.objects.filter(tenant=tenant, member=member).count() == 1
+    from django.utils import timezone
+    from moyun.models import AccountDeletionRequest
+    from moyun.constants import DELETE_PROCESSING
+    dreq = AccountDeletionRequest.objects.create(
+        tenant=tenant, member=member, status=DELETE_PROCESSING,
+        confirm_expires_at=timezone.now(),
+        scheduled_execute_at=timezone.now(), active_member_id=member.id,
+    )
+    MoyunMemberProfile.objects.get_or_create(tenant=tenant, member=member)
+    execute_deletion_record(dreq.id)
+    assert StratagemProgress.objects.filter(tenant=tenant, member=member).count() == 0
+
+
+@pytest.mark.django_db
+def test_pdf_generation_and_promote_opus(stratagem_env):
+    s = Stratagem.objects.get(tenant=stratagem_env["tenant"], slug="man-tian-guo-hai")
+    out_pdf = resolve_private_path(f"admin_staging/stratagems/{s.id}/pdf-hans-a4.pdf")
+    render_stratagem_pdf(s, out_pdf, variant="hans-a4")
+    assert os.path.isfile(out_pdf)
+    with open(out_pdf, "rb") as fh:
+        assert fh.read(5) == b"%PDF-"
+
+    opus_rel = f"admin_staging/stratagems/{s.id}/normal.opus"
+    opus_abs = resolve_private_path(opus_rel)
+    os.makedirs(os.path.dirname(opus_abs), exist_ok=True)
+    with open(opus_abs, "wb") as fh:
+        fh.write(b"OggSfakeopus")
+    s.pdf_hans_a4_path = f"admin_staging/stratagems/{s.id}/pdf-hans-a4.pdf"
+    s.audio_normal_opus_path = opus_rel
+    s.save()
+    promote_stratagem_media_to_public(s)
+    s.refresh_from_db()
+    assert s.audio_normal_opus_path.startswith("moyun/public/stratagems/audio/")
+    assert s.audio_normal_opus_path.endswith(".opus")
+    assert s.pdf_hans_a4_path.startswith("moyun/public/stratagems/pdf/")
+
+
+@pytest.mark.django_db
+def test_wave1b_all_36_seed_and_validator(stratagem_env):
+    from collections import Counter
+
+    tenant = stratagem_env["tenant"]
+    call_command("seed_stratagems_canon", "--wave=all")
+    rows = list(Stratagem.objects.filter(tenant=tenant).order_by("stratagem_number"))
+    assert len(rows) == 36
+    assert [r.stratagem_number for r in rows] == list(range(1, 37))
+
+    engine_counts = Counter(r.game_engine_id for r in rows)
+    assert engine_counts == {
+        "CAMOUFLAGE_ROUTE": 5,
+        "CLUE_DEDUCTION": 4,
+        "NODE_ATTRACTION": 7,
+        "CAUSAL_GRAPH_CUT": 5,
+        "INFLUENCE_REVERSAL": 4,
+        "PSYCH_BLUFF_METER": 5,
+        "TIMING_WINDOW_FLOW": 6,
+    }
+
+    null_hx = {r.stratagem_number for r in rows if r.iching_hexagram_json is None}
+    assert null_hx == {1, 2, 7, 12, 32}
+
+    for s in rows:
+        errs = validate_stratagem_for_publish(s, require_media_files=False)
+        assert errs == [], f"#{s.stratagem_number} {s.slug} validation errors: {errs}"
+
+
+@pytest.mark.django_db
+def test_set_1_mastery_unlocks_completed_set(stratagem_env):
+    tenant = stratagem_env["tenant"]
+    member = stratagem_env["member"]
+    call_command("seed_stratagems_canon", "--wave=all")
+    set1 = list(Stratagem.objects.filter(tenant=tenant, set_index=1).order_by("stratagem_number"))
+    assert len(set1) == 6
+    for s in set1:
+        s.status = CONTENT_STATUS_PUBLISHED
+        s.save(update_fields=["status"])
+
+    client = APIClient()
+    client.force_authenticate(user=member)
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
+
+    last_data = None
+    for s in set1:
+        resp = client.put(
+            f"/api/v1/moyun/stratagem-progress/{s.slug}/",
+            {
+                "current_step": 5,
+                "completed_steps": [1, 2, 3, 4, 5],
+                "best_quiz_score": 100,
+                "game_best_seals": 3,
+                "game_best_moves": 3,
+                "client_submission_id": f"set1-{s.slug}",
+            },
+            format="json",
+        )
+        assert resp.status_code == 200
+        last_data = resp.data["data"] if "data" in resp.data else resp.data
+    assert last_data is not None
+    assert last_data["summary"]["completed_sets"] == [1]

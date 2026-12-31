@@ -9,6 +9,8 @@ from tenants.models import Tenant, TenantQuota
 MOYUN_MENUS = [
     ("moyun_works", "MoyunWorks", "/moyun/works", "/src/views/moyun/works/index.vue", "精读管理", 10, True, None),
     ("moyun_works_editor", "MoyunWorksEditor", "/moyun/works/editor", "/src/views/moyun/works/editor.vue", "精读编辑器", 11, False, "/moyun/works"),
+    ("moyun_stratagems", "MoyunStratagems", "/moyun/stratagems", "/src/views/moyun/stratagems/index.vue", "三十六计", 12, True, None),
+    ("moyun_stratagems_editor", "MoyunStratagemsEditor", "/moyun/stratagems/editor", "/src/views/moyun/stratagems/editor.vue", "三十六计编辑器", 13, False, "/moyun/stratagems"),
     ("moyun_course_levels", "MoyunCourseLevels", "/moyun/course-levels", "/src/views/moyun/course-levels/index.vue", "课程等级", 15, True, None),
     ("moyun_course_lessons", "MoyunCourseLessons", "/moyun/course-lessons", "/src/views/moyun/course-lessons/index.vue", "课程课节", 16, True, None),
     ("moyun_course_lessons_editor", "MoyunCourseLessonsEditor", "/moyun/course-lessons/editor", "/src/views/moyun/course-lessons/editor.vue", "课节编辑器", 17, False, "/moyun/course-lessons"),
@@ -128,6 +130,8 @@ class Command(BaseCommand):
                         "moyun_root",
                         "moyun_works",
                         "moyun_works_editor",
+                        "moyun_stratagems",
+                        "moyun_stratagems_editor",
                         "moyun_course_levels",
                         "moyun_course_lessons",
                         "moyun_course_lessons_editor",

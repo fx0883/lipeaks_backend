@@ -1320,3 +1320,199 @@ def generate_work_commentary_tts(
     finally:
         if cache.get(lock_key) == lock_token:
             cache.delete(lock_key)
+
+
+STRATAGEM_SPEED_PRESETS = {
+    "normal": {"speed": 1.0, "pause_ms": 450, "stanza_pause_ms": 1150, "mp3_attr": "audio_normal_path", "opus_attr": "audio_normal_opus_path"},
+    "slow": {"speed": 0.72, "pause_ms": 750, "stanza_pause_ms": 1500, "mp3_attr": "audio_slow_path", "opus_attr": "audio_slow_opus_path"},
+}
+
+
+def check_libopus_available() -> bool:
+    """Return True if system ffmpeg reports libopus encoder support."""
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=10)
+        return r.returncode == 0 and ("libopus" in r.stdout)
+    except Exception:
+        return False
+
+
+def _line_spoken_text_for_stratagem(line: dict) -> str:
+    parts: list[str] = []
+    for ch in line.get("chars") or []:
+        if not isinstance(ch, dict):
+            continue
+        glyph = str(ch.get("hans") or "").strip()
+        punct = str(ch.get("punct_after") or "").strip()
+        parts.append(glyph + punct)
+    text = "".join(parts).strip()
+    # Collapse duplicate sentence-final punctuation like ？。 or ！。
+    text = re.sub(r"([？！])。", r"\1", text)
+    return text
+
+
+def _encode_opus_from_mp3(mp3_path: str, opus_path: str) -> None:
+    cmd = [
+        "ffmpeg", "-y", "-i", mp3_path,
+        "-c:a", "libopus", "-b:a", "32k", "-vbr", "on", "-application", "voip", "-ar", "48000",
+        opus_path,
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    if res.returncode != 0 or not os.path.isfile(opus_path):
+        raise RuntimeError(f"ffmpeg libopus encoding failed: {(res.stderr or '')[-300:]}")
+
+
+def generate_stratagem_tts(
+    stratagem,
+    *,
+    voice_id: str = "Chinese (Mandarin)_Gentleman",
+    pronunciation_dict: Optional[list[str]] = None,
+) -> dict:
+    """Standalone dual-speed (.mp3 + .opus) TTS synthesizer merging maxim + commentary lines."""
+    from moyun.models import Stratagem
+
+    if not check_libopus_available():
+        raise RuntimeError("ffmpeg with libopus encoder is required for stratagem dual-codec TTS.")
+
+    lock_key = f"moyun:tts-lock:stratagem:{stratagem.id}"
+    lock_token = uuid.uuid4().hex
+    if not cache.add(lock_key, lock_token, timeout=300):
+        raise MoyunBusinessException("CONFLICT", "TTS generation already in progress for this stratagem.", status_code=409)
+
+    try:
+        maxim_lines = copy.deepcopy(stratagem.maxim_lines_json or [])
+        comm_lines = copy.deepcopy(stratagem.commentary_lines_json or [])
+        combined: list[tuple[str, int, dict]] = []
+        for idx, ln in enumerate(maxim_lines):
+            d = dict(ln)
+            d["stanza_index"] = 1
+            combined.append(("maxim", idx, d))
+        for idx, ln in enumerate(comm_lines):
+            d = dict(ln)
+            d["stanza_index"] = 2
+            combined.append(("commentary", idx, d))
+        if not combined:
+            raise MoyunBusinessException("EMPTY_LINES", "Maxim/commentary lines are required for TTS.", status_code=400)
+
+        pdict = pronunciation_dict if pronunciation_dict is not None else (stratagem.pronunciation_dict_json or None)
+        staging_rel_dir = f"admin_staging/stratagems/{stratagem.id}"
+        alignment: dict[str, dict] = {}
+        new_paths: dict[str, str] = {}
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for speed_key, preset in STRATAGEM_SPEED_PRESETS.items():
+                line_mp3s: list[str] = []
+                durs: list[int] = []
+                for pos, (_sec, _idx, ln) in enumerate(combined):
+                    spoken = _line_spoken_text_for_stratagem(ln)
+                    mp3_seg = os.path.join(tmpdir, f"{speed_key}_{pos:02d}.mp3")
+                    dur = synthesize_line_mp3(
+                        text=spoken,
+                        output_path=mp3_seg,
+                        voice_id=voice_id,
+                        speed=preset["speed"],
+                        pronunciation_dict=pdict,
+                    )
+                    line_mp3s.append(mp3_seg)
+                    durs.append(dur)
+
+                gaps = compute_gap_pauses_ms([c[2] for c in combined], preset["pause_ms"], preset["stanza_pause_ms"])
+                suffix = uuid.uuid4().hex[:8]
+                mp3_tmp = os.path.join(tmpdir, f"audio-{speed_key}-{suffix}.mp3")
+                opus_tmp = os.path.join(tmpdir, f"audio-{speed_key}-{suffix}.opus")
+                concat_lines_with_pauses(line_mp3s, gaps, mp3_tmp)
+                _encode_opus_from_mp3(mp3_tmp, opus_tmp)
+
+                mp3_rel = f"{staging_rel_dir}/audio-{speed_key}-{suffix}.mp3"
+                opus_rel = f"{staging_rel_dir}/audio-{speed_key}-{suffix}.opus"
+                _atomic_copy(mp3_tmp, resolve_private_path(mp3_rel))
+                _atomic_copy(opus_tmp, resolve_private_path(opus_rel))
+                new_paths[preset["mp3_attr"]] = mp3_rel
+                new_paths[preset["opus_attr"]] = opus_rel
+
+                cursor = 0
+                maxim_end_ms = 0
+                segments = []
+                for pos, (sec, idx, _ln) in enumerate(combined):
+                    target = maxim_lines[idx] if sec == "maxim" else comm_lines[idx]
+                    end_ms = _assign_line_timing(target, speed_key, cursor, durs[pos])
+                    segments.append({"section": sec, "line_index": idx, "start_ms": cursor, "end_ms": end_ms})
+                    if sec == "maxim":
+                        maxim_end_ms = end_ms
+                    cursor = end_ms + (gaps[pos] if pos < len(gaps) else 0)
+                alignment[speed_key] = {
+                    "duration_ms": _measure_audio_duration_ms(mp3_tmp, fallback_ms=cursor),
+                    "maxim_end_ms": maxim_end_ms,
+                    "segments": segments,
+                }
+
+        with transaction.atomic():
+            locked = Stratagem.objects.select_for_update().get(id=stratagem.id)
+            locked.maxim_lines_json = maxim_lines
+            locked.commentary_lines_json = comm_lines
+            locked.audio_alignment_json = alignment
+            for attr, val in new_paths.items():
+                setattr(locked, attr, val)
+            locked.save(update_fields=[
+                "maxim_lines_json", "commentary_lines_json", "audio_alignment_json",
+                *new_paths.keys(), "updated_at",
+            ])
+        return {"paths": new_paths, "alignment": alignment}
+    finally:
+        if cache.get(lock_key) == lock_token:
+            cache.delete(lock_key)
+
+
+def generate_stratagem_vocab_tts(
+    stratagem,
+    *,
+    voice_id: str = DEFAULT_VOCAB_VOICE,
+) -> dict:
+    """Synthesize deduplicated content-addressed MP3s for title, lexicon terms, and Q1 blind audio."""
+    from moyun.models import Stratagem
+
+    terms: list[str] = [stratagem.title_hans]
+    for lx in stratagem.classical_lexicon_json or []:
+        if isinstance(lx, dict) and str(lx.get("term_hans") or "").strip():
+            terms.append(str(lx["term_hans"]).strip())
+    for q in stratagem.quiz_json or []:
+        if isinstance(q, dict) and q.get("kind") == "audio_mcq" and str(q.get("audio_term") or "").strip():
+            terms.append(str(q["audio_term"]).strip())
+
+    pdict = stratagem.pronunciation_dict_json or None
+    vocab_map = dict(stratagem.vocab_audio_map_json or {})
+    generated = 0
+    skipped = 0
+    with tempfile.TemporaryDirectory() as tmpdir:
+        for raw in dict.fromkeys(terms):
+            norm = normalize_vocab_term(raw)
+            if not norm:
+                continue
+            override = _term_override_rhs(norm, pdict)
+            h12 = vocab_term_hash(norm, override, voice_id)
+            existing = vocab_map.get(raw)
+            if isinstance(existing, dict) and existing.get("hash12") == h12 and _resolve_vocab_or_coach_file(existing.get("path", "")):
+                skipped += 1
+                continue
+            rel = f"admin_staging/stratagems_vocab/{h12}.mp3"
+            abs_dst = resolve_private_path(rel)
+            if not os.path.isfile(abs_dst):
+                tmp_mp3 = os.path.join(tmpdir, f"{h12}.mp3")
+                dur_ms = synthesize_line_mp3(
+                    text=raw,
+                    output_path=tmp_mp3,
+                    voice_id=voice_id,
+                    speed=0.95,
+                    pronunciation_dict=pdict,
+                )
+                _atomic_copy(tmp_mp3, abs_dst)
+            else:
+                dur_ms = _measure_audio_duration_ms(abs_dst, 0)
+            vocab_map[raw] = {"hash12": h12, "path": rel, "duration_ms": dur_ms}
+            generated += 1
+
+    with transaction.atomic():
+        locked = Stratagem.objects.select_for_update().get(id=stratagem.id)
+        locked.vocab_audio_map_json = vocab_map
+        locked.save(update_fields=["vocab_audio_map_json", "updated_at"])
+    return {"generated": generated, "skipped": skipped, "count": len(vocab_map)}

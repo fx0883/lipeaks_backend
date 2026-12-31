@@ -1,5 +1,5 @@
 from django.urls import path
-from moyun.views import account, admin as moyun_admin, admin_viewsets, auth, course as moyun_course, course_admin as moyun_course_admin, privacy, public, sample_pack, worksheet
+from moyun.views import account, admin as moyun_admin, admin_viewsets, auth, course as moyun_course, course_admin as moyun_course_admin, privacy, public, sample_pack, stratagem as moyun_stratagem, worksheet
 
 app_name = "moyun"
 
@@ -136,4 +136,24 @@ urlpatterns = [
     path("admin/pinyin-clips/", admin_viewsets.AdminPinyinClipViewSet.as_view({"get": "list", "post": "create"}), name="admin-pinyin-clip-list"),
     path("admin/pinyin-clips/<uuid:pk>/", admin_viewsets.AdminPinyinClipViewSet.as_view({"patch": "partial_update"}), name="admin-pinyin-clip-detail"),
     path("admin/pinyin-clips/<uuid:pk>/regenerate-tts/", moyun_course_admin.AdminPinyinClipRegenerateTtsView.as_view(), name="admin-pinyin-clip-regenerate-tts"),
+    # Thirty-Six Stratagems public & member progress
+    path("stratagems/", moyun_stratagem.StratagemPublicViewSet.as_view({"get": "list"}), name="stratagem-list"),
+    path("stratagems/sitemap-entries/", moyun_stratagem.StratagemSitemapEntriesView.as_view(), name="stratagem-sitemap-entries"),
+    path("stratagems/<slug:slug>/", moyun_stratagem.StratagemPublicViewSet.as_view({"get": "retrieve"}), name="stratagem-detail"),
+    path("stratagems/<slug:slug>/pdf/<str:variant>/", moyun_stratagem.StratagemPublicViewSet.as_view({"get": "pdf"}), name="stratagem-pdf"),
+    path("stratagem-progress/", moyun_stratagem.StratagemProgressListView.as_view(), name="stratagem-progress-list"),
+    path("stratagem-progress/sync/", moyun_stratagem.StratagemProgressSyncView.as_view(), name="stratagem-progress-sync"),
+    path("stratagem-progress/<slug:slug>/", moyun_stratagem.StratagemProgressUpsertView.as_view(), name="stratagem-progress-upsert"),
+    # Thirty-Six Stratagems admin
+    path("admin/stratagems/", moyun_stratagem.AdminStratagemViewSet.as_view({"get": "list", "post": "create"}), name="admin-stratagem-list"),
+    path("admin/stratagems/<uuid:pk>/", moyun_stratagem.AdminStratagemViewSet.as_view({"get": "retrieve", "patch": "partial_update", "delete": "destroy"}), name="admin-stratagem-detail"),
+    path("admin/stratagems/<uuid:pk>/validate/", moyun_stratagem.AdminStratagemValidateView.as_view(), name="admin-stratagem-validate"),
+    path("admin/stratagems/<uuid:pk>/publish/", moyun_stratagem.AdminStratagemPublishView.as_view(), name="admin-stratagem-publish"),
+    path("admin/stratagems/<uuid:pk>/unpublish/", moyun_stratagem.AdminStratagemUnpublishView.as_view(), name="admin-stratagem-unpublish"),
+    path("admin/stratagems/<uuid:pk>/upload-media/", moyun_stratagem.AdminStratagemUploadMediaView.as_view(), name="admin-stratagem-upload-media"),
+    path("admin/stratagems/<uuid:pk>/generate-tts/", moyun_stratagem.AdminStratagemGenerateTtsView.as_view(), name="admin-stratagem-generate-tts"),
+    path("admin/stratagems/<uuid:pk>/generate-vocab-tts/", moyun_stratagem.AdminStratagemGenerateVocabTtsView.as_view(), name="admin-stratagem-generate-vocab-tts"),
+    path("admin/stratagems/<uuid:pk>/generate-pdfs/", moyun_stratagem.AdminStratagemGeneratePdfsView.as_view(), name="admin-stratagem-generate-pdfs"),
+    path("admin/stratagems/<uuid:pk>/media-preview/<str:kind>/", moyun_stratagem.AdminStratagemMediaPreviewView.as_view(), name="admin-stratagem-media-preview"),
+    path("admin/stratagems/<uuid:pk>/vocab-audio-preview/<str:audio_hash>/", moyun_stratagem.AdminStratagemVocabAudioPreviewView.as_view(), name="admin-stratagem-vocab-audio-preview"),
 ]

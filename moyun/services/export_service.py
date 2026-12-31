@@ -170,6 +170,39 @@ def build_export_zip(export_id) -> None:
             }
             zf.writestr("study_activity.json", json.dumps(study_activity_payload, ensure_ascii=False, indent=2))
 
+            # Sibling stratagem_progress.json (always emitted, [] when empty; data.json stays strict 6 keys)
+            from moyun.models import StratagemProgress
+            strat_rows = [
+                {
+                    "stratagem_id": str(sp.stratagem_id),
+                    "set_index": sp.stratagem.set_index,
+                    "stratagem_number": sp.stratagem.stratagem_number,
+                    "slug": sp.stratagem.slug,
+                    "title_hans": sp.stratagem.title_hans,
+                    "title_hant": sp.stratagem.title_hant,
+                    "literal_en": sp.stratagem.literal_en,
+                    "current_step": sp.current_step,
+                    "completed_steps": sorted(
+                        {
+                            s
+                            for s in (sp.completed_steps_json if isinstance(sp.completed_steps_json, list) else [])
+                            if isinstance(s, int) and not isinstance(s, bool) and 1 <= s <= 5
+                        }
+                    ),
+                    "study_completed_at": sp.study_completed_at.isoformat().replace("+00:00", "Z") if sp.study_completed_at else None,
+                    "best_quiz_score": sp.best_quiz_score,
+                    "game_best_seals": sp.game_best_seals,
+                    "game_best_moves": sp.game_best_moves,
+                    "game_attempts": sp.game_attempts,
+                    "game_cleared_at": sp.game_cleared_at.isoformat().replace("+00:00", "Z") if sp.game_cleared_at else None,
+                    "last_interacted_at": sp.last_interacted_at.isoformat().replace("+00:00", "Z") if sp.last_interacted_at else None,
+                }
+                for sp in StratagemProgress.objects.select_related("stratagem")
+                .filter(tenant=exp.tenant, member=exp.member)
+                .order_by("stratagem__set_index", "stratagem__stratagem_number")
+            ]
+            zf.writestr("stratagem_progress.json", json.dumps(strat_rows, ensure_ascii=False, indent=2))
+
         os.replace(tmp_zip, abs_zip)
         zip_size = os.path.getsize(abs_zip)
 

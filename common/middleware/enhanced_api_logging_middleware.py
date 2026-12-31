@@ -34,7 +34,11 @@ _MOYUN_BODY_SKIP_RE = re.compile(
     r"privacy/exports/[^/]+/download/|"
     r"sample-packs/download/[^/]+/|"
     r"works/[^/]+/[^/]+/pdf/[^/]+/|"
-    r"courses/levels/[^/]+/lessons/[^/]+/pdf/[^/]+/"
+    r"courses/levels/[^/]+/lessons/[^/]+/pdf/[^/]+/|"
+    r"admin/stratagems/[^/]+/upload-media/|"
+    r"admin/stratagems/[^/]+/media-preview/[^/]+/|"
+    r"admin/stratagems/[^/]+/vocab-audio-preview/[^/]+/|"
+    r"stratagems/[^/]+/pdf/[^/]+/"
     r")"
 )
 _MOYUN_REDACT_PATHS = (

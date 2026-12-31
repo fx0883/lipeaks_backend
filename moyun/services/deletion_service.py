@@ -243,6 +243,8 @@ def execute_deletion_record(deletion_id) -> bool:
                 WorksheetRecord.objects.filter(tenant=req.tenant, member=member).delete()
                 WorksheetUploadSession.objects.filter(tenant=req.tenant, member=member).delete()
                 CourseProgress.objects.filter(tenant=req.tenant, member=member).delete()
+                from moyun.models import StratagemProgress
+                StratagemProgress.objects.filter(tenant=req.tenant, member=member).delete()
                 DataExportRequest.objects.filter(tenant=req.tenant, member=member).delete()
                 if email_norm:
                     MagicLoginToken.objects.filter(tenant=req.tenant, email=email_norm).delete()

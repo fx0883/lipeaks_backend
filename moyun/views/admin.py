@@ -260,6 +260,10 @@ class AdminWorkUnpublishView(_AdminView):
             if linked_lv_slugs:
                 tags.append("moyun:courses")
                 tags.extend(f"moyun:course-level:{s}" for s in linked_lv_slugs)
+            linked_strat_slugs = list(work.related_stratagems.values_list("slug", flat=True))
+            if linked_strat_slugs:
+                tags.append("moyun:stratagems")
+                tags.extend(f"moyun:stratagem:{s}" for s in linked_strat_slugs)
             schedule_revalidate(tags)
         return Response(AdminReadingWorkSerializer(work).data)
 
@@ -600,6 +604,10 @@ class AdminHanziUnpublishView(_AdminView):
         if linked_lv_slugs:
             tags.append("moyun:courses")
             tags.extend(f"moyun:course-level:{s}" for s in linked_lv_slugs)
+        linked_strat_slugs = list(obj.related_stratagems.values_list("slug", flat=True))
+        if linked_strat_slugs:
+            tags.append("moyun:stratagems")
+            tags.extend(f"moyun:stratagem:{s}" for s in linked_strat_slugs)
         schedule_revalidate(tags)
         return Response(AdminHanziEntrySerializer(obj).data)
 

@@ -20,6 +20,7 @@ from moyun.models import (
     HanziEntry,
     PresetWordlist,
     ReadingWork,
+    Stratagem,
     ZhuyinLexiconEntry,
 )
 from moyun.permissions import MoyunPublicReadPermission
@@ -57,6 +58,7 @@ def _alternatives(tenant) -> list[dict]:
         {"title": "Courses", "href": "/courses/"},
         {"title": "Poems", "href": "/poetry/"},
         {"title": "Primers", "href": "/mengxue/"},
+        {"title": "Stratagems", "href": "/stratagems/"},
         {"title": "Characters", "href": "/hanzi/"},
         {"title": "Guides", "href": "/guides/"},
     ]
@@ -89,6 +91,11 @@ def _resolve_status_for_path(tenant, path: str) -> dict:
         obj = HanziEntry.objects.filter(tenant=tenant, codepoint_hex=parts[1][1:]).only("status", "unpublish_reason").first()
     elif len(parts) == 2 and parts[0] == "guides":
         obj = GuideArticle.objects.filter(tenant=tenant, slug=parts[1]).only("status", "unpublish_reason").first()
+    elif (
+        (len(parts) == 2 and parts[0] == "stratagems")
+        or (len(parts) == 3 and parts[0] == "stratagems" and parts[2] in ("learn", "play"))
+    ):
+        obj = Stratagem.objects.filter(tenant=tenant, slug=parts[1]).only("status", "unpublish_reason").first()
     if not obj:
         return {"status": "not_found"}
     if obj.status == "unpublished":
@@ -532,6 +539,59 @@ class SearchIndexView(_PublicMoyunAPIView):
                     g.title_zh or "",
                     g.summary_en or "",
                     " ".join(headings),
+                ]),
+            })
+
+        # 5. Thirty-Six Stratagems (incl. variant aliases for search recall)
+        from moyun.constants import STRATAGEM_SET_NAMES
+        stratagems = list(
+            Stratagem.objects.filter(tenant=tenant, status="published").order_by("set_index", "stratagem_number")
+        )
+        for st in stratagems:
+            set_meta = STRATAGEM_SET_NAMES.get(st.set_index, ("", "", "", ""))
+            aliases = " ".join(str(a) for a in (st.idiom_aliases_json or []) if isinstance(a, str))
+            variant_tokens = " ".join(
+                str(v.get("variant_text") or "")
+                for v in (st.variant_notes_json or [])
+                if isinstance(v, dict)
+            )
+            case_tokens = " ".join(
+                f"{c.get('title_zh', '')} {c.get('title_en', '')} {c.get('era_zh', '')} {c.get('figures', '')}"
+                for c in (st.historical_cases_json or [])
+                if isinstance(c, dict)
+            )
+            maxim_full_hans = "".join(
+                str(ch.get("hans") or "")
+                for ln in (st.maxim_lines_json or [])
+                if isinstance(ln, dict)
+                for ch in (ln.get("chars") or [])
+                if isinstance(ch, dict)
+            )
+            maxim_full_hant = "".join(
+                str(ch.get("hant") or "")
+                for ln in (st.maxim_lines_json or [])
+                if isinstance(ln, dict)
+                for ch in (ln.get("chars") or [])
+                if isinstance(ch, dict)
+            )
+            items.append({
+                "id": f"stratagem-{st.slug}",
+                "channel": "stratagems",
+                "title": f"#{st.stratagem_number:02d} {st.title_hans} · {st.literal_en}",
+                "subtitle": f"Set {st.set_index} {set_meta[2]} — {st.idiomatic_en}",
+                "meta": f"Stratagem #{st.stratagem_number:02d}",
+                "href": f"/stratagems/{st.slug}/",
+                "keywords": " ".join([
+                    f"{st.stratagem_number:02d}",
+                    f"#{st.stratagem_number:02d}",
+                    f"第{st.stratagem_number}计",
+                    set_meta[0], set_meta[1], set_meta[2],
+                    st.slug,
+                    st.title_hans, st.title_hant, st.title_pinyin, st.title_zhuyin,
+                    st.literal_en, st.idiomatic_en,
+                    aliases, variant_tokens, case_tokens,
+                    maxim_full_hans, maxim_full_hant,
+                    st.summary_en or "",
                 ]),
             })
 

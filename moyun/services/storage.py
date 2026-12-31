@@ -552,6 +552,136 @@ def promote_lesson_media_to_public(lesson) -> str:
     return version
 
 
+def _stratagem_media_map(stratagem) -> list[tuple[str, str, str]]:
+    """Returns 8 assets (attr_name, category, target_filename) incl. .opus dual-encoding."""
+    def _audio_name(path: str, stem: str, default_ext: str) -> str:
+        ext = os.path.splitext(path or "")[1].lower()
+        return f"{stem}{ext if ext in ('.mp3', '.m4a', '.opus', '.ogg') else default_ext}"
+
+    return [
+        ("audio_normal_path", "audio", _audio_name(stratagem.audio_normal_path, "normal", ".mp3")),
+        ("audio_slow_path", "audio", _audio_name(stratagem.audio_slow_path, "slow", ".mp3")),
+        ("audio_normal_opus_path", "audio", _audio_name(stratagem.audio_normal_opus_path, "normal", ".opus")),
+        ("audio_slow_opus_path", "audio", _audio_name(stratagem.audio_slow_opus_path, "slow", ".opus")),
+        ("pdf_hans_letter_path", "pdf", "hans-letter.pdf"),
+        ("pdf_hans_a4_path", "pdf", "hans-a4.pdf"),
+        ("pdf_hant_letter_path", "pdf", "hant-letter.pdf"),
+        ("pdf_hant_a4_path", "pdf", "hant-a4.pdf"),
+    ]
+
+
+def promote_stratagem_vocab_audio_map(stratagem) -> int:
+    """Promote staged content-addressed stratagem vocab MP3s into moyun/public/stratagems/vocab/<hash12>.mp3.
+
+    Never unlinks shared vocab audio on unpublish so other stratagems stay intact.
+    """
+    vocab_map = dict(stratagem.vocab_audio_map_json or {})
+    if not vocab_map:
+        return 0
+    pub_prefix = f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/stratagems/vocab/"
+    staging_prefix = "admin_staging/stratagems_vocab/"
+    hash_re = re.compile(r"[0-9a-f]{12}\.mp3")
+    promoted = 0
+    changed = False
+    for term, meta in list(vocab_map.items()):
+        if not isinstance(meta, dict):
+            continue
+        cur = str(meta.get("path") or "").strip()
+        if not cur:
+            continue
+        fname = os.path.basename(cur)
+        if not hash_re.fullmatch(fname):
+            continue
+        if cur.startswith(pub_prefix):
+            continue
+        if not cur.startswith(staging_prefix):
+            continue
+        try:
+            src = resolve_private_path(cur)
+            rel_target = f"stratagems/vocab/{fname}"
+            dst = resolve_public_path(rel_target)
+        except ValueError:
+            continue
+        if os.path.isfile(src):
+            _atomic_copy(src, dst)
+            updated_meta = dict(meta)
+            updated_meta["path"] = f"{pub_prefix}{fname}"
+            vocab_map[term] = updated_meta
+            changed = True
+            promoted += 1
+    if changed:
+        stratagem.vocab_audio_map_json = vocab_map
+        stratagem.save(update_fields=["vocab_audio_map_json", "updated_at"])
+    return promoted
+
+
+def promote_stratagem_media_to_public(stratagem) -> str:
+    """Promote all 8 stratagem media assets (incl. .opus) + shared vocab MP3s."""
+    version = uuid.uuid4().hex[:12]
+    staging_norm = "admin_staging/stratagems"
+    pub_sub = "stratagems"
+    updates = {}
+    for attr, cat, fname in _stratagem_media_map(stratagem):
+        cur = getattr(stratagem, attr) or ""
+        if not cur:
+            continue
+        if cur.startswith(f"{staging_norm}/"):
+            src = resolve_private_path(cur)
+        elif cur.startswith(f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/"):
+            src = resolve_public_path(cur[len(settings.MOYUN_PUBLIC_MEDIA_SUBDIR) + 1 :])
+        else:
+            continue
+        if not os.path.isfile(src):
+            continue
+        rel_target = f"{pub_sub}/{cat}/{stratagem.id}/{version}/{fname}"
+        dst = resolve_public_path(rel_target)
+        _atomic_copy(src, dst)
+        updates[attr] = f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/{rel_target}"
+    old_dirs: list[str] = []
+    base_pub = os.path.join(public_media_root(), pub_sub)
+    for cat in ("audio", "pdf"):
+        entity_pub_dir = os.path.join(base_pub, cat, str(stratagem.id))
+        if os.path.isdir(entity_pub_dir):
+            for entry in os.listdir(entity_pub_dir):
+                if entry != version:
+                    old_dirs.append(os.path.join(entity_pub_dir, entry))
+    if updates:
+        stratagem.asset_version = version
+        for k, v in updates.items():
+            setattr(stratagem, k, v)
+        stratagem.save(update_fields=["asset_version", *updates.keys(), "updated_at"])
+        if old_dirs:
+            transaction.on_commit(lambda dirs=old_dirs: [remove_dir_safe(d) for d in dirs])
+    promote_stratagem_vocab_audio_map(stratagem)
+    return version
+
+
+def demote_stratagem_media_to_staging(stratagem) -> None:
+    """Demote per-stratagem 8 assets to staging; keep shared moyun/public/stratagems/vocab/ intact."""
+    staging_norm = "admin_staging/stratagems"
+    updates = {}
+    for attr, cat, fname in _stratagem_media_map(stratagem):
+        cur = getattr(stratagem, attr) or ""
+        if not cur.startswith(f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/"):
+            continue
+        try:
+            src = resolve_public_path(cur[len(settings.MOYUN_PUBLIC_MEDIA_SUBDIR) + 1 :])
+        except ValueError:
+            continue
+        rel_staging = f"{staging_norm}/{stratagem.id}/{cat}-{fname}"
+        dst = resolve_private_path(rel_staging)
+        if os.path.isfile(src):
+            _atomic_copy(src, dst)
+            updates[attr] = rel_staging
+    if updates:
+        for k, v in updates.items():
+            setattr(stratagem, k, v)
+        stratagem.save(update_fields=[*updates.keys(), "updated_at"])
+    base_pub = os.path.join(public_media_root(), "stratagems")
+    pub_dirs = [os.path.join(base_pub, cat, str(stratagem.id)) for cat in ("audio", "pdf")]
+    transaction.on_commit(lambda dirs=pub_dirs: [remove_dir_safe(d) for d in dirs])
+
+
 def demote_lesson_media_to_staging(lesson) -> None:
     # Keep shared moyun/public/courses/vocab/ intact; demote only per-lesson media + coach audio.
     demote_entity_media_to_staging(

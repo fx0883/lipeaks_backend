@@ -181,6 +181,9 @@ BADGE_ASSETS = [
     ("ach_streak_7.png", "香", "#8F2D1E", "#E6BE68", False),
     ("ach_char_practice.png", "墨", "#262B2E", "#CBD1D4", False),
     ("ach_course_pass.png", "学", "#2B5B5E", "#DFC07C", False),
+    ("ach_stratagem_first_clear.png", "谋", "#6B4C1E", "#E5C585", False),
+    ("ach_stratagem_wave1a.png", "策", "#1D4B6A", "#E5C585", False),
+    ("ach_stratagem_set_master.png", "帅", "#A32F13", "#F0C869", False),
     ("vip_moyun_scholar.png", "雅", "#B83B28", "#F0C869", True),
     ("vip_moyun_patron.png", "玺", "#8C5D0E", "#F5D783", True),
 ]
@@ -503,6 +506,9 @@ class Command(BaseCommand):
                 ("STREAK_7", "七日书香", "连续签到满 7 天，加赠 3 天名师精讲体验", "habit", "streak_days", "checkin", 7, 80, "#8F2D1E", "application/images/moyun/ach_streak_7.png", [{"feature_code": "article_commentary", "grant_mode": "enable", "duration_days": 3}], 5),
                 ("CHAR_PRACTICE_5", "初试笔锋", "累计临摹描红 5 个不同汉字", "creation", "event_distinct_target", "char_practice_complete", 5, 30, "#262B2E", "application/images/moyun/ach_char_practice.png", [], 6),
                 ("COURSE_QUIZ_PASS", "学有所成", "完成 1 次伴学或课程自测测验", "mastery", "event_count", "course_quiz_complete", 1, 40, "#2B5B5E", "application/images/moyun/ach_course_pass.png", [], 7),
+                ("STRATAGEM_FIRST_CLEAR", "初试奇谋", "首次通关 1 计三十六计沙盘微游戏", "mastery", "event_distinct_target", "stratagem_game_cleared", 1, 30, "#6B4C1E", "application/images/moyun/ach_stratagem_first_clear.png", [], 8),
+                ("STRATAGEM_WAVE1A_MASTER", "六计初成", "累计通关 6 计三十六计沙盘微游戏", "mastery", "event_distinct_target", "stratagem_game_cleared", 6, 60, "#1D4B6A", "application/images/moyun/ach_stratagem_wave1a.png", [], 9),
+                ("STRATAGEM_SET_MASTER", "一策统军", "完整修习并通关同一套全部 6 计", "mastery", "event_distinct_target", "stratagem_set_mastered", 1, 100, "#A32F13", "application/images/moyun/ach_stratagem_set_master.png", [], 10),
             ]
             ach_map: dict[str, AppAchievementDefinition] = {}
             for code, name, desc, cat, rtype, evtype, target, reward, color, icon, grants, sort_order in achievements_spec:
@@ -534,6 +540,9 @@ class Command(BaseCommand):
                 ("CHAR_PRACTICE", "临摹单字完成练习", "char_practice_complete", 5, 10, 50, True, 20),
                 ("COURSE_QUIZ_PASS", "通过伴学/课程测验", "course_quiz_complete", 25, 5, 125, True, 30),
                 ("WORKSHEET_EXPORT", "导出自定义字帖 PDF", "worksheet_exported", 10, 3, 30, False, 40),
+                ("STRATAGEM_STUDIED", "完成三十六计 5 步伴学", "stratagem_studied", 20, 6, 120, True, 50),
+                ("STRATAGEM_GAME_CLEARED", "通关三十六计沙盘推演", "stratagem_game_cleared", 25, 6, 150, True, 60),
+                ("STRATAGEM_SET_MASTERED", "精通三十六计一整套（6 计全通）", "stratagem_set_mastered", 50, 2, 100, True, 70),
             ]
             for rcode, name, evtype, delta, max_day, cap, dedup, prio in rules_spec:
                 AppPointsRule.objects.update_or_create(

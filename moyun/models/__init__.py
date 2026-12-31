@@ -17,6 +17,7 @@ from .course import (
     HskSyllabusItem,
     PinyinAudioClip,
 )
+from .stratagem import Stratagem, StratagemProgress
 
 __all__ = [
     "HanziEntry",
@@ -38,4 +39,6 @@ __all__ = [
     "HskSyllabusItem",
     "CourseProgress",
     "PinyinAudioClip",
+    "Stratagem",
+    "StratagemProgress",
 ]
