@@ -1,5 +1,9 @@
 """MySQL 8.0 + Redis production-parity CI settings (no DisableMigrations, real middleware)."""
 import os
+os.environ.setdefault(
+    "SECRET_KEY",
+    "ci-only-moyun-testing-secret-key-9x4k2m7p8q1r5t3v6w0y2z4b8d1f3h5",
+)
 from .settings import *  # noqa: F401,F403
 from .settings import _get_cache_backend_config  # explicit import: underscore name excluded from import *
 

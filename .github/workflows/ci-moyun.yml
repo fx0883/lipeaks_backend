@@ -55,6 +55,7 @@ jobs:
       CELERY_BROKER_URL: redis://127.0.0.1:6379/2
       CELERY_RESULT_BACKEND: redis://127.0.0.1:6379/2
       CELERY_ENABLED: "false"
+      SECRET_KEY: ci-only-moyun-testing-secret-key-9x4k2m7p8q1r5t3v6w0y2z4b8d1f3h5
       MOYUN_TOKEN_PEPPER: ci-only-32-byte-moyun-token-pepper!!
       MOYUN_REVALIDATE_SECRET: ci-only-revalidate-secret-value
 
