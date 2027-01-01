@@ -220,6 +220,7 @@ RESERVED_STRATAGEM_SLUGS = frozenset({
     "search", "all", "sitemap", "sitemap-entries", "progress", "games", "nlc1941",
 })
 STRATAGEM_PROGRESS_SYNC_MAX_ITEMS = 36
+STRATAGEM_COMMENTARY_CHAPTER_KEYS = ("origin", "text", "practice")
 STRATAGEM_VARIANT_TO_STD_HANT = {
     "爲": "為", "眞": "真", "僞": "偽", "鬪": "鬥", "闘": "鬥",
     "殻": "殼", "竝": "並", "甎": "磚", "駡": "罵", "刦": "劫",

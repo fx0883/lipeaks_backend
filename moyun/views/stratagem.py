@@ -49,7 +49,12 @@ from moyun.services.storage import (
 )
 from moyun.services.stratagem_pdf import render_stratagem_pdf
 from moyun.services.stratagem_validator import validate_stratagem_for_publish
-from moyun.services.tts_service import generate_stratagem_tts, generate_stratagem_vocab_tts
+from moyun.services.tts_service import (
+    STRATAGEM_COMMENTARY_CHAPTER_KEYS,
+    generate_stratagem_commentary_tts,
+    generate_stratagem_tts,
+    generate_stratagem_vocab_tts,
+)
 from moyun.views.admin import _AdminView
 from moyun.views.admin_base import AdminBaseViewSet
 
@@ -97,8 +102,8 @@ class StratagemPublicViewSet(MoyunTenantMixin, TenantModelViewSet):
             self.get_queryset()
             .filter(status=CONTENT_STATUS_PUBLISHED)
             .defer(
-                "commentary_lines_json", "historical_cases_json", "reframing_json",
-                "quiz_json", "game_config_json", "audio_alignment_json",
+                "commentary_lines_json", "commentary_scripts_json", "historical_cases_json",
+                "reframing_json", "quiz_json", "game_config_json", "audio_alignment_json",
             )
             .order_by("set_index", "stratagem_number")
         )
@@ -194,11 +199,10 @@ def _build_progress_summary(tenant, member) -> dict:
     for sp in qs:
         if sp.study_completed_at:
             studied_count += 1
+            set_done[sp.stratagem.set_index] = set_done.get(sp.stratagem.set_index, 0) + 1
         if sp.game_cleared_at:
             cleared_count += 1
         total_seals += int(sp.game_best_seals or 0)
-        if sp.study_completed_at and sp.game_cleared_at:
-            set_done[sp.stratagem.set_index] = set_done.get(sp.stratagem.set_index, 0) + 1
     completed_sets = sorted(idx for idx, cnt in set_done.items() if cnt == 6)
     return {
         "studied_count": studied_count,
@@ -324,7 +328,6 @@ def _merge_single_progress(tenant, member, stratagem: Stratagem, data: dict, *, 
                     stratagem__set_index=stratagem.set_index,
                     stratagem__status=CONTENT_STATUS_PUBLISHED,
                     study_completed_at__isnull=False,
-                    game_cleared_at__isnull=False,
                 )
             )
             if len(mastered_rows) == 6:
@@ -634,6 +637,25 @@ class AdminStratagemGenerateVocabTtsView(_AdminView):
         if not obj:
             raise MoyunBusinessException("CONTENT_NOT_FOUND", "Stratagem not found.", status_code=404)
         return Response(generate_stratagem_vocab_tts(obj))
+
+
+class AdminStratagemGenerateCommentaryTtsView(_AdminView):
+    def post(self, request, pk):
+        obj = Stratagem.objects.filter(tenant=self.moyun_tenant, id=pk).first()
+        if not obj:
+            raise MoyunBusinessException("CONTENT_NOT_FOUND", "Stratagem not found.", status_code=404)
+        lang_opt = str(request.data.get("lang") or "both").strip().lower()
+        langs = ("en", "zh") if lang_opt == "both" else (lang_opt,)
+        ch_opt = request.data.get("chapter_key")
+        ch_keys = [str(ch_opt)] if ch_opt in STRATAGEM_COMMENTARY_CHAPTER_KEYS else None
+        res = generate_stratagem_commentary_tts(
+            obj,
+            langs=langs,
+            chapter_keys=ch_keys,
+            force=bool(request.data.get("force")),
+            promote_if_published=True,
+        )
+        return Response(res)
 
 
 class AdminStratagemGeneratePdfsView(_AdminView):

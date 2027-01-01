@@ -27,6 +27,7 @@ def _set_meta(set_index: int) -> dict:
 
 class StratagemListSerializer(serializers.ModelSerializer):
     has_audio = serializers.SerializerMethodField()
+    has_commentary = serializers.SerializerMethodField()
     has_pdf_variants = serializers.SerializerMethodField()
     illustration_thumb_url = serializers.SerializerMethodField()
     set_slug = serializers.SerializerMethodField()
@@ -46,7 +47,7 @@ class StratagemListSerializer(serializers.ModelSerializer):
             "maxim_preview_hans", "maxim_preview_hant", "char_count",
             "game_engine_id",
             "illustration_url", "illustration_thumb_url", "illustration_alt_en", "illustration_caption_zh",
-            "has_audio", "has_pdf_variants",
+            "has_audio", "has_commentary", "has_pdf_variants",
             "translations_json",
             "published_at", "updated_at",
         )
@@ -74,6 +75,15 @@ class StratagemListSerializer(serializers.ModelSerializer):
             or _media_url(obj.audio_slow_opus_path)
         )
 
+    def get_has_commentary(self, obj):
+        cmap = obj.commentary_audio_map_json or {}
+        if not isinstance(cmap, dict):
+            return False
+        return any(
+            isinstance(meta, dict) and bool(_media_url(str(meta.get("path") or "")))
+            for meta in cmap.values()
+        )
+
     def get_has_pdf_variants(self, obj):
         return [
             v for v, attr in (
@@ -88,6 +98,7 @@ class StratagemListSerializer(serializers.ModelSerializer):
 
 class StratagemDetailSerializer(StratagemListSerializer):
     audio_urls = serializers.SerializerMethodField()
+    commentary_chapters = serializers.SerializerMethodField()
     pdf_urls = serializers.SerializerMethodField()
     vocab_audio_urls = serializers.SerializerMethodField()
 
@@ -99,8 +110,50 @@ class StratagemDetailSerializer(StratagemListSerializer):
             "writing_chars_json", "quiz_json", "game_config_json",
             "nlc_1941_pages_json", "source_edition", "provenance_json",
             "illustration_focal_point", "audio_alignment_json",
-            "audio_urls", "pdf_urls", "vocab_audio_urls",
+            "audio_urls", "commentary_chapters", "pdf_urls", "vocab_audio_urls",
         )
+
+    def get_commentary_chapters(self, obj):
+        scripts = obj.commentary_scripts_json or []
+        cmap = obj.commentary_audio_map_json or {}
+        if not isinstance(scripts, list):
+            return []
+        if not isinstance(cmap, dict):
+            cmap = {}
+        result = []
+        for entry in scripts:
+            if not isinstance(entry, dict):
+                continue
+            ch_key = str(entry.get("chapter_key") or "").strip()
+            if not ch_key:
+                continue
+            zh_meta = cmap.get(f"{ch_key}:zh") if isinstance(cmap.get(f"{ch_key}:zh"), dict) else {}
+            en_meta = cmap.get(f"{ch_key}:en") if isinstance(cmap.get(f"{ch_key}:en"), dict) else {}
+            audio_zh_url = _media_url(str(zh_meta.get("path") or ""))
+            audio_en_url = _media_url(str(en_meta.get("path") or ""))
+            segs = entry.get("segments_en") or []
+            script_en = str(entry.get("script_en") or "").strip()
+            if not script_en and isinstance(segs, list):
+                script_en = " ".join(
+                    str(s.get("text") or "").strip()
+                    for s in segs
+                    if isinstance(s, dict) and str(s.get("text") or "").strip()
+                )
+            result.append({
+                "chapter_key": ch_key,
+                "title_en": str(entry.get("title_en") or ch_key),
+                "title_zh": str(entry.get("title_zh") or ch_key),
+                "line_indices": [
+                    i for i in (entry.get("line_indices") or []) if isinstance(i, int) and not isinstance(i, bool)
+                ],
+                "script_zh": str(entry.get("script_zh") or "").strip(),
+                "script_en": script_en,
+                "audio_zh_url": audio_zh_url,
+                "audio_en_url": audio_en_url,
+                "duration_zh_ms": zh_meta.get("duration_ms") if audio_zh_url else None,
+                "duration_en_ms": en_meta.get("duration_ms") if audio_en_url else None,
+            })
+        return result
 
     def get_audio_urls(self, obj):
         return {

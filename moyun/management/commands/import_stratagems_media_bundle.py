@@ -163,6 +163,34 @@ class Command(BaseCommand):
                             }
                         audio_updates["vocab_audio_map_json"] = vocab_out
 
+                    comm_in = entry.get("commentary_audio_map_json") or {}
+                    if isinstance(comm_in, dict) and comm_in:
+                        comm_out = {}
+                        for key, meta in comm_in.items():
+                            if not isinstance(meta, dict) or ":" not in str(key):
+                                continue
+                            ch_key, lang = str(key).split(":", 1)
+                            if ch_key not in ("origin", "text", "practice") or lang not in ("en", "zh"):
+                                raise CommandError(f"{slug}: invalid commentary key {key!r}")
+                            cfile = str(meta.get("file") or "")
+                            h12 = str(meta.get("content_hash") or "")[:12]
+                            if not cfile or (h12 and not _HASH12_RE.match(h12)):
+                                raise CommandError(f"{slug}: invalid commentary entry for {key!r}")
+                            csrc = _safe_resolve_extracted(audio_root, cfile)
+                            if not os.path.isfile(csrc):
+                                raise CommandError(f"{slug}: missing commentary mp3 {cfile}")
+                            suffix = f"-{h12}" if h12 else ""
+                            cdst_rel = f"admin_staging/stratagems/{obj.id}/commentary-{ch_key}-{lang}{suffix}.mp3"
+                            _atomic_copy(csrc, resolve_private_path(cdst_rel))
+                            comm_out[key] = {
+                                "path": cdst_rel,
+                                "content_hash": h12,
+                                "duration_ms": int(meta.get("duration_ms") or 0),
+                                "voice_ids": meta.get("voice_ids") or [],
+                            }
+                        if comm_out:
+                            audio_updates["commentary_audio_map_json"] = comm_out
+
                     with transaction.atomic():
                         locked = Stratagem.objects.select_for_update().get(id=obj.id)
                         for attr, val in audio_updates.items():
@@ -195,7 +223,9 @@ class Command(BaseCommand):
                         locked = Stratagem.objects.select_for_update().get(id=obj.id)
                         promote_stratagem_media_to_public(locked)
                         locked.refresh_from_db()
-                        errs = validate_stratagem_for_publish(locked, require_media_files=bool(pdf_tar))
+                        errs = validate_stratagem_for_publish(
+                            locked, require_media_files=bool(pdf_tar)
+                        )
                         if errs:
                             raise CommandError(f"{slug}: publish validation failed: {errs}")
                         if locked.status != CONTENT_STATUS_PUBLISHED:

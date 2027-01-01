@@ -615,8 +615,104 @@ def promote_stratagem_vocab_audio_map(stratagem) -> int:
     return promoted
 
 
+def promote_stratagem_commentary_audio_map(stratagem, version: str) -> int:
+    """Promote per-stratagem bilingual commentary MP3s into moyun/public/stratagems/commentary/<id>/<version>/<ch>-<lang>.mp3."""
+    cmap = dict(stratagem.commentary_audio_map_json or {})
+    if not cmap:
+        return 0
+    pub_root_prefix = f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/"
+    staging_prefix = f"admin_staging/stratagems/{stratagem.id}/"
+    pub_prefix = f"stratagems/commentary/{stratagem.id}/"
+    allowed_chapters = {"origin", "text", "practice"}
+    promoted = 0
+    changed = False
+    for key, meta in list(cmap.items()):
+        if not isinstance(meta, dict) or ":" not in str(key):
+            continue
+        ch_key, lang = str(key).split(":", 1)
+        if ch_key not in allowed_chapters or lang not in ("en", "zh"):
+            continue
+        cur = str(meta.get("path") or "").strip()
+        if not cur:
+            continue
+        try:
+            if cur.startswith(staging_prefix):
+                src = resolve_private_path(cur)
+            elif cur.startswith(f"{pub_root_prefix}{pub_prefix}"):
+                src = resolve_public_path(cur[len(pub_root_prefix):])
+            else:
+                continue
+            dst_rel = f"{pub_prefix}{version}/{ch_key}-{lang}.mp3"
+            dst = resolve_public_path(dst_rel)
+        except ValueError:
+            continue
+        if not os.path.isfile(src):
+            continue
+        if os.path.realpath(src) != os.path.realpath(dst):
+            _atomic_copy(src, dst)
+        new_path = f"{pub_root_prefix}{dst_rel}"
+        if cur != new_path:
+            updated_meta = dict(meta)
+            updated_meta["path"] = new_path
+            cmap[key] = updated_meta
+            changed = True
+        promoted += 1
+    if changed:
+        stratagem.commentary_audio_map_json = cmap
+        stratagem.save(update_fields=["commentary_audio_map_json", "updated_at"])
+    old_dirs: list[str] = []
+    strat_dir = os.path.join(public_media_root(), "stratagems", "commentary", str(stratagem.id))
+    if os.path.isdir(strat_dir):
+        for entry in os.listdir(strat_dir):
+            if entry != version:
+                old_dirs.append(os.path.join(strat_dir, entry))
+    if old_dirs:
+        transaction.on_commit(lambda dirs=old_dirs: [remove_dir_safe(d) for d in dirs])
+    return promoted
+
+
+def demote_stratagem_commentary_audio_map(stratagem) -> int:
+    """Copy public stratagem commentary MP3s back into private staging and delete public dir strictly on_commit."""
+    cmap = dict(stratagem.commentary_audio_map_json or {})
+    pub_root_prefix = f"{settings.MOYUN_PUBLIC_MEDIA_SUBDIR}/"
+    pub_prefix = f"stratagems/commentary/{stratagem.id}/"
+    allowed_chapters = {"origin", "text", "practice"}
+    demoted = 0
+    changed = False
+    for key, meta in list(cmap.items()):
+        if not isinstance(meta, dict) or ":" not in str(key):
+            continue
+        ch_key, lang = str(key).split(":", 1)
+        if ch_key not in allowed_chapters or lang not in ("en", "zh"):
+            continue
+        cur = str(meta.get("path") or "").strip()
+        if not cur.startswith(f"{pub_root_prefix}{pub_prefix}"):
+            continue
+        content_hash = str(meta.get("content_hash") or "").strip()[:12]
+        suffix = f"-{content_hash}" if re.fullmatch(r"[0-9a-f]{12}", content_hash) else ""
+        try:
+            src = resolve_public_path(cur[len(pub_root_prefix):])
+            rel_staging = f"admin_staging/stratagems/{stratagem.id}/commentary-{ch_key}-{lang}{suffix}.mp3"
+            dst = resolve_private_path(rel_staging)
+        except ValueError:
+            continue
+        if os.path.isfile(src):
+            _atomic_copy(src, dst)
+            updated_meta = dict(meta)
+            updated_meta["path"] = rel_staging
+            cmap[key] = updated_meta
+            changed = True
+            demoted += 1
+    if changed:
+        stratagem.commentary_audio_map_json = cmap
+        stratagem.save(update_fields=["commentary_audio_map_json", "updated_at"])
+    pub_dir = os.path.join(public_media_root(), "stratagems", "commentary", str(stratagem.id))
+    transaction.on_commit(lambda d=pub_dir: remove_dir_safe(d))
+    return demoted
+
+
 def promote_stratagem_media_to_public(stratagem) -> str:
-    """Promote all 8 stratagem media assets (incl. .opus) + shared vocab MP3s."""
+    """Promote all 8 stratagem media assets (incl. .opus) + shared vocab MP3s + bilingual commentary MP3s."""
     version = uuid.uuid4().hex[:12]
     staging_norm = "admin_staging/stratagems"
     pub_sub = "stratagems"
@@ -652,12 +748,18 @@ def promote_stratagem_media_to_public(stratagem) -> str:
         stratagem.save(update_fields=["asset_version", *updates.keys(), "updated_at"])
         if old_dirs:
             transaction.on_commit(lambda dirs=old_dirs: [remove_dir_safe(d) for d in dirs])
+    elif stratagem.commentary_audio_map_json:
+        version = getattr(stratagem, "asset_version", "") or version
+        if not getattr(stratagem, "asset_version", ""):
+            stratagem.asset_version = version
+            stratagem.save(update_fields=["asset_version", "updated_at"])
     promote_stratagem_vocab_audio_map(stratagem)
+    promote_stratagem_commentary_audio_map(stratagem, version)
     return version
 
 
 def demote_stratagem_media_to_staging(stratagem) -> None:
-    """Demote per-stratagem 8 assets to staging; keep shared moyun/public/stratagems/vocab/ intact."""
+    """Demote per-stratagem 8 assets & commentary audio to staging; keep shared moyun/public/stratagems/vocab/ intact."""
     staging_norm = "admin_staging/stratagems"
     updates = {}
     for attr, cat, fname in _stratagem_media_map(stratagem):
@@ -680,6 +782,7 @@ def demote_stratagem_media_to_staging(stratagem) -> None:
     base_pub = os.path.join(public_media_root(), "stratagems")
     pub_dirs = [os.path.join(base_pub, cat, str(stratagem.id)) for cat in ("audio", "pdf")]
     transaction.on_commit(lambda dirs=pub_dirs: [remove_dir_safe(d) for d in dirs])
+    demote_stratagem_commentary_audio_map(stratagem)
 
 
 def demote_lesson_media_to_staging(lesson) -> None:

@@ -414,3 +414,124 @@ def test_import_stratagems_media_bundle_promotes_all_assets(stratagem_env, tmp_p
         assert getattr(s, attr).startswith("moyun/public/stratagems/")
     assert s.vocab_audio_map_json[s.title_hans]["path"].startswith("moyun/public/stratagems/vocab/")
     assert validate_stratagem_for_publish(s, require_media_files=True) == []
+
+
+@pytest.mark.django_db
+def test_stratagem_commentary_chapters_and_tts_pipeline(stratagem_env, tmp_path):
+    from moyun.serializers.stratagem import StratagemDetailSerializer
+    from moyun.services.storage import demote_stratagem_commentary_audio_map
+    from moyun.services.tts_service import generate_stratagem_commentary_tts
+
+    tenant = stratagem_env["tenant"]
+    call_command("seed_stratagems_canon", "--wave=all")
+    rows = list(Stratagem.objects.filter(tenant=tenant).order_by("stratagem_number"))
+    assert len(rows) == 36
+    for s in rows:
+        assert [c["chapter_key"] for c in s.commentary_scripts_json] == ["origin", "text", "practice"]
+        assert all(len(c["script_zh"]) >= 120 and len(c["script_en"]) >= 200 for c in s.commentary_scripts_json)
+
+    s1 = Stratagem.objects.get(tenant=tenant, slug="man-tian-guo-hai")
+    s1.status = CONTENT_STATUS_PUBLISHED
+    s1.save(update_fields=["status"])
+
+    def _fake_synth(text, output_path, voice_id, speed=1.0, pronunciation_dict=None, timeout=60):
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        with open(output_path, "wb") as fh:
+            fh.write(b"ID3fakecommentary" * 20)
+        return 12345
+
+    def _fake_concat(mp3s, pause_ms, output_path):
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        with open(output_path, "wb") as fh:
+            fh.write(b"ID3merged" * 30)
+
+    with override_settings(MINIMAX_API_KEY="test-key-not-real"):
+        with patch("moyun.services.tts_service.synthesize_line_mp3", side_effect=_fake_synth), \
+             patch("moyun.services.tts_service.concat_lines_with_pauses", side_effect=_fake_concat), \
+             patch("moyun.services.tts_service._measure_audio_duration_ms", return_value=23456):
+            res1 = generate_stratagem_commentary_tts(s1, langs=("en", "zh"), promote_if_published=True)
+            assert res1["generated"] == 6
+            assert res1["skipped"] == 0
+
+            # Second run must hit idempotent hash cache
+            res2 = generate_stratagem_commentary_tts(s1, langs=("en", "zh"), promote_if_published=True)
+            assert res2["generated"] == 0
+            assert res2["skipped"] == 6
+
+    s1.refresh_from_db()
+    detail = StratagemDetailSerializer(s1).data
+    assert detail["has_commentary"] is True
+    assert len(detail["commentary_chapters"]) == 3
+    for ch in detail["commentary_chapters"]:
+        assert ch["audio_zh_url"] and "/stratagems/commentary/" in ch["audio_zh_url"]
+        assert ch["audio_en_url"] and "/stratagems/commentary/" in ch["audio_en_url"]
+        assert ch["script_zh"] and ch["script_en"]
+
+    # Demote moves files back to staging and removes public URLs
+    demoted = demote_stratagem_commentary_audio_map(s1)
+    assert demoted == 6
+    s1.refresh_from_db()
+    assert all(m["path"].startswith("admin_staging/stratagems/") for m in s1.commentary_audio_map_json.values())
+
+
+@pytest.mark.django_db
+def test_set_1_study_only_unlocks_completed_set(stratagem_env):
+    tenant = stratagem_env["tenant"]
+    member = stratagem_env["member"]
+    call_command("seed_stratagems_canon", "--wave=all")
+    set1 = list(Stratagem.objects.filter(tenant=tenant, set_index=1).order_by("stratagem_number"))
+    for s in set1:
+        s.status = CONTENT_STATUS_PUBLISHED
+        s.save(update_fields=["status"])
+
+    client = APIClient()
+    client.force_authenticate(user=member)
+    client.credentials(HTTP_X_TENANT_ID=str(tenant.id))
+
+    last_data = None
+    for s in set1:
+        resp = client.put(
+            f"/api/v1/moyun/stratagem-progress/{s.slug}/",
+            {
+                "current_step": 5,
+                "completed_steps": [1, 2, 3, 4, 5],
+                "best_quiz_score": 100,
+            },
+            format="json",
+        )
+        assert resp.status_code == 200
+        last_data = resp.data["data"] if "data" in resp.data else resp.data
+    assert last_data is not None
+    assert last_data["summary"]["completed_sets"] == [1]
+
+
+@pytest.mark.django_db
+def test_import_stratagems_media_bundle_with_commentary_audio(stratagem_env, tmp_path):
+    import tarfile
+
+    tenant = stratagem_env["tenant"]
+    s = Stratagem.objects.get(tenant=tenant, slug="man-tian-guo-hai")
+    audio_dir = tmp_path / "comm_src"
+    (audio_dir / "commentary" / s.slug).mkdir(parents=True)
+    (audio_dir / "commentary" / s.slug / "origin-zh.mp3").write_bytes(b"ID3commzh")
+    (audio_dir / "commentary" / s.slug / "origin-en.mp3").write_bytes(b"ID3commen")
+    manifest = {
+        "stratagems": {
+            s.slug: {
+                "commentary_audio_map_json": {
+                    "origin:zh": {"file": f"commentary/{s.slug}/origin-zh.mp3", "content_hash": "112233445566", "duration_ms": 5000, "voice_ids": ["Chinese (Mandarin)_News_Anchor"]},
+                    "origin:en": {"file": f"commentary/{s.slug}/origin-en.mp3", "content_hash": "665544332211", "duration_ms": 6000, "voice_ids": ["English_Graceful_Lady"]},
+                }
+            }
+        }
+    }
+    (audio_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    audio_tar = tmp_path / "comm.tar.gz"
+    with tarfile.open(audio_tar, "w:gz") as tf:
+        tf.add(audio_dir / "manifest.json", arcname="manifest.json")
+        tf.add(audio_dir / "commentary", arcname="commentary")
+
+    call_command("import_stratagems_media_bundle", f"--audio-tar={audio_tar}")
+    s.refresh_from_db()
+    assert s.commentary_audio_map_json["origin:zh"]["path"].startswith("moyun/public/stratagems/commentary/")
+    assert s.commentary_audio_map_json["origin:en"]["path"].startswith("moyun/public/stratagems/commentary/")

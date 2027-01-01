@@ -152,6 +152,7 @@ urlpatterns = [
     path("admin/stratagems/<uuid:pk>/unpublish/", moyun_stratagem.AdminStratagemUnpublishView.as_view(), name="admin-stratagem-unpublish"),
     path("admin/stratagems/<uuid:pk>/upload-media/", moyun_stratagem.AdminStratagemUploadMediaView.as_view(), name="admin-stratagem-upload-media"),
     path("admin/stratagems/<uuid:pk>/generate-tts/", moyun_stratagem.AdminStratagemGenerateTtsView.as_view(), name="admin-stratagem-generate-tts"),
+    path("admin/stratagems/<uuid:pk>/generate-commentary-tts/", moyun_stratagem.AdminStratagemGenerateCommentaryTtsView.as_view(), name="admin-stratagem-generate-commentary-tts"),
     path("admin/stratagems/<uuid:pk>/generate-vocab-tts/", moyun_stratagem.AdminStratagemGenerateVocabTtsView.as_view(), name="admin-stratagem-generate-vocab-tts"),
     path("admin/stratagems/<uuid:pk>/generate-pdfs/", moyun_stratagem.AdminStratagemGeneratePdfsView.as_view(), name="admin-stratagem-generate-pdfs"),
     path("admin/stratagems/<uuid:pk>/media-preview/<str:kind>/", moyun_stratagem.AdminStratagemMediaPreviewView.as_view(), name="admin-stratagem-media-preview"),

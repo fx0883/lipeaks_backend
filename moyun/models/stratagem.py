@@ -85,6 +85,8 @@ class Stratagem(models.Model):
     hook_dilemma_json = models.JSONField(default=dict, blank=True)
     classical_lexicon_json = models.JSONField(default=list, blank=True)
     vocab_audio_map_json = models.JSONField(default=dict, blank=True)
+    commentary_scripts_json = models.JSONField(default=list, blank=True)
+    commentary_audio_map_json = models.JSONField(default=dict, blank=True)
     counterplay_json = models.JSONField(default=dict, blank=True)
 
     # Writing, quiz & tactical micro-game

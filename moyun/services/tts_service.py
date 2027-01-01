@@ -250,12 +250,20 @@ def concat_lines_with_pauses(line_mp3s: list[str], pause_ms: int | list[int], ou
 
     filter_parts: list[str] = []
     concat_inputs: list[str] = []
+    num_gaps = max(0, len(line_mp3s) - 1)
+    if num_gaps == 1:
+        filter_parts.append(f"[{silence_idx}:a]atrim=0:{max(0.05, gaps[0] / 1000.0):.3f},asetpts=PTS-STARTPTS[s0]")
+    elif num_gaps > 1:
+        sil_labels = "".join(f"[sil{idx}]" for idx in range(num_gaps))
+        filter_parts.append(f"[{silence_idx}:a]asplit={num_gaps}{sil_labels}")
+        for idx in range(num_gaps):
+            silence_sec = max(0.05, gaps[idx] / 1000.0)
+            filter_parts.append(f"[sil{idx}]atrim=0:{silence_sec:.3f},asetpts=PTS-STARTPTS[s{idx}]")
+
     for idx in range(len(line_mp3s)):
         filter_parts.append(f"[{idx}:a]aformat=sample_rates=32000:channel_layouts=mono[a{idx}]")
         concat_inputs.append(f"[a{idx}]")
-        if idx < len(line_mp3s) - 1:
-            silence_sec = max(0.05, gaps[idx] / 1000.0)
-            filter_parts.append(f"[{silence_idx}:a]atrim=0:{silence_sec:.3f},asetpts=PTS-STARTPTS[s{idx}]")
+        if idx < num_gaps:
             concat_inputs.append(f"[s{idx}]")
 
     total_segments = len(concat_inputs)
@@ -1271,6 +1279,7 @@ def generate_work_commentary_tts(
                         )
                         _atomic_copy(zh_tmp, abs_dst)
 
+                    # Also reuse already-staged file on resume if DB write was interrupted earlier
                     if isinstance(prev_meta, dict):
                         old_p = str(prev_meta.get("path") or "")
                         if old_p.startswith(f"{staging_dir_rel}/") and old_p != rel_staging:
@@ -1517,3 +1526,212 @@ def generate_stratagem_vocab_tts(
         locked.vocab_audio_map_json = vocab_map
         locked.save(update_fields=["vocab_audio_map_json", "updated_at"])
     return {"generated": generated, "skipped": skipped, "count": len(vocab_map)}
+
+
+STRATAGEM_COMMENTARY_CHAPTER_KEYS = ("origin", "text", "practice")
+
+
+def generate_stratagem_commentary_tts(
+    stratagem,
+    *,
+    langs: tuple[str, ...] = ("en", "zh"),
+    chapter_keys: Optional[list[str]] = None,
+    force: bool = False,
+    pause_ms: int = 220,
+    pronunciation_dict: Optional[list[str]] = None,
+    promote_if_published: bool = False,
+) -> dict:
+    """Synthesize bilingual 3-chapter audio commentary for a Thirty-Six Stratagems entry.
+
+    - EN track splices English_Graceful_Lady (0.96) + Chinese (Mandarin)_News_Anchor (0.92) via ffmpeg.
+    - ZH track uses Chinese (Mandarin)_News_Anchor (0.94) directly with pronunciation_dict.
+    """
+    if not (getattr(settings, "MINIMAX_API_KEY", "") or "").strip():
+        raise RuntimeError("MINIMAX_API_KEY is not configured in backend settings.")
+
+    from moyun.models import Stratagem
+    from moyun.services.revalidate import schedule_revalidate
+    from moyun.services.storage import promote_stratagem_commentary_audio_map
+
+    valid_langs = tuple(lg for lg in langs if lg in ("en", "zh"))
+    if not valid_langs:
+        raise ValueError("langs must include 'en' and/or 'zh'.")
+
+    lock_key = f"moyun:stratagem-commentary-tts-lock:{stratagem.id}"
+    lock_token = uuid.uuid4().hex
+    if not cache.add(lock_key, lock_token, timeout=300):
+        raise TtsLockConflictError("Another commentary TTS job is already running for this stratagem.")
+
+    pdict = pronunciation_dict if pronunciation_dict is not None else (stratagem.pronunciation_dict_json or [])
+    scripts = stratagem.commentary_scripts_json or []
+    allowed_chapters = set(chapter_keys) if chapter_keys else set(STRATAGEM_COMMENTARY_CHAPTER_KEYS)
+    staging_dir_rel = f"admin_staging/stratagems/{stratagem.id}"
+
+    try:
+        existing_map = dict(stratagem.commentary_audio_map_json or {})
+        updates: dict[str, dict] = {}
+        old_staging_to_delete: list[str] = []
+        generated = 0
+        skipped = 0
+
+        with tempfile.TemporaryDirectory(prefix="moyun_strat_commentary_") as tmpdir:
+            for entry in scripts:
+                if not isinstance(entry, dict):
+                    continue
+                ch_key = str(entry.get("chapter_key") or "").strip()
+                if ch_key not in STRATAGEM_COMMENTARY_CHAPTER_KEYS or ch_key not in allowed_chapters:
+                    continue
+
+                for lang in valid_langs:
+                    map_key = f"{ch_key}:{lang}"
+                    if lang == "en":
+                        segs = entry.get("segments_en") or []
+                        if not isinstance(segs, list) or not segs:
+                            raise ValueError(f"Stratagem commentary chapter '{ch_key}' missing segments_en.")
+                        voices = [COACH_VOICE_EN, COACH_VOICE_ZH]
+                        content_hash = _coach_content_hash(
+                            ch_key,
+                            "en",
+                            json.dumps(segs, ensure_ascii=False, sort_keys=True),
+                            voices,
+                            pronunciation_dict=pdict,
+                            pause_ms=pause_ms,
+                        )
+                    else:
+                        zh_text = str(entry.get("script_zh") or "").strip()
+                        if not zh_text:
+                            raise ValueError(f"Stratagem commentary chapter '{ch_key}' missing script_zh.")
+                        voices = [COACH_VOICE_ZH]
+                        content_hash = _coach_content_hash(
+                            ch_key, "zh", zh_text, voices, pronunciation_dict=pdict, pause_ms=pause_ms
+                        )
+
+                    rel_staging = f"{staging_dir_rel}/commentary-{ch_key}-{lang}-{content_hash}.mp3"
+                    prev_meta = existing_map.get(map_key)
+                    if (
+                        not force
+                        and isinstance(prev_meta, dict)
+                        and prev_meta.get("content_hash") == content_hash
+                        and _resolve_vocab_or_coach_file(str(prev_meta.get("path") or ""))
+                    ):
+                        skipped += 1
+                        continue
+
+                    abs_dst = resolve_private_path(rel_staging)
+                    os.makedirs(os.path.dirname(abs_dst), exist_ok=True)
+
+                    if lang == "en":
+                        seg_mp3s: list[str] = []
+                        for sidx, seg in enumerate(entry["segments_en"]):
+                            if sidx > 0:
+                                time.sleep(0.25)
+                            if not isinstance(seg, dict):
+                                raise ValueError(f"Stratagem commentary chapter '{ch_key}' segment {sidx} must be an object.")
+                            seg_lang = seg.get("lang")
+                            if seg_lang not in ("en", "zh"):
+                                raise ValueError(
+                                    f"Stratagem commentary chapter '{ch_key}' segment {sidx} has invalid lang '{seg_lang}'."
+                                )
+                            seg_text = str(seg.get("text") or "").strip()
+                            if not seg_text:
+                                continue
+                            if seg_lang == "zh":
+                                seg_voice = COACH_VOICE_ZH
+                                seg_speed = 0.92
+                                seg_pdict = pdict or None
+                            else:
+                                if _CJK_RE.search(seg_text):
+                                    raise ValueError(
+                                        f"Stratagem commentary chapter '{ch_key}' English segment {sidx} must not contain CJK characters."
+                                    )
+                                seg_voice = COACH_VOICE_EN
+                                seg_speed = 0.96
+                                seg_pdict = None
+                            seg_file = os.path.join(tmpdir, f"{ch_key}_en_{sidx}.mp3")
+                            synthesize_line_mp3(
+                                text=seg_text,
+                                output_path=seg_file,
+                                voice_id=seg_voice,
+                                speed=seg_speed,
+                                pronunciation_dict=seg_pdict,
+                            )
+                            seg_mp3s.append(seg_file)
+                        if not seg_mp3s:
+                            raise ValueError(f"Stratagem commentary chapter '{ch_key}' has empty segments_en text.")
+                        merged_tmp = os.path.join(tmpdir, f"{ch_key}_en_merged.mp3")
+                        concat_lines_with_pauses(seg_mp3s, pause_ms, merged_tmp)
+                        _atomic_copy(merged_tmp, abs_dst)
+                        dur_ms = _measure_audio_duration_ms(abs_dst, fallback_ms=0)
+                    else:
+                        if generated > 0:
+                            time.sleep(0.25)
+                        zh_tmp = os.path.join(tmpdir, f"{ch_key}_zh.mp3")
+                        dur_ms = synthesize_line_mp3(
+                            text=entry["script_zh"].strip(),
+                            output_path=zh_tmp,
+                            voice_id=COACH_VOICE_ZH,
+                            speed=0.94,
+                            pronunciation_dict=pdict or None,
+                        )
+                        _atomic_copy(zh_tmp, abs_dst)
+
+                    # Also reuse already-staged file on resume if DB write was interrupted earlier
+                    if isinstance(prev_meta, dict):
+                        old_p = str(prev_meta.get("path") or "")
+                        if old_p.startswith(f"{staging_dir_rel}/") and old_p != rel_staging:
+                            old_staging_to_delete.append(old_p)
+
+                    updates[map_key] = {
+                        "path": rel_staging,
+                        "content_hash": content_hash,
+                        "duration_ms": dur_ms,
+                        "voice_ids": voices,
+                    }
+                    generated += 1
+                    # Persist incrementally so quota/network interruptions never lose already-synthesized MP3s
+                    with transaction.atomic():
+                        locked = Stratagem.objects.select_for_update().get(id=stratagem.id)
+                        merged_map = dict(locked.commentary_audio_map_json or {})
+                        merged_map[map_key] = updates[map_key]
+                        locked.commentary_audio_map_json = merged_map
+                        locked.save(update_fields=["commentary_audio_map_json", "updated_at"])
+                        stratagem.commentary_audio_map_json = merged_map
+
+        with transaction.atomic():
+            locked = Stratagem.objects.select_for_update().get(id=stratagem.id)
+            merged_map = dict(locked.commentary_audio_map_json or {})
+            merged_map.update(updates)
+            locked.commentary_audio_map_json = merged_map
+            locked.save(update_fields=["commentary_audio_map_json", "updated_at"])
+            stratagem.commentary_audio_map_json = merged_map
+
+            if old_staging_to_delete:
+                def _cleanup_old_strat_commentary(paths=list(old_staging_to_delete)):
+                    for old_rel in paths:
+                        try:
+                            old_abs = resolve_private_path(old_rel)
+                            if os.path.isfile(old_abs):
+                                os.unlink(old_abs)
+                        except (ValueError, OSError):
+                            pass
+
+                transaction.on_commit(_cleanup_old_strat_commentary)
+
+        if promote_if_published and stratagem.status == CONTENT_STATUS_PUBLISHED:
+            version = getattr(stratagem, "asset_version", "") or uuid.uuid4().hex[:12]
+            if not getattr(stratagem, "asset_version", ""):
+                stratagem.asset_version = version
+                stratagem.save(update_fields=["asset_version", "updated_at"])
+            promote_stratagem_commentary_audio_map(stratagem, version)
+            schedule_revalidate([f"moyun:stratagem:{stratagem.slug}", "moyun:stratagems"])
+
+        return {
+            "generated": generated,
+            "skipped": skipped,
+            "langs": list(valid_langs),
+            "chapter_keys": sorted(updates.keys()),
+            "durations_ms": {k: v["duration_ms"] for k, v in updates.items()},
+        }
+    finally:
+        if cache.get(lock_key) == lock_token:
+            cache.delete(lock_key)
