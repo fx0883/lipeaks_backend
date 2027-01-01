@@ -252,22 +252,34 @@ def concat_lines_with_pauses(line_mp3s: list[str], pause_ms: int | list[int], ou
     concat_inputs: list[str] = []
     num_gaps = max(0, len(line_mp3s) - 1)
     if num_gaps == 1:
-        filter_parts.append(f"[{silence_idx}:a]atrim=0:{max(0.05, gaps[0] / 1000.0):.3f},asetpts=PTS-STARTPTS[s0]")
+        filter_parts.append(
+            f"[{silence_idx}:a]atrim=0:{max(0.05, gaps[0] / 1000.0):.3f},"
+            f"asetpts=PTS-STARTPTS,aformat=sample_fmts=s16p:sample_rates=32000:channel_layouts=mono[s0]"
+        )
     elif num_gaps > 1:
         sil_labels = "".join(f"[sil{idx}]" for idx in range(num_gaps))
-        filter_parts.append(f"[{silence_idx}:a]asplit={num_gaps}{sil_labels}")
+        filter_parts.append(
+            f"[{silence_idx}:a]aformat=sample_fmts=s16p:sample_rates=32000:channel_layouts=mono,"
+            f"asplit={num_gaps}{sil_labels}"
+        )
         for idx in range(num_gaps):
             silence_sec = max(0.05, gaps[idx] / 1000.0)
             filter_parts.append(f"[sil{idx}]atrim=0:{silence_sec:.3f},asetpts=PTS-STARTPTS[s{idx}]")
 
     for idx in range(len(line_mp3s)):
-        filter_parts.append(f"[{idx}:a]aformat=sample_rates=32000:channel_layouts=mono[a{idx}]")
+        filter_parts.append(
+            f"[{idx}:a]aformat=sample_fmts=s16p:sample_rates=32000:channel_layouts=mono[a{idx}]"
+        )
         concat_inputs.append(f"[a{idx}]")
         if idx < num_gaps:
             concat_inputs.append(f"[s{idx}]")
 
     total_segments = len(concat_inputs)
-    filter_parts.append(f"{''.join(concat_inputs)}concat=n={total_segments}:v=0:a=1[out]")
+    filter_parts.append(
+        f"{''.join(concat_inputs)}concat=n={total_segments}:v=0:a=1,"
+        f"aformat=sample_fmts=s16p:sample_rates=32000:channel_layouts=mono,"
+        f"asetnsamples=n=1152:p=1[out]"
+    )
     cmd.extend([
         "-filter_complex",
         ";".join(filter_parts),

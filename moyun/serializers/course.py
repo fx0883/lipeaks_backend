@@ -6,7 +6,7 @@ from rest_framework import serializers
 from moyun.constants import COURSE_RESERVED_SLUGS
 from moyun.models import CourseLesson, CourseLevel, CourseProgress, HanziEntry, PinyinAudioClip
 from moyun.serializers.i18n import TranslationsJsonValidationMixin
-from moyun.serializers.public import _media_url, _work_href
+from moyun.serializers.public import _media_url, _project_title_translations, _work_href
 from moyun.services.tts_service import normalize_vocab_term
 
 _LOWER_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -38,6 +38,8 @@ def _lesson_nav_dict(ls: CourseLesson | None) -> dict | None:
         "slug": ls.slug,
         "title_en": ls.title_en,
         "title_hans": ls.title_hans,
+        "title_hant": ls.title_hant,
+        "translations_json": _project_title_translations(ls.translations_json),
         "unit_number": ls.unit_number,
         "lesson_order": ls.lesson_order,
     }
@@ -331,6 +333,8 @@ class CourseLessonDetailSerializer(CourseLessonSummarySerializer):
                 "slug",
                 "title_en",
                 "title_hans",
+                "title_hant",
+                "translations_json",
                 "unit_number",
                 "lesson_order",
                 "level__slug",
@@ -377,14 +381,20 @@ class CourseLessonDetailSerializer(CourseLessonSummarySerializer):
 
     def get_culture_bridge_works(self, obj):
         return [
-            {"title": w.title_en or w.title_hans, "title_zh": w.title_hans, "href": _work_href(w)}
-            for w in obj.culture_bridge_works.filter(status="published")
+            {
+                "title": w.title_en or w.title_hans,
+                "title_zh": w.title_hans,
+                "title_hant": w.title_hant,
+                "translations_json": _project_title_translations(w.translations_json),
+                "href": _work_href(w),
+            }
+            for w in obj.culture_bridge_works.filter(tenant_id=obj.tenant_id, status="published")
         ]
 
     def get_culture_bridge_hanzi(self, obj):
         return [
             {"codepoint_hex": h.codepoint_hex, "char_hans": h.char_hans, "char_hant": h.char_hant}
-            for h in obj.culture_bridge_hanzi.filter(status="published")
+            for h in obj.culture_bridge_hanzi.filter(tenant_id=obj.tenant_id, status="published")
         ]
 
 

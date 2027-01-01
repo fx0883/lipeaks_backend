@@ -66,6 +66,17 @@ class ReadingWorkListSerializer(serializers.ModelSerializer):
         return url or None
 
 
+def _project_title_translations(tr):
+    if not isinstance(tr, dict):
+        return {}
+    out = {}
+    for loc in ("zh-Hans", "zh-Hant"):
+        bucket = tr.get(loc)
+        if isinstance(bucket, dict) and isinstance(bucket.get("title"), str) and bucket["title"].strip():
+            out[loc] = {"title": bucket["title"].strip()}
+    return out
+
+
 class ReadingWorkDetailSerializer(ReadingWorkListSerializer):
     audio_normal_url = serializers.SerializerMethodField()
     audio_slow_url = serializers.SerializerMethodField()
@@ -123,10 +134,12 @@ class ReadingWorkDetailSerializer(ReadingWorkListSerializer):
                 "chapter_key": ch_key,
                 "title_en": str(entry.get("title_en") or ch_key),
                 "title_zh": str(entry.get("title_zh") or ch_key),
+                "title_hant": str(entry.get("title_hant") or "").strip(),
                 "line_indices": [
                     i for i in (entry.get("line_indices") or []) if isinstance(i, int) and not isinstance(i, bool)
                 ],
                 "script_zh": str(entry.get("script_zh") or "").strip(),
+                "script_hant": str(entry.get("script_hant") or "").strip(),
                 "script_en": script_en,
                 "audio_zh_url": audio_zh_url,
                 "audio_en_url": audio_en_url,
@@ -150,18 +163,26 @@ class ReadingWorkDetailSerializer(ReadingWorkListSerializer):
     def get_related_hanzi(self, obj):
         return [
             {"codepoint_hex": h.codepoint_hex, "char_hans": h.char_hans, "char_hant": h.char_hant}
-            for h in obj.related_hanzi.filter(status="published")
+            for h in obj.related_hanzi.filter(tenant_id=obj.tenant_id, status="published")
         ]
 
     def get_related_works(self, obj):
         return [
-            {"title": w.title_en or w.title_hans, "href": _work_href(w)}
-            for w in obj.related_works.filter(status="published")
+            {
+                "title": w.title_en or w.title_hans,
+                "title_hans": w.title_hans,
+                "title_hant": w.title_hant,
+                "translations_json": _project_title_translations(w.translations_json),
+                "href": _work_href(w),
+            }
+            for w in obj.related_works.filter(tenant_id=obj.tenant_id, status="published")
         ]
 
     def get_related_courses(self, obj):
         lessons = (
-            obj.linked_course_lessons.filter(status="published", level__status="published")
+            obj.linked_course_lessons.filter(
+                tenant_id=obj.tenant_id, status="published", level__status="published"
+            )
             .select_related("level")
             .order_by("level__hsk_band", "lesson_order")
         )
@@ -169,6 +190,7 @@ class ReadingWorkDetailSerializer(ReadingWorkListSerializer):
             {
                 "title_en": ls.title_en,
                 "title_hans": ls.title_hans,
+                "title_hant": ls.title_hant,
                 "level_slug": ls.level.slug,
                 "lesson_slug": ls.slug,
                 "href": f"/courses/{ls.level.slug}/{ls.slug}/",
@@ -203,8 +225,14 @@ class HanziDetailSerializer(HanziListSerializer):
 
     def get_related_works(self, obj):
         return [
-            {"title": w.title_en or w.title_hans, "href": _work_href(w)}
-            for w in obj.related_works.filter(status="published")
+            {
+                "title": w.title_en or w.title_hans,
+                "title_hans": w.title_hans,
+                "title_hant": w.title_hant,
+                "translations_json": _project_title_translations(w.translations_json),
+                "href": _work_href(w),
+            }
+            for w in obj.related_works.filter(tenant_id=obj.tenant_id, status="published")
         ]
 
 
@@ -228,8 +256,13 @@ class GuideDetailSerializer(GuideListSerializer):
 
     def get_related_guides(self, obj):
         return [
-            {"title": g.title_en, "href": f"/guides/{g.slug}/"}
-            for g in obj.related_guides.filter(status="published")
+            {
+                "title": g.title_en,
+                "title_zh": g.title_zh,
+                "translations_json": _project_title_translations(g.translations_json),
+                "href": f"/guides/{g.slug}/",
+            }
+            for g in obj.related_guides.filter(tenant_id=obj.tenant_id, status="published")
         ]
 
 

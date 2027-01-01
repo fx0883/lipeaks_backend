@@ -1,0 +1,2132 @@
+{
+  "four-tones-intro": {
+    "translations_json": {
+      "zh-Hans": {
+        "title": "四声入门",
+        "summary": "通过经典的 ma 最小对立组和日常家庭称谓，听辨并模仿中文的四个调值轮廓（55、35、214、51）。",
+        "unit_title": "第一单元 · 听辨中文声调",
+        "review_label": "首次听力锚点",
+        "objectives": [
+          "用耳朵区分高平调（55）、升调（35）、低降升调（214）与骤降调（51）。",
+          "不带英语重音习惯，清晰读出 mā (妈)、má (麻)、mǎ (马) 与 mà (骂)。",
+          "在“妈妈骑马”等简短口语中，体会声调对比如何改变词义。"
+        ]
+      },
+      "zh-Hant": {
+        "title": "四聲入門",
+        "summary": "透過經典的 ma 最小對立組和日常家庭稱謂，聽辨並模仿中文的四個調值輪廓（55、35、214、51）。",
+        "unit_title": "第一單元 · 聽辨中文聲調",
+        "review_label": "首次聽力錨點",
+        "objectives": [
+          "用耳朵區分高平調（55）、升調（35）、低降升調（214）與驟降調（51）。",
+          "不帶英語重音習慣，清晰讀出 mā (媽)、má (麻)、mǎ (馬) 與 mà (罵)。",
+          "在「媽媽騎馬」等簡短口語中，體會聲調對比如何改變詞義。"
+        ]
+      }
+    },
+    "review_vocab_json": [
+      {
+        "meaning_zh": "你",
+        "meaning_hant": "你"
+      },
+      {
+        "meaning_zh": "好／身体好",
+        "meaning_hant": "好／身體好"
+      }
+    ],
+    "vocab_json": [
+      {
+        "meaning_zh": "妈妈／母亲",
+        "meaning_hant": "媽媽／母親",
+        "literal_zh": "母亲",
+        "literal_hant": "母親",
+        "pronunciation_tip_zh": "第一声（55）：保持高而平稳的音高，就像哼唱一个平直的长音。",
+        "pronunciation_tip_hant": "第一聲（55）：保持高而平穩的音高，就像哼唱一個平直的長音。"
+      },
+      {
+        "meaning_zh": "麻",
+        "meaning_hant": "麻",
+        "literal_zh": "大麻／亚麻",
+        "literal_hant": "大麻／亞麻",
+        "pronunciation_tip_zh": "第二声（35）：平滑地向上扬起，像英语里惊讶反问“What?”的语调。",
+        "pronunciation_tip_hant": "第二聲（35）：平滑地向上揚起，像英語裡驚訝反問「What?」的語調。"
+      },
+      {
+        "meaning_zh": "马",
+        "meaning_hant": "馬",
+        "literal_zh": "马",
+        "literal_hant": "馬",
+        "pronunciation_tip_zh": "第三声（214）：先沉到低处；单读时末尾微微上扬。",
+        "pronunciation_tip_hant": "第三聲（214）：先沉到低處；單讀時末尾微微上揚。"
+      },
+      {
+        "meaning_zh": "骂",
+        "meaning_hant": "罵",
+        "literal_zh": "责骂",
+        "literal_hant": "責罵",
+        "pronunciation_tip_zh": "第四声（51）：从高处干脆利落地快速下降，像坚定地说“No!”。",
+        "pronunciation_tip_hant": "第四聲（51）：從高處乾脆俐落地快速下降，像堅定地說「No!」。"
+      },
+      {
+        "meaning_zh": "爸爸／父亲",
+        "meaning_hant": "爸爸／父親",
+        "literal_zh": "父亲",
+        "literal_hant": "父親",
+        "pronunciation_tip_zh": "干脆的降调第四声（51）；在“爸爸”中第二个音节弱化为轻声。",
+        "pronunciation_tip_hant": "乾脆的降調第四聲（51）；在「爸爸」中第二個音節弱化為輕聲。"
+      },
+      {
+        "meaning_zh": "白／白色",
+        "meaning_hant": "白／白色",
+        "literal_zh": "白色",
+        "literal_hant": "白色",
+        "pronunciation_tip_zh": "第二声（35）：从中音平稳升至高音，切勿在元音中间拉平。",
+        "pronunciation_tip_hant": "第二聲（35）：從中音平穩升至高音，切勿在母音中間拉平。"
+      }
+    ],
+    "support_vocab_json": [
+      {
+        "meaning_zh": "骑",
+        "meaning_hant": "騎"
+      },
+      {
+        "meaning_zh": "别／不要",
+        "meaning_hant": "別／不要"
+      }
+    ],
+    "grammar_json": [
+      {
+        "title_zh": "五度标调法（55 · 35 · 214 · 51）",
+        "title_hant": "五度標調法（55 · 35 · 214 · 51）",
+        "explanation_zh": "每个中文音节都带有固定的音高轮廓，它像英语里切换 p/b 一样会改变词义。把 5 度想成自己舒适音域的最高点，把 1 度想成最低点。",
+        "explanation_hant": "每個中文音節都帶有固定的音高輪廓，它像英語裡切換 p/b 一樣會改變詞義。把 5 度想成自己舒適音域的最高點，把 1 度想成最低點。",
+        "why_zh": "在中文里，四个字可以拥有完全相同的声母和韵母（ma），却单靠音高走向分别表示“妈”“麻”“马”“骂”。",
+        "why_hant": "在中文裡，四個字可以擁有完全相同的聲母和韻母（ma），卻單靠音高走向分別表示「媽」「麻」「馬」「罵」。",
+        "common_mistake_zh": "不要让第一声在结尾处往下掉（mā 会听起来像 mà），也不要把第三声压得太轻太虚而听不清低谷。",
+        "common_mistake_hant": "不要讓第一聲在結尾處往下掉（mā 會聽起來像 mà），也不要把第三聲壓得太輕太虛而聽不清低谷。"
+      },
+      {
+        "title_zh": "家庭称谓叠词与轻声",
+        "title_hant": "家庭稱謂疊詞與輕聲",
+        "explanation_zh": "当亲属称谓重复叠用时，第二个音节失去重音，读得又短又轻（轻声），拼音上不标调号。",
+        "explanation_hant": "當親屬稱謂重複疊用時，第二個音節失去重音，讀得又短又輕（輕聲），拼音上不標調號。",
+        "why_zh": "短促的轻声音节让中文听起来轻快有弹性，而不是僵硬的机器人节拍。",
+        "why_hant": "短促的輕聲音節讓中文聽起來輕快有彈性，而不是僵硬的機器人節拍。",
+        "common_mistake_zh": "避免把 mā-mā 读成两个等长的高音；第二个音节要简短放松。",
+        "common_mistake_hant": "避免把 mā-mā 讀成兩個等長的高音；第二個音節要簡短放鬆。"
+      }
+    ],
+    "quiz_json": [
+      {
+        "instruction_zh": "仔细听，你听到的是哪个声调轮廓？",
+        "instruction_hant": "仔細聽，你聽到的是哪個聲調輪廓？",
+        "explanation_zh": "mǎ 先降到低处再微微上扬——这是第三声（214），意思是“马”。",
+        "explanation_hant": "mǎ 先降到低處再微微上揚——這是第三聲（214），意思是「馬」。",
+        "options_zh": [
+          "mā（第一声 · 高平）",
+          "má（第二声 · 上升）",
+          "mǎ（第三声 · 降升）",
+          "mà（第四声 · 下降）"
+        ],
+        "options_hant": [
+          "mā（第一聲 · 高平）",
+          "má（第二聲 · 上升）",
+          "mǎ（第三聲 · 降升）",
+          "mà（第四聲 · 下降）"
+        ]
+      },
+      {
+        "instruction_zh": "听单词并选出它的意思。",
+        "instruction_hant": "聽單詞並選出它的意思。",
+        "explanation_zh": "bái（第二声，上升调）的意思是“白”。",
+        "explanation_hant": "bái（第二聲，上升調）的意思是「白」。",
+        "options_zh": [
+          "妈妈",
+          "麻",
+          "白色",
+          "骂"
+        ],
+        "options_hant": [
+          "媽媽",
+          "麻",
+          "白色",
+          "罵"
+        ]
+      },
+      {
+        "instruction_zh": "选出表示“妈妈”的第一声汉字补全句子。",
+        "instruction_hant": "選出表示「媽媽」的第一聲漢字補全句子。",
+        "explanation_zh": "妈（mā，第一声）的意思是“妈妈”。",
+        "explanation_hant": "媽（mā，第一聲）的意思是「媽媽」。"
+      },
+      {
+        "instruction_zh": "将每个汉字与它的声调描述配对。",
+        "instruction_hant": "將每個漢字與它的聲調描述配對。",
+        "explanation_zh": "音高轮廓直接对应中文的四个基本声调。",
+        "explanation_hant": "音高輪廓直接對應中文的四個基本聲調。"
+      },
+      {
+        "instruction_zh": "排列词语，表达“妈妈骑白马”。",
+        "instruction_hant": "排列詞語，表達「媽媽騎白馬」。",
+        "explanation_zh": "主语（妈妈）＋ 动词（骑）＋ 宾语（白马）。",
+        "explanation_hant": "主語（媽媽）＋ 動詞（騎）＋ 賓語（白馬）。"
+      },
+      {
+        "instruction_zh": "听这个短语并选出对应的中文。",
+        "instruction_hant": "聽這個短語並選出對應的中文。",
+        "explanation_zh": "báimǎ 将上扬的第二声（bái）与低沉的第三声（mǎ）搭配在一起。",
+        "explanation_hant": "báimǎ 將上揚的第二聲（bái）與低沉的第三聲（mǎ）搭配在一起。"
+      }
+    ],
+    "lines_json": [
+      {
+        "scene_title_zh": "晨间声调练习室",
+        "scene_title_hant": "晨間聲調練習室",
+        "speaker_label_zh": "导学",
+        "speaker_label_hant": "導學"
+      },
+      {
+        "scene_title_zh": "晨间声调练习室",
+        "scene_title_hant": "晨間聲調練習室",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "晨间声调练习室",
+        "scene_title_hant": "晨間聲調練習室",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "晨间声调练习室",
+        "scene_title_hant": "晨間聲調練習室",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "乡间牧马草场",
+        "scene_title_hant": "鄉間牧馬草場",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "乡间牧马草场",
+        "scene_title_hant": "鄉間牧馬草場",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "乡间牧马草场",
+        "scene_title_hant": "鄉間牧馬草場",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "乡间牧马草场",
+        "scene_title_hant": "鄉間牧馬草場",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      }
+    ],
+    "writing_chars_json": [
+      {
+        "meaning_zh": "马",
+        "meaning_hant": "馬",
+        "mnemonic_zh": "两道折笔勾勒出马头与马背，底部稳稳托起一长横。",
+        "mnemonic_hant": "兩道折筆勾勒出馬頭與馬背，底部穩穩托起一長橫。",
+        "writing_tip_zh": "第二笔的竖折折钩先有力向左收钩，再在中间稳稳拉平横画。",
+        "writing_tip_hant": "第二筆的豎折折鉤先有力向左收鉤，再在中間穩穩拉平橫畫。"
+      },
+      {
+        "meaning_zh": "妈妈",
+        "meaning_hant": "媽媽",
+        "mnemonic_zh": "左边的“女”表义，右边的“马”提示读音 ma。",
+        "mnemonic_hant": "左邊的「女」表義，右邊的「馬」提示讀音 ma。",
+        "writing_tip_zh": "“女”字旁紧凑收敛在左侧三分之一处，横向笔画顺势微向上提。",
+        "writing_tip_hant": "「女」字旁緊湊收斂在左側三分之一處，橫向筆畫順勢微向上提。"
+      },
+      {
+        "meaning_zh": "骂",
+        "meaning_hant": "罵",
+        "mnemonic_zh": "两个张开的“口”高悬在“马”上方——大声嚷嚷就是“骂”。",
+        "mnemonic_hant": "兩個張開的「口」高懸在「馬」上方——大聲嚷嚷就是「罵」。",
+        "writing_tip_zh": "两个小“口”并排写在上三分之一处，为下面的“马”留出充足空间。",
+        "writing_tip_hant": "兩個小「口」並排寫在上三分之一處，為下面的「馬」留出充足空間。"
+      },
+      {
+        "meaning_zh": "麻",
+        "meaning_hant": "麻",
+        "mnemonic_zh": "屋檐（广）下整齐晾晒着两株植物（林），描绘出麻纤维的模样。",
+        "mnemonic_hant": "屋簷（广）下整齊晾曬著兩株植物（林），描繪出麻纖維的模樣。",
+        "writing_tip_zh": "“广”的撇画要向左下方充分舒展，均匀遮蔽住里面两棵修长的“木”。",
+        "writing_tip_hant": "「广」的撇畫要向左下方充分舒展，均勻遮蔽住裡面兩棵修長的「木」。"
+      }
+    ]
+  },
+  "simple-finals": {
+    "translations_json": {
+      "zh-Hans": {
+        "title": "六个单韵母",
+        "summary": "借助真实常用字练准六个基础单韵母（a、o、e、i、u、ü），并弄清 ü 在 j、q、x、y 后为何省去两点。",
+        "unit_title": "第一单元 · 听辨中文声调",
+        "review_label": "复习第 1 课",
+        "objectives": [
+          "准确控制 a、o、e、i、u、ü 的张口、圆唇与扁唇口型。",
+          "清晰发出不同于英语元音的中文 e（后不圆唇）与 ü（先发 ee 再撮圆双唇）。",
+          "识别 j、q、x、y 后写作 u 的音节实际读作前圆唇元音 ü（如“鱼” yú）。"
+        ]
+      },
+      "zh-Hant": {
+        "title": "六個單韻母",
+        "summary": "藉助真實常用字練準六個基礎單韻母（a、o、e、i、u、ü），並弄清 ü 在 j、q、x、y 後為何省去兩點。",
+        "unit_title": "第一單元 · 聽辨中文聲調",
+        "review_label": "複習第 1 課",
+        "objectives": [
+          "準確控制 a、o、e、i、u、ü 的張口、圓唇與扁唇口型。",
+          "清晰發出不同於英語母音的中文 e（後不圓唇）與 ü（先發 ee 再撮圓雙唇）。",
+          "辨識 j、q、x、y 後寫作 u 的音節實際讀作前圓唇母音 ü（如「魚」 yú）。"
+        ]
+      }
+    },
+    "review_vocab_json": [
+      {
+        "meaning_zh": "妈妈",
+        "meaning_hant": "媽媽"
+      },
+      {
+        "meaning_zh": "马",
+        "meaning_hant": "馬"
+      },
+      {
+        "meaning_zh": "爸爸",
+        "meaning_hant": "爸爸"
+      }
+    ],
+    "vocab_json": [
+      {
+        "meaning_zh": "八（韵母：a）",
+        "meaning_hant": "八（韻母：a）",
+        "literal_zh": "八",
+        "literal_hant": "八",
+        "pronunciation_tip_zh": "韵母 a：嘴巴自然张大放松，舌头平放于口腔底部。",
+        "pronunciation_tip_hant": "韻母 a：嘴巴自然張大放鬆，舌頭平放於口腔底部。"
+      },
+      {
+        "meaning_zh": "我（韵母：o）",
+        "meaning_hant": "我（韻母：o）",
+        "literal_zh": "我",
+        "literal_hant": "我",
+        "pronunciation_tip_zh": "wǒ 中的韵母 o：从圆唇（u）起步，平稳滑向圆唇的“o”。",
+        "pronunciation_tip_hant": "wǒ 中的韻母 o：從圓唇（u）起步，平穩滑向圓唇的「o」。"
+      },
+      {
+        "meaning_zh": "鹅（韵母：e）",
+        "meaning_hant": "鵝（韻母：e）",
+        "literal_zh": "鹅",
+        "literal_hant": "鵝",
+        "pronunciation_tip_zh": "韵母 e：舌头略微后缩，双唇放松不撮圆（切勿读成英语的 eh）。",
+        "pronunciation_tip_hant": "韻母 e：舌頭略微後縮，雙唇放鬆不撮圓（切勿讀成英語的 eh）。"
+      },
+      {
+        "meaning_zh": "一（韵母：i）",
+        "meaning_hant": "一（韻母：i）",
+        "literal_zh": "一",
+        "literal_hant": "一",
+        "pronunciation_tip_zh": "韵母 i：嘴角轻轻展开呈浅浅微笑状，舌面抬高靠近前硬腭。",
+        "pronunciation_tip_hant": "韻母 i：嘴角輕輕展開呈淺淺微笑狀，舌面抬高靠近前硬顎。"
+      },
+      {
+        "meaning_zh": "五（韵母：u）",
+        "meaning_hant": "五（韻母：u）",
+        "literal_zh": "五",
+        "literal_hant": "五",
+        "pronunciation_tip_zh": "韵母 u：双唇撮圆并稳稳向前突出，像轻轻吹口哨的口型。",
+        "pronunciation_tip_hant": "韻母 u：雙唇撮圓並穩穩向前突出，像輕輕吹口哨的口型。"
+      },
+      {
+        "meaning_zh": "鱼（韵母：ü）",
+        "meaning_hant": "魚（韻母：ü）",
+        "literal_zh": "鱼",
+        "literal_hant": "魚",
+        "pronunciation_tip_zh": "韵母 ü：先发“ee”，保持舌位不动，再将双唇紧紧撮圆。跟在 y 后省去两点。",
+        "pronunciation_tip_hant": "韻母 ü：先發「ee」，保持舌位不動，再將雙唇緊緊撮圓。跟在 y 後省去兩點。"
+      }
+    ],
+    "support_vocab_json": [
+      {
+        "meaning_zh": "女／女性",
+        "meaning_hant": "女／女性"
+      },
+      {
+        "meaning_zh": "白鹅",
+        "meaning_hant": "白鵝"
+      },
+      {
+        "meaning_zh": "一条（长条／鱼）",
+        "meaning_hant": "一條（長條／魚）"
+      }
+    ],
+    "grammar_json": [
+      {
+        "title_zh": "六个单韵母与口型",
+        "title_hant": "六個單韻母與口型",
+        "explanation_zh": "中文里所有复杂的韵母都由这六个单元音演变而来。每天对着小镜子检查口型两分钟，就能形成稳定的肌肉记忆。",
+        "explanation_hant": "中文裡所有複雜的韻母都由這六個單元音演變而來。每天對著小鏡子檢查口型兩分鐘，就能形成穩定的肌肉記憶。",
+        "why_zh": "中文单韵母从头到尾保持纯净稳定——千万不要加上英语里常见的滑音结尾，如 oh-w 或 oo-w。",
+        "why_hant": "中文單韻母從頭到尾保持純淨穩定——千萬不要加上英語裡常見的滑音結尾，如 oh-w 或 oo-w。",
+        "common_mistake_zh": "不要把“鹅”（é）读成英语的 eh，而要自然展开双唇并将舌位后缩。",
+        "common_mistake_hant": "不要把「鵝」（é）讀成英語的 eh，而要自然展開雙唇並將舌位後縮。"
+      },
+      {
+        "title_zh": "ü 的秘密与省点拼写规则",
+        "title_hant": "ü 的秘密與省點拼寫規則",
+        "explanation_zh": "先发英语的“ee”，定住舌头位置，再把嘴唇收紧成吹口哨的小圆孔，就能听到纯正的 ü。由于 j、q、x、y 永远不与普通 u 相拼，拼音便安全地省略了上面两点。",
+        "explanation_hant": "先發英語的「ee」，定住舌頭位置，再把嘴唇收緊成吹口哨的小圓孔，就能聽到純正的 ü。由於 j、q、x、y 永遠不與普通 u 相拼，拼音便安全地省略了上面兩點。",
+        "why_zh": "识破“隐藏的 ü”能避免读错“鱼”（yú）、“去”（qù）等高频日常词。",
+        "why_hant": "識破「隱藏的 ü」能避免讀錯「魚」（yú）、「去」（qù）等高頻日常詞。",
+        "common_mistake_zh": "不要把 yú 读成英语的 yoo，要保持舌位靠前抬高发出 ü。",
+        "common_mistake_hant": "不要把 yú 讀成英語的 yoo，要保持舌位靠前抬高發出 ü。"
+      }
+    ],
+    "quiz_json": [
+      {
+        "instruction_zh": "仔细听，哪个词含有前圆唇元音 ü？",
+        "instruction_hant": "仔細聽，哪個詞含有前圓唇母音 ü？",
+        "explanation_zh": "yú 紧跟在 y 后省略了两点，但实际发音仍是前圆唇元音 ü。",
+        "explanation_hant": "yú 緊跟在 y 後省略了兩點，但實際發音仍是前圓唇母音 ü。"
+      },
+      {
+        "instruction_zh": "听音频，辨认这个词的韵母和声调。",
+        "instruction_hant": "聽音訊，辨認這個詞的韻母和聲調。",
+        "explanation_zh": "é 使用后不圆唇元音 e，声调为上升的第二声。",
+        "explanation_hant": "é 使用後不圓唇母音 e，聲調為上升的第二聲。",
+        "options_zh": [
+          "é（后 e · 第二声）",
+          "yī（扁唇 i · 第一声）",
+          "wǔ（圆唇 u · 第三声）",
+          "bā（开口 a · 第一声）"
+        ],
+        "options_hant": [
+          "é（後 e · 第二聲）",
+          "yī（扁唇 i · 第一聲）",
+          "wǔ（圓唇 u · 第三聲）",
+          "bā（開口 a · 第一聲）"
+        ]
+      },
+      {
+        "instruction_zh": "选出表示“八”（开口元音 a）的字。",
+        "instruction_hant": "選出表示「八」（開口母音 a）的字。",
+        "explanation_zh": "八（bā）的意思是“八”。",
+        "explanation_hant": "八（bā）的意思是「八」。"
+      },
+      {
+        "instruction_zh": "将每个代表字与对应的口型提示配对。",
+        "instruction_hant": "將每個代表字與對應的口型提示配對。",
+        "explanation_zh": "稳定的口型能清晰区分中文的六个单韵母。",
+        "explanation_hant": "穩定的口型能清晰區分中文的六個單韻母。"
+      },
+      {
+        "instruction_zh": "排列词语，表达“我爱白鹅”。",
+        "instruction_hant": "排列詞語，表達「我愛白鵝」。",
+        "explanation_zh": "主语（我）＋ 动词（爱）＋ 宾语（白鹅）。",
+        "explanation_hant": "主語（我）＋ 動詞（愛）＋ 賓語（白鵝）。"
+      },
+      {
+        "instruction_zh": "听这个短语并选出对应的汉字。",
+        "instruction_hant": "聽這個短語並選出對應的漢字。",
+        "explanation_zh": "“一条”（yì tiáo）常用于鱼类或细长弯曲的事物。",
+        "explanation_hant": "「一條」（yì tiáo）常用於魚類或細長彎曲的事物。"
+      }
+    ],
+    "lines_json": [
+      {
+        "scene_title_zh": "韵母对镜练习桌",
+        "scene_title_hant": "韻母對鏡練習桌",
+        "speaker_label_zh": "导学",
+        "speaker_label_hant": "導學"
+      },
+      {
+        "scene_title_zh": "韵母对镜练习桌",
+        "scene_title_hant": "韻母對鏡練習桌",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "韵母对镜练习桌",
+        "scene_title_hant": "韻母對鏡練習桌",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "韵母对镜练习桌",
+        "scene_title_hant": "韻母對鏡練習桌",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "静谧荷塘",
+        "scene_title_hant": "靜謐荷塘",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "静谧荷塘",
+        "scene_title_hant": "靜謐荷塘",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "静谧荷塘",
+        "scene_title_hant": "靜謐荷塘",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "静谧荷塘",
+        "scene_title_hant": "靜謐荷塘",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      }
+    ],
+    "writing_chars_json": [
+      {
+        "meaning_zh": "一",
+        "meaning_hant": "一",
+        "mnemonic_zh": "一道沉静舒缓的横画——中国书法的安稳起点。",
+        "mnemonic_hant": "一道沉靜舒緩的橫畫——中國書法的安穩起點。",
+        "writing_tip_zh": "左侧轻顿起笔，向右微抬行笔，结尾稳稳按笔收锋。",
+        "writing_tip_hant": "左側輕頓起筆，向右微抬行筆，結尾穩穩按筆收鋒。"
+      },
+      {
+        "meaning_zh": "八",
+        "meaning_hant": "八",
+        "mnemonic_zh": "一撇一捺如静静拉开的帘幕——象征相分而成的“八”。",
+        "mnemonic_hant": "一撇一捺如靜靜拉開的簾幕——象徵相分而成的「八」。",
+        "writing_tip_zh": "捺画起笔略高于撇画，顶部留出干净匀称的间距。",
+        "writing_tip_hant": "捺畫起筆略高於撇畫，頂部留出乾淨勻稱的間距。"
+      },
+      {
+        "meaning_zh": "女／女性",
+        "meaning_hant": "女／女性",
+        "mnemonic_zh": "三笔流畅勾勒出一位双手交叠、优雅端坐的女子身影。",
+        "mnemonic_hant": "三筆流暢勾勒出一位雙手交疊、優雅端坐的女子身影。",
+        "writing_tip_zh": "首笔撇点转折要利落干脆，再写稳稳托住平衡的长横。",
+        "writing_tip_hant": "首筆撇點轉折要俐落乾脆，再寫穩穩托住平衡的長橫。"
+      },
+      {
+        "meaning_zh": "鱼",
+        "meaning_hant": "魚",
+        "mnemonic_zh": "三角形的鱼头、带鳞格的鱼身（田），以及底部舒展的鱼尾长横。",
+        "mnemonic_hant": "三角形的魚頭、帶鱗格的魚身（田），以及底部舒展的魚尾長橫。",
+        "writing_tip_zh": "先填完鱼身内部的横竖，封好底框后再写托底的长横。",
+        "writing_tip_hant": "先填完魚身內部的橫豎，封好底框後再寫托底的長橫。"
+      }
+    ]
+  },
+  "retroflex-initials": {
+    "translations_json": {
+      "zh-Hans": {
+        "title": "平舌音与翘舌音",
+        "summary": "掌握平舌音 z/c/s 与翘舌音 zh/ch/sh/r 的舌尖对比，从此不再混淆“四”和“十”。",
+        "unit_title": "第一单元 · 听辨中文声调",
+        "review_label": "复习第 2 课",
+        "objectives": [
+          "发 z/c/s 时舌尖平抵齿背，发 zh/ch/sh/r 时舌尖轻轻上翘。",
+          "清晰区分 sì（四）与 shí（十），以及 zǎo（早）与 cǎo（草）／chá（茶）。",
+          "准确发出 zi/ci/si 与 zhi/chi/shi/ri 中的舌尖元音 -i，不要读成英语的 ee。"
+        ]
+      },
+      "zh-Hant": {
+        "title": "平舌音與翹舌音",
+        "summary": "掌握平舌音 z/c/s 與翹舌音 zh/ch/sh/r 的舌尖對比，從此不再混淆「四」和「十」。",
+        "unit_title": "第一單元 · 聽辨中文聲調",
+        "review_label": "複習第 2 課",
+        "objectives": [
+          "發 z/c/s 時舌尖平抵齒背，發 zh/ch/sh/r 時舌尖輕輕上翹。",
+          "清晰區分 sì（四）與 shí（十），以及 zǎo（早）與 cǎo（草）／chá（茶）。",
+          "準確發出 zi/ci/si 與 zhi/chi/shi/ri 中的舌尖母音 -i，不要讀成英語的 ee。"
+        ]
+      }
+    },
+    "review_vocab_json": [
+      {
+        "meaning_zh": "八",
+        "meaning_hant": "八"
+      },
+      {
+        "meaning_zh": "一",
+        "meaning_hant": "一"
+      },
+      {
+        "meaning_zh": "鱼",
+        "meaning_hant": "魚"
+      }
+    ],
+    "vocab_json": [
+      {
+        "meaning_zh": "四（平舌 s-）",
+        "meaning_hant": "四（平舌 s-）",
+        "literal_zh": "四",
+        "literal_hant": "四",
+        "pronunciation_tip_zh": "平舌 s-：舌尖低平靠近牙齿，气流清脆向前擦出。",
+        "pronunciation_tip_hant": "平舌 s-：舌尖低平靠近牙齒，氣流清脆向前擦出。"
+      },
+      {
+        "meaning_zh": "十（翘舌 sh-）",
+        "meaning_hant": "十（翹舌 sh-）",
+        "literal_zh": "十",
+        "literal_hant": "十",
+        "pronunciation_tip_zh": "翘舌 sh-：舌尖轻卷抬向硬腭前部，声音听起来更浑厚温暖。",
+        "pronunciation_tip_hant": "翹舌 sh-：舌尖輕捲抬向硬顎前部，聲音聽起來更渾厚溫暖。"
+      },
+      {
+        "meaning_zh": "早（平舌 z-）",
+        "meaning_hant": "早（平舌 z-）",
+        "literal_zh": "早／早晨",
+        "literal_hant": "早／早晨",
+        "pronunciation_tip_zh": "平舌 z-：类似英语 suds 里的 ds，不送气（无明显气流冲出）。",
+        "pronunciation_tip_hant": "平舌 z-：類似英語 suds 裡的 ds，不送氣（無明顯氣流衝出）。"
+      },
+      {
+        "meaning_zh": "草（平舌送气 c-）",
+        "meaning_hant": "草（平舌送氣 c-）",
+        "literal_zh": "草",
+        "literal_hant": "草",
+        "pronunciation_tip_zh": "平舌 c-：类似英语 cats 里的 ts，在齿背处干脆送气。",
+        "pronunciation_tip_hant": "平舌 c-：類似英語 cats 裡的 ts，在齒背處乾脆送氣。"
+      },
+      {
+        "meaning_zh": "茶（翘舌送气 ch-）",
+        "meaning_hant": "茶（翹舌送氣 ch-）",
+        "literal_zh": "茶",
+        "literal_hant": "茶",
+        "pronunciation_tip_zh": "翘舌 ch-：舌尖后卷并伴随强劲送气，双唇略微收圆。",
+        "pronunciation_tip_hant": "翹舌 ch-：舌尖後捲並伴隨強勁送氣，雙唇略微收圓。"
+      },
+      {
+        "meaning_zh": "人（翘舌 r-）",
+        "meaning_hant": "人（翹舌 r-）",
+        "literal_zh": "人",
+        "literal_hant": "人",
+        "pronunciation_tip_zh": "翘舌 r-：舌尖轻翘但不贴上腭，声带振动、音色柔和顺滑。",
+        "pronunciation_tip_hant": "翹舌 r-：舌尖輕翹但不貼上顎，聲帶振動、音色柔和順滑。"
+      }
+    ],
+    "support_vocab_json": [
+      {
+        "meaning_zh": "杯（量词）",
+        "meaning_hant": "杯（量詞）"
+      },
+      {
+        "meaning_zh": "喝",
+        "meaning_hant": "喝"
+      }
+    ],
+    "grammar_json": [
+      {
+        "title_zh": "平舌音（z/c/s）与翘舌音（zh/ch/sh/r）",
+        "title_hant": "平舌音（z/c/s）與翹舌音（zh/ch/sh/r）",
+        "explanation_zh": "记住两个舌尖位置：平放在上齿背后面，发出清亮利落的音（sì、zǎo、cǎo）；轻轻向上翘向牙龈后凸起的部位，发出深沉圆润的音（shí、chá、rén）。",
+        "explanation_hant": "記住兩個舌尖位置：平放在上齒背後面，發出清亮俐落的音（sì、zǎo、cǎo）；輕輕向上翹向牙齦後凸起的部位，發出深沉圓潤的音（shí、chá、rén）。",
+        "why_zh": "混淆平翘舌会直接改变常用数字（四与十）和日常动词的意思。",
+        "why_hant": "混淆平翹舌會直接改變常用數字（四與十）和日常動詞的意思。",
+        "common_mistake_zh": "舌尖切忌向喉咙深处卷得太靠后——只需离开牙齿微微抬起即可。",
+        "common_mistake_hant": "舌尖切忌向喉嚨深處捲得太靠後——僅需離開牙齒微微抬起即可。"
+      },
+      {
+        "title_zh": "zi/ci/si 与 zhi/chi/shi/ri 中的隐藏韵母",
+        "title_hant": "zi/ci/si 與 zhi/chi/shi/ri 中的隱藏韻母",
+        "explanation_zh": "在中文里，z/c/s 或 zh/ch/sh/r 后面的字母 i 并不是英语的“ee”。只需维持声母的舌位并振动声带，原地发出短促的延续音即可。",
+        "explanation_hant": "在中文裡，z/c/s 或 zh/ch/sh/r 後面的字母 i 並不是英語的「ee」。僅需維持聲母的舌位並振動聲帶，原地發出短促的延續音即可。",
+        "why_zh": "把 sì 读成英语 see 会丢失母语者听觉中最关键的齿音质感。",
+        "why_hant": "把 sì 讀成英語 see 會丟失母語者聽覺中最關鍵的齒音質感。",
+        "common_mistake_zh": "读 sì 或 shí 时，避免像微笑一样把嘴角往两边拉得太开。",
+        "common_mistake_hant": "讀 sì 或 shí 時，避免像微笑一樣把嘴角往兩邊拉得太開。"
+      }
+    ],
+    "quiz_json": [
+      {
+        "instruction_zh": "仔细听，这是平舌 s- 还是翘舌 sh-？",
+        "instruction_hant": "仔細聽，這是平舌 s- 還是翹舌 sh-？",
+        "explanation_zh": "shí（十）以翘舌 sh- 开头，配上升调第二声。",
+        "explanation_hant": "shí（十）以翹舌 sh- 開頭，配上升調第二聲。",
+        "options_zh": [
+          "sì（平舌 s- · 四）",
+          "shí（翘舌 sh- · 十）",
+          "zǎo（平舌 z- · 早）",
+          "rén（翘舌 r- · 人）"
+        ],
+        "options_hant": [
+          "sì（平舌 s- · 四）",
+          "shí（翹舌 sh- · 十）",
+          "zǎo（平舌 z- · 早）",
+          "rén（翹舌 r- · 人）"
+        ]
+      },
+      {
+        "instruction_zh": "听单词并选出它的意思。",
+        "instruction_hant": "聽單詞並選出它的意思。",
+        "explanation_zh": "cǎo 以平舌送气音 c- 开头，意思是“草”。",
+        "explanation_hant": "cǎo 以平舌送氣音 c- 開頭，意思是「草」。",
+        "options_zh": [
+          "茶",
+          "早",
+          "草",
+          "人"
+        ],
+        "options_hant": [
+          "茶",
+          "早",
+          "草",
+          "人"
+        ]
+      },
+      {
+        "instruction_zh": "选出表示“茶”的翘舌音汉字。",
+        "instruction_hant": "選出表示「茶」的翹舌音漢字。",
+        "explanation_zh": "茶（chá）以翘舌送气音 ch- 开头，意思是“茶”。",
+        "explanation_hant": "茶（chá）以翹舌送氣音 ch- 開頭，意思是「茶」。"
+      },
+      {
+        "instruction_zh": "将每个汉字与它的声母舌位分组配对。",
+        "instruction_hant": "將每個漢字與它的聲母舌位分組配對。",
+        "explanation_zh": "归类对比平舌与翘舌声母，能帮舌尖形成自动化记忆。",
+        "explanation_hant": "歸類對比平舌與翹舌聲母，能幫舌尖形成自動化記憶。"
+      },
+      {
+        "instruction_zh": "排列词语，表达“十个人喝茶”。",
+        "instruction_hant": "排列詞語，表達「十個人喝茶」。",
+        "explanation_zh": "十个人 ＋ 喝 ＋ 茶。",
+        "explanation_hant": "十個人 ＋ 喝 ＋ 茶。"
+      },
+      {
+        "instruction_zh": "听音频并选出对应的短语。",
+        "instruction_hant": "聽音訊並選出對應的短語。",
+        "explanation_zh": "sì ge rén 从平舌 s- 流畅切换到翘舌 r-。",
+        "explanation_hant": "sì ge rén 從平舌 s- 流暢切換到翹舌 r-。"
+      }
+    ],
+    "lines_json": [
+      {
+        "scene_title_zh": "晨间茶馆柜台",
+        "scene_title_hant": "晨間茶館櫃臺",
+        "speaker_label_zh": "导学",
+        "speaker_label_hant": "導學"
+      },
+      {
+        "scene_title_zh": "晨间茶馆柜台",
+        "scene_title_hant": "晨間茶館櫃臺",
+        "speaker_label_zh": "店主",
+        "speaker_label_hant": "店主"
+      },
+      {
+        "scene_title_zh": "晨间茶馆柜台",
+        "scene_title_hant": "晨間茶館櫃臺",
+        "speaker_label_zh": "茶客",
+        "speaker_label_hant": "茶客"
+      },
+      {
+        "scene_title_zh": "晨间茶馆柜台",
+        "scene_title_hant": "晨間茶館櫃臺",
+        "speaker_label_zh": "店主",
+        "speaker_label_hant": "店主"
+      },
+      {
+        "scene_title_zh": "晨露庭院",
+        "scene_title_hant": "晨露庭院",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "晨露庭院",
+        "scene_title_hant": "晨露庭院",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "晨露庭院",
+        "scene_title_hant": "晨露庭院",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "晨露庭院",
+        "scene_title_hant": "晨露庭院",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      }
+    ],
+    "writing_chars_json": [
+      {
+        "meaning_zh": "人",
+        "meaning_hant": "人",
+        "mnemonic_zh": "两条匀称的双腿向前迈步——动静之间彼此支撑。",
+        "mnemonic_hant": "兩條勻稱的雙腿向前邁步——動靜之間彼此支撐。",
+        "writing_tip_zh": "先写舒展的长撇，再在撇画中部起笔稳稳支撑捺画。",
+        "writing_tip_hant": "先寫舒展的長撇，再在撇畫中部起筆穩穩支撐捺畫。"
+      },
+      {
+        "meaning_zh": "十",
+        "meaning_hant": "十",
+        "mnemonic_zh": "一道干净的横画与一条居中垂直穿过的竖画交汇。",
+        "mnemonic_hant": "一道乾淨的橫畫與一條居中垂直穿過的豎畫交匯。",
+        "writing_tip_zh": "牢记先写横画，再垂直向下穿过写竖画。",
+        "writing_tip_hant": "牢記先寫橫畫，再垂直向下穿過寫豎畫。"
+      },
+      {
+        "meaning_zh": "四",
+        "meaning_hant": "四",
+        "mnemonic_zh": "敞开的窗框里垂着两片轻轻分开的小窗帘，最后封好窗台。",
+        "mnemonic_hant": "敞開的窗框裡垂著兩片輕輕分開的小窗簾，最後封好窗臺。",
+        "writing_tip_zh": "先把里面的两笔写完，最后才用底横封口。",
+        "writing_tip_hant": "先把裡面的兩筆寫完，最後才用底橫封口。"
+      },
+      {
+        "meaning_zh": "茶",
+        "meaning_hant": "茶",
+        "mnemonic_zh": "草（艹）之下，人（人）倚木（木）而憩——绿荫下品茶。",
+        "mnemonic_hant": "草（艹）之下，人（人）倚木（木）而憩——綠蔭下品茶。",
+        "writing_tip_zh": "顶部草字头紧凑整齐，中间的“人”如小亭屋顶般舒展覆盖。",
+        "writing_tip_hant": "頂部草字頭緊湊整齊，中間的「人」如小亭屋頂般舒展覆蓋。"
+      }
+    ]
+  },
+  "tone-sandhi-basics": {
+    "translations_json": {
+      "zh-Hans": {
+        "title": "变调与轻声",
+        "summary": "弄懂为什么拼作 nǐ hǎo 的“你好”实际读作 ní hǎo，以及“一”（yī）和“不”（bù）在第四声前如何自然变调。",
+        "unit_title": "第一单元 · 听辨中文声调",
+        "review_label": "复习第 3 课",
+        "objectives": [
+          "自然运用三声变调：3+3 在口语中读作 2+3（你好 → ní hǎo，很好 → hén hǎo）。",
+          "准确预判“不”（第四声前读 bú，其余读 bù）与“一”（第四声前读 yí，第一/二/三声前读 yì）的变调。（单念数字、数数和序数词仍保持原调第一声 yī。）",
+          "书写拼音时保留词典原调，开口朗读时发出自然的连读变调。"
+        ]
+      },
+      "zh-Hant": {
+        "title": "變調與輕聲",
+        "summary": "弄懂為什麼拼作 nǐ hǎo 的「你好」實際讀作 ní hǎo，以及「一」（yī）和「不」（bù）在第四聲前如何自然變調。",
+        "unit_title": "第一單元 · 聽辨中文聲調",
+        "review_label": "複習第 3 課",
+        "objectives": [
+          "自然運用三聲變調：3+3 在口語中讀作 2+3（你好 → ní hǎo，很好 → hén hǎo）。",
+          "準確預判「不」（第四聲前讀 bú，其餘讀 bù）與「一」（第四聲前讀 yí，第一／二／三聲前讀 yì）的變調。（單念數字、數數和序數詞仍保持原調第一聲 yī。）",
+          "書寫拼音時保留詞典原調，開口朗讀時發出自然的連讀變調。"
+        ]
+      }
+    },
+    "review_vocab_json": [
+      {
+        "meaning_zh": "四",
+        "meaning_hant": "四"
+      },
+      {
+        "meaning_zh": "十",
+        "meaning_hant": "十"
+      },
+      {
+        "meaning_zh": "茶",
+        "meaning_hant": "茶"
+      }
+    ],
+    "vocab_json": [
+      {
+        "meaning_zh": "你好（3+3 → 2+3）",
+        "meaning_hant": "你好（3+3 → 2+3）",
+        "literal_zh": "你好",
+        "literal_hant": "你好",
+        "pronunciation_tip_zh": "写作 nǐ hǎo（3+3），口语中自然连读为 ní hǎo（2+3）。",
+        "pronunciation_tip_hant": "寫作 nǐ hǎo（3+3），口語中自然連讀為 ní hǎo（2+3）。",
+        "tone_sandhi_note_zh": "两个第三声相连时，前一个第三声升读为第二声。",
+        "tone_sandhi_note_hant": "兩個第三聲相連時，前一個第三聲升讀為第二聲。"
+      },
+      {
+        "meaning_zh": "很好（3+3 → 2+3）",
+        "meaning_hant": "很好（3+3 → 2+3）",
+        "literal_zh": "很好",
+        "literal_hant": "很好",
+        "pronunciation_tip_zh": "hěn 顺滑地向上扬起，再接入低沉的 hǎo：实际读作 hén hǎo。",
+        "pronunciation_tip_hant": "hěn 順滑地向上揚起，再接入低沉的 hǎo：實際讀作 hén hǎo。",
+        "tone_sandhi_note_zh": "所有双音节 3+3 组合都适用这条 3+3 → 2+3 规则。",
+        "tone_sandhi_note_hant": "所有雙音節 3+3 組合都適用這條 3+3 → 2+3 規則。"
+      },
+      {
+        "meaning_zh": "不去（不+4 → bú+4）",
+        "meaning_hant": "不去（不+4 → bú+4）",
+        "literal_zh": "不去",
+        "literal_hant": "不去",
+        "pronunciation_tip_zh": "在降调第四声（qù）前，“不”升读为第二声：bú qù。",
+        "pronunciation_tip_hant": "在降調第四聲（qù）前，「不」升讀為第二聲：bú qù。",
+        "tone_sandhi_note_zh": "连续两个第四声读起来太沉重，所以“不”轻巧地上扬。",
+        "tone_sandhi_note_hant": "連續兩個第四聲讀起來太沉重，所以「不」輕巧地上揚。"
+      },
+      {
+        "meaning_zh": "不喝（bù 不变调）",
+        "meaning_hant": "不喝（bù 不變調）",
+        "literal_zh": "不喝",
+        "literal_hant": "不喝",
+        "pronunciation_tip_zh": "在第一声（hē）前，“不”保持原本的降调第四声：bù hē。",
+        "pronunciation_tip_hant": "在第一聲（hē）前，「不」保持原本的降調第四聲：bù hē。"
+      },
+      {
+        "meaning_zh": "一个（一+4 → yí）",
+        "meaning_hant": "一個（一+4 → yí）",
+        "literal_zh": "一个",
+        "literal_hant": "一個",
+        "pronunciation_tip_zh": "在原调为第四声的 gè 前，“一”升读为第二声：yí ge。",
+        "pronunciation_tip_hant": "在原調為第四聲的 gè 前，「一」升讀為第二聲：yí ge。",
+        "tone_sandhi_note_zh": "请记住：即使“个”读成轻声，它依然会让“一”变成 yí！",
+        "tone_sandhi_note_hant": "請記住：即使「個」讀成輕聲，它依然會讓「一」變成 yí！"
+      },
+      {
+        "meaning_zh": "一天（一+1 → yì）",
+        "meaning_hant": "一天（一+1 → yì）",
+        "literal_zh": "一天",
+        "literal_hant": "一天",
+        "pronunciation_tip_zh": "在第一、二、三声前，“一”降为干脆的第四声：yì tiān。",
+        "pronunciation_tip_hant": "在第一、二、三聲前，「一」降為乾脆的第四聲：yì tiān。",
+        "tone_sandhi_note_zh": "只有在单独数数时（yī、èr、sān），“一”才保持第一声。",
+        "tone_sandhi_note_hant": "僅在單獨數數時（yī、èr、sān），「一」才保持第一聲。"
+      }
+    ],
+    "support_vocab_json": [
+      {
+        "meaning_zh": "不是",
+        "meaning_hant": "不是"
+      },
+      {
+        "meaning_zh": "喝茶",
+        "meaning_hant": "喝茶"
+      }
+    ],
+    "grammar_json": [
+      {
+        "title_zh": "三声变调（3 + 3 → 2 + 3）",
+        "title_hant": "三聲變調（3 + 3 → 2 + 3）",
+        "explanation_zh": "中文口语不喜欢连续堆积两个完整的低降升调。每当两个第三声在词组中相遇，第一个音节就会顺滑地变成上升的第二声。",
+        "explanation_hant": "中文口語不喜歡連續堆積兩個完整的低降升調。每當兩個第三聲在詞組中相遇，第一個音節就會順滑地變成上升的第二聲。",
+        "why_zh": "抬高第一个音节能让说话流畅自然，避免连续两次跌入低谷的顿挫感。",
+        "why_hant": "抬高第一個音節能讓說話流暢自然，避免連續兩次跌入低谷的頓挫感。",
+        "common_mistake_zh": "教材通常标示词典原调（nǐ hǎo），切勿误以为要在两个低音之间停顿重读。",
+        "common_mistake_hant": "教材通常標示詞典原調（nǐ hǎo），切勿誤以為要在兩個低音之間停頓重讀。"
+      },
+      {
+        "title_zh": "“一”（yī）与“不”（bù）的活变调",
+        "title_hant": "「一」（yī）與「不」（bù）的活變調",
+        "explanation_zh": "“一”和“不”遇到另一个第四声时，都会为了避开沉重的双降调而升读为第二声。在第一、二、三声前，“不”保持第四声（bù hē），而“一”降读为第四声（yì tiān）。",
+        "explanation_hant": "「一」和「不」遇到另一個第四聲時，都會為了避開沉重的雙降調而升讀為第二聲。在第一、二、三聲前，「不」保持第四聲（bù hē），而「一」降讀為第四聲（yì tiān）。",
+        "why_zh": "由于“一”和“不”几乎出现在每一句中文里，掌握这两条小规律能让你立刻听起来流利地道。",
+        "why_hant": "由於「一」和「不」幾乎出現在每一句中文裡，掌握這兩條小規律能讓你立刻聽起來流利道地。",
+        "common_mistake_zh": "不要把所有“不”都读成 bú——正确读法是 bù hē（4+1）和 bú qù（2+4）。",
+        "common_mistake_hant": "不要把所有「不」都讀成 bú——正確讀法是 bù hē（4+1）和 bú qù（2+4）。"
+      }
+    ],
+    "quiz_json": [
+      {
+        "instruction_zh": "仔细听，选出符合实际口语变调的短语。",
+        "instruction_hant": "仔細聽，選出符合實際口語變調的短語。",
+        "explanation_zh": "在降调第四声（qù）前，“不”升读为第二声（bú qù）。",
+        "explanation_hant": "在降調第四聲（qù）前，「不」升讀為第二聲（bú qù）。"
+      },
+      {
+        "instruction_zh": "听这个短语，选出对应的实际口语声调组合。",
+        "instruction_hant": "聽這個短語，選出對應的實際口語聲調組合。",
+        "explanation_zh": "在第一声（tiān）前，“一”变为降调第四声：yì tiān。",
+        "explanation_hant": "在第一聲（tiān）前，「一」變為降調第四聲：yì tiān。",
+        "options_zh": [
+          "yī tiān (1+1)",
+          "yí ge (2+轻声)",
+          "hén hǎo (2+3)",
+          "yì tiān (4+1)"
+        ],
+        "options_hant": [
+          "yī tiān (1+1)",
+          "yí ge (2+輕聲)",
+          "hén hǎo (2+3)",
+          "yì tiān (4+1)"
+        ]
+      },
+      {
+        "instruction_zh": "选出“不”保持第四声（bù）的短语。",
+        "instruction_hant": "選出「不」保持第四聲（bù）的短語。",
+        "explanation_zh": "“喝”（hē）是第一声，因此在“不喝”里“不”保持 bù。",
+        "explanation_hant": "「喝」（hē）是第一聲，因此在「不喝」裡「不」保持 bù。"
+      },
+      {
+        "instruction_zh": "将每个书面短语与它口语中的变调轮廓配对。",
+        "instruction_hant": "將每個書面短語與它口語中的變調輪廓配對。",
+        "explanation_zh": "这四组变调涵盖了日常中文里绝大多数常见连读变化。",
+        "explanation_hant": "這四組變調涵蓋了日常中文裡絕大多數常見連讀變化。"
+      },
+      {
+        "instruction_zh": "排列词语，表达“我不喝茶”。",
+        "instruction_hant": "排列詞語，表達「我不喝茶」。",
+        "explanation_zh": "我 ＋ 不喝 ＋ 茶。",
+        "explanation_hant": "我 ＋ 不喝 ＋ 茶。"
+      },
+      {
+        "instruction_zh": "听这句表达并选出对应的汉字。",
+        "instruction_hant": "聽這句表達並選出對應的漢字。",
+        "explanation_zh": "“很好”由 3+3 变为上升加降升：hén hǎo。",
+        "explanation_hant": "「很好」由 3+3 變為上升加降升：hén hǎo。"
+      }
+    ],
+    "lines_json": [
+      {
+        "scene_title_zh": "庭院拱门问候",
+        "scene_title_hant": "庭院拱門問候",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "庭院拱门问候",
+        "scene_title_hant": "庭院拱門問候",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "庭院拱门问候",
+        "scene_title_hant": "庭院拱門問候",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "庭院拱门问候",
+        "scene_title_hant": "庭院拱門問候",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "茶桌变调抽查",
+        "scene_title_hant": "茶桌變調抽查",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "茶桌变调抽查",
+        "scene_title_hant": "茶桌變調抽查",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "茶桌变调抽查",
+        "scene_title_hant": "茶桌變調抽查",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "茶桌变调抽查",
+        "scene_title_hant": "茶桌變調抽查",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      }
+    ],
+    "writing_chars_json": [
+      {
+        "meaning_zh": "一",
+        "meaning_hant": "一",
+        "mnemonic_zh": "一道沉稳的横画，声调却如翠竹般随相邻字灵活变化。",
+        "mnemonic_hant": "一道沉穩的橫畫，聲調卻如翠竹般隨相鄰字靈活變化。",
+        "writing_tip_zh": "保持横画微微向右上方倾斜，稳稳居中穿过中线。",
+        "writing_tip_hant": "保持橫畫微微向右上方傾斜，穩穩居中穿過中線。"
+      },
+      {
+        "meaning_zh": "不",
+        "meaning_hant": "不",
+        "mnemonic_zh": "一道平展的地平线，中间立着支柱，下方安稳伸出双腿。",
+        "mnemonic_hant": "一道平展的地平線，中間立著支柱，下方安穩伸出雙腿。",
+        "writing_tip_zh": "先写顶部横画，再向左挥撇，垂直落竖，最后点收右侧。",
+        "writing_tip_hant": "先寫頂部橫畫，再向左揮撇，垂直落豎，最後點收右側。"
+      },
+      {
+        "meaning_zh": "去",
+        "meaning_hant": "去",
+        "mnemonic_zh": "土地（土）下方迈出折转的步伐（厶）——踏上路径离去。",
+        "mnemonic_hant": "土地（土）下方邁出折轉的步伐（厶）——踏上路徑離去。",
+        "writing_tip_zh": "下面一横写得比上面一横更宽，让整个字稳稳站立。",
+        "writing_tip_hant": "下面一橫寫得比上面一橫更寬，讓整個字穩穩站立。"
+      },
+      {
+        "meaning_zh": "好",
+        "meaning_hant": "好",
+        "mnemonic_zh": "母亲（女）依偎着孩子（子）——古人心中“好”与和谐的画面。",
+        "mnemonic_hant": "母親（女）依偎著孩子（子）——古人心中「好」與和諧的畫面。",
+        "writing_tip_zh": "左侧“女”写得紧凑小巧，右侧“子”的弯钩略微下压保持平衡。",
+        "writing_tip_hant": "左側「女」寫得緊湊小巧，右側「子」的彎鉤略微下壓保持平衡。"
+      }
+    ]
+  },
+  "basic-strokes-part-1": {
+    "translations_json": {
+      "zh-Hans": {
+        "title": "基本笔画：横竖撇捺",
+        "summary": "正式进入第二单元，通过“大、木、人、十、天、小”掌握四个基础书法笔画：横、竖、撇、捺。",
+        "unit_title": "第二单元 · 基础笔画与象形字",
+        "review_label": "复习第 1 单元",
+        "objectives": [
+          "起收干净地写出横（从左至右）、竖（从上至下）、撇（向左下方舒展）与捺（向右下方按收）。",
+          "掌握基础笔顺规律：先横后竖、先撇后捺。",
+          "在“大、木、人、十”四个字中练习匀称稳健的结构比例。"
+        ]
+      },
+      "zh-Hant": {
+        "title": "基本筆畫：橫豎撇捺",
+        "summary": "正式進入第二單元，透過「大、木、人、十、天、小」掌握四個基礎書法筆畫：橫、豎、撇、捺。",
+        "unit_title": "第二單元 · 基礎筆畫與象形字",
+        "review_label": "複習第 1 單元",
+        "objectives": [
+          "起收乾淨地寫出橫（從左至右）、豎（從上至下）、撇（向左下方舒展）與捺（向右下方按收）。",
+          "掌握基礎筆順規律：先橫後豎、先撇後捺。",
+          "在「大、木、人、十」四個字中練習勻稱穩健的結構比例。"
+        ]
+      }
+    },
+    "review_vocab_json": [
+      {
+        "meaning_zh": "一",
+        "meaning_hant": "一"
+      },
+      {
+        "meaning_zh": "八",
+        "meaning_hant": "八"
+      },
+      {
+        "meaning_zh": "不",
+        "meaning_hant": "不"
+      }
+    ],
+    "vocab_json": [
+      {
+        "meaning_zh": "大",
+        "meaning_hant": "大",
+        "literal_zh": "大／宽大",
+        "literal_hant": "大／寬大",
+        "pronunciation_tip_zh": "干脆的降调第四声 dà；由横、撇、捺组合而成。",
+        "pronunciation_tip_hant": "乾脆的降調第四聲 dà；由橫、撇、捺組合而成。"
+      },
+      {
+        "meaning_zh": "木／树木",
+        "meaning_hant": "木／樹木",
+        "literal_zh": "树／木头",
+        "literal_hant": "樹／木頭",
+        "pronunciation_tip_zh": "降调第四声 mù；一次用到全部四个基本笔画。",
+        "pronunciation_tip_hant": "降調第四聲 mù；一次用到全部四個基本筆畫。"
+      },
+      {
+        "meaning_zh": "人",
+        "meaning_hant": "人",
+        "literal_zh": "人",
+        "literal_hant": "人",
+        "pronunciation_tip_zh": "翘舌 r- 配上升调第二声；纯粹由撇与捺组成。",
+        "pronunciation_tip_hant": "翹舌 r- 配上升調第二聲；純粹由撇與捺組成。"
+      },
+      {
+        "meaning_zh": "十",
+        "meaning_hant": "十",
+        "literal_zh": "十",
+        "literal_hant": "十",
+        "pronunciation_tip_zh": "翘舌 sh- 配上升调第二声；纯粹由横与竖组成。",
+        "pronunciation_tip_hant": "翹舌 sh- 配上升調第二聲；純粹由橫與豎組成。"
+      },
+      {
+        "meaning_zh": "天／天空",
+        "meaning_hant": "天／天空",
+        "literal_zh": "天／日子",
+        "literal_hant": "天／日子",
+        "pronunciation_tip_zh": "高平调第一声 tiān；想象“大”头顶加一横就是辽阔天空。",
+        "pronunciation_tip_hant": "高平調第一聲 tiān；想像「大」頭頂加一橫就是遼闊天空。"
+      },
+      {
+        "meaning_zh": "小",
+        "meaning_hant": "小",
+        "literal_zh": "小",
+        "literal_hant": "小",
+        "pronunciation_tip_zh": "低降升调第三声 xiǎo；与“大”形成鲜明对比。",
+        "pronunciation_tip_hant": "低降升調第三聲 xiǎo；與「大」形成鮮明對比。"
+      }
+    ],
+    "support_vocab_json": [
+      {
+        "meaning_zh": "大树",
+        "meaning_hant": "大樹"
+      },
+      {
+        "meaning_zh": "十天",
+        "meaning_hant": "十天"
+      }
+    ],
+    "grammar_json": [
+      {
+        "title_zh": "四个基本笔画（横 · 竖 · 撇 · 捺）",
+        "title_hant": "四個基本筆畫（橫 · 豎 · 撇 · 捺）",
+        "explanation_zh": "未来你要写的几乎每个汉字都由这四个基本动作演变而来。横画只需略微向右上方微倾，就能让字显得挺拔有生气。",
+        "explanation_hant": "未來你要寫的幾乎每個漢字都由這四個基本動作演變而來。橫畫僅需略微向右上方微傾，就能讓字顯得挺拔有生氣。",
+        "why_zh": "在简单独体字阶段练出放松的“起—行—顿”节奏，日后书写复杂词汇时能省下大量力气。",
+        "why_hant": "在簡單獨體字階段練出放鬆的「起—行—頓」節奏，日後書寫複雜詞彙時能省下大量力氣。",
+        "common_mistake_zh": "不要把撇和捺画得像直尺线条一样僵硬——撇画轻巧出锋，捺画在捺脚处轻顿舒展。",
+        "common_mistake_hant": "不要把撇和捺畫得像直尺線條一樣僵硬——撇畫輕巧出鋒，捺畫在捺腳處輕頓舒展。"
+      },
+      {
+        "title_zh": "先横后竖与左右平衡",
+        "title_hant": "先橫後豎與左右平衡",
+        "explanation_zh": "两笔交叉时（如“十”“木”），先完成横画桥梁，再从中间垂直落下竖画。在对称组合中（如“人”），先挥出左侧的撇来确立重心平衡。",
+        "explanation_hant": "兩筆交叉時（如「十」「木」），先完成橫畫橋樑，再從中間垂直落下豎畫。在對稱組合中（如「人」），先揮出左側的撇來確立重心平衡。",
+        "why_zh": "正确的笔顺能让手指自然地从上一笔的收笔处滑向下一笔的起笔处。",
+        "why_hant": "正確的筆順能讓手指自然地從上一筆的收筆處滑向下一筆的起筆處。",
+        "common_mistake_zh": "写“木”时如果先写中间的竖干，很容易把横画写偏失去居中对称。",
+        "common_mistake_hant": "寫「木」時如果先寫中間的豎幹，很容易把橫畫寫偏失去居中對稱。"
+      }
+    ],
+    "quiz_json": [
+      {
+        "instruction_zh": "听单词并选出它的意思。",
+        "instruction_hant": "聽單詞並選出它的意思。",
+        "explanation_zh": "mù（第四声）的意思是“树”或“木头”。",
+        "explanation_hant": "mù（第四聲）的意思是「樹」或「木頭」。",
+        "options_zh": [
+          "人",
+          "十",
+          "树／木头",
+          "大"
+        ],
+        "options_hant": [
+          "人",
+          "十",
+          "樹／木頭",
+          "大"
+        ]
+      },
+      {
+        "instruction_zh": "听音频，选出对应的词和声调。",
+        "instruction_hant": "聽音訊，選出對應的詞和聲調。",
+        "explanation_zh": "xiǎo 低沉下探（第三声），意思是“小”。",
+        "explanation_hant": "xiǎo 低沉下探（第三聲），意思是「小」。",
+        "options_zh": [
+          "dà（第四声 · 大）",
+          "tiān（第一声 · 天）",
+          "xiǎo（第三声 · 小）",
+          "rén（第二声 · 人）"
+        ],
+        "options_hant": [
+          "dà（第四聲 · 大）",
+          "tiān（第一聲 · 天）",
+          "xiǎo（第三聲 · 小）",
+          "rén（第二聲 · 人）"
+        ]
+      },
+      {
+        "instruction_zh": "补全笔顺口诀：先横后___。",
+        "instruction_hant": "補全筆順口訣：先橫後___。",
+        "explanation_zh": "先横后竖：先写横画，再写竖画。",
+        "explanation_hant": "先橫後豎：先寫橫畫，再寫豎畫。"
+      },
+      {
+        "instruction_zh": "将每个汉字与它的准确笔画数配对。",
+        "instruction_hant": "將每個漢字與它的準確筆畫數配對。",
+        "explanation_zh": "每个字逐笔递增，非常规整：十（2 画）→ 大（3 画）→ 木（4 画）。",
+        "explanation_hant": "每個字逐筆遞增，非常規整：十（2 畫）→ 大（3 畫）→ 木（4 畫）。"
+      },
+      {
+        "instruction_zh": "排列笔顺口诀：“先写横，再写竖”。",
+        "instruction_hant": "排列筆順口訣：「先寫橫，再寫豎」。",
+        "explanation_zh": "“先写横，再写竖”是书写“十”和“木”的经典口诀。",
+        "explanation_hant": "「先寫橫，再寫豎」是書寫「十」和「木」的經典口訣。"
+      },
+      {
+        "instruction_zh": "听这个短语并选出对应的中文。",
+        "instruction_hant": "聽這個短語並選出對應的中文。",
+        "explanation_zh": "shí tiān 的意思是“十天”。",
+        "explanation_hant": "shí tiān 的意思是「十天」。"
+      }
+    ],
+    "lines_json": [
+      {
+        "scene_title_zh": "书法笔墨桌",
+        "scene_title_hant": "書法筆墨桌",
+        "speaker_label_zh": "导学",
+        "speaker_label_hant": "導學"
+      },
+      {
+        "scene_title_zh": "书法笔墨桌",
+        "scene_title_hant": "書法筆墨桌",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "书法笔墨桌",
+        "scene_title_hant": "書法筆墨桌",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "书法笔墨桌",
+        "scene_title_hant": "書法筆墨桌",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "松风庭院小径",
+        "scene_title_hant": "松風庭院小徑",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "松风庭院小径",
+        "scene_title_hant": "松風庭院小徑",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "松风庭院小径",
+        "scene_title_hant": "松風庭院小徑",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "松风庭院小径",
+        "scene_title_hant": "松風庭院小徑",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      }
+    ],
+    "writing_chars_json": [
+      {
+        "meaning_zh": "人",
+        "meaning_hant": "人",
+        "mnemonic_zh": "左脚先行，右脚轻倚其上，彼此托起稳健平衡。",
+        "mnemonic_hant": "左腳先行，右腳輕倚其上，彼此托起穩健平衡。",
+        "writing_tip_zh": "底部两脚展开宽度均匀，让“人”端正挺立不歪斜。",
+        "writing_tip_hant": "底部兩腳展開寬度均勻，讓「人」端正挺立不歪斜。"
+      },
+      {
+        "meaning_zh": "十",
+        "meaning_hant": "十",
+        "mnemonic_zh": "一道横桥，被中间笔直的竖柱干脆穿过。",
+        "mnemonic_hant": "一道橫橋，被中間筆直的豎柱乾脆穿過。",
+        "writing_tip_zh": "竖画下方比上方略长一些，字形显得挺拔匀称。",
+        "writing_tip_hant": "豎畫下方比上方略長一些，字形顯得挺拔勻稱。"
+      },
+      {
+        "meaning_zh": "大",
+        "meaning_hant": "大",
+        "mnemonic_zh": "一个人（人）张开双臂（一），比画着“有这么大！”。",
+        "mnemonic_hant": "一個人（人）張開雙臂（一），比畫著「有這麼大！」。",
+        "writing_tip_zh": "横画略高于中心线，给下方撇捺留出舒展修长的空间。",
+        "writing_tip_hant": "橫畫略高於中心線，給下方撇捺留出舒展修長的空間。"
+      },
+      {
+        "meaning_zh": "木",
+        "meaning_hant": "木",
+        "mnemonic_zh": "横向枝桠、挺拔树干，加上扎根大地的两条对称树根。",
+        "mnemonic_hant": "橫向枝椏、挺拔樹幹，加上扎根大地的兩條對稱樹根。",
+        "writing_tip_zh": "下面的撇和捺都要紧贴横竖交叉点起笔，避免悬空脱节。",
+        "writing_tip_hant": "下面的撇和捺都要緊貼橫豎交叉點起筆，避免懸空脫節。"
+      }
+    ]
+  },
+  "stroke-order-rules": {
+    "translations_json": {
+      "zh-Hans": {
+        "title": "笔顺规则入门",
+        "summary": "通过“三、口、日、月、门、田”掌握从上到下、从左到右和先里头后封口规则，写出端正自然的汉字。",
+        "unit_title": "第二单元 · 基础笔画与象形字",
+        "review_label": "复习第 5 课",
+        "objectives": [
+          "严格按照从上到下的顺序书写叠横字（如“三”）。",
+          "书写全包围结构时先外后内，最后再封口（先里头后封口，如“口、日、田”）。",
+          "在“三、口、日、月”四个字中练习匀称的框架比例。"
+        ]
+      },
+      "zh-Hant": {
+        "title": "筆順規則入門",
+        "summary": "透過「三、口、日、月、門、田」掌握從上到下、從左到右和先裡頭後封口規則，寫出端正自然的漢字。",
+        "unit_title": "第二單元 · 基礎筆畫與象形字",
+        "review_label": "複習第 5 課",
+        "objectives": [
+          "嚴格按照從上到下的順序書寫疊橫字（如「三」）。",
+          "書寫全包圍結構時先外後內，最後再封口（先裡頭後封口，如「口、日、田」）。",
+          "在「三、口、日、月」四個字中練習勻稱的框架比例。"
+        ]
+      }
+    },
+    "review_vocab_json": [
+      {
+        "meaning_zh": "大",
+        "meaning_hant": "大"
+      },
+      {
+        "meaning_zh": "木／树木",
+        "meaning_hant": "木／樹木"
+      },
+      {
+        "meaning_zh": "天／天空",
+        "meaning_hant": "天／天空"
+      }
+    ],
+    "vocab_json": [
+      {
+        "meaning_zh": "三（从上到下）",
+        "meaning_hant": "三（從上到下）",
+        "literal_zh": "三",
+        "literal_hant": "三",
+        "pronunciation_tip_zh": "平舌 s- 加高平调第一声 sān；顺序为上 → 中 → 下。",
+        "pronunciation_tip_hant": "平舌 s- 加高平調第一聲 sān；順序為上 → 中 → 下。"
+      },
+      {
+        "meaning_zh": "口（最后封口）",
+        "meaning_hant": "口（最後封口）",
+        "literal_zh": "嘴／口",
+        "literal_hant": "嘴／口",
+        "pronunciation_tip_zh": "低降升调第三声 kǒu；底横必须留在最后一笔封口。",
+        "pronunciation_tip_hant": "低降升調第三聲 kǒu；底橫必須留在最後一筆封口。"
+      },
+      {
+        "meaning_zh": "日／太阳",
+        "meaning_hant": "日／太陽",
+        "literal_zh": "太阳／日子",
+        "literal_hant": "太陽／日子",
+        "pronunciation_tip_zh": "翘舌 r- 加降调第四声 rì；先写中间短横再封底。",
+        "pronunciation_tip_hant": "翹舌 r- 加降調第四聲 rì；先寫中間短橫再封底。"
+      },
+      {
+        "meaning_zh": "月／月亮",
+        "meaning_hant": "月／月亮",
+        "literal_zh": "月亮／月份",
+        "literal_hant": "月亮／月份",
+        "pronunciation_tip_zh": "降调第四声 yuè（y 后藏着圆唇元音 ü！）。",
+        "pronunciation_tip_hant": "降調第四聲 yuè（y 後藏著圓唇母音 ü！）。"
+      },
+      {
+        "meaning_zh": "门",
+        "meaning_hant": "門",
+        "literal_zh": "门／大门",
+        "literal_hant": "門／大門",
+        "pronunciation_tip_zh": "升调第二声 mén；先写左上点，再由外向内搭起门框。",
+        "pronunciation_tip_hant": "升調第二聲 mén；先寫左上點，再由外向內搭起門框。"
+      },
+      {
+        "meaning_zh": "田／田地",
+        "meaning_hant": "田／田地",
+        "literal_zh": "稻田／田地",
+        "literal_hant": "稻田／田地",
+        "pronunciation_tip_zh": "升调第二声 tián；先填好内部十字格，最后封住底边。",
+        "pronunciation_tip_hant": "升調第二聲 tián；先填好內部十字格，最後封住底邊。"
+      }
+    ],
+    "support_vocab_json": [
+      {
+        "meaning_zh": "日月／太阳与月亮",
+        "meaning_hant": "日月／太陽與月亮"
+      },
+      {
+        "meaning_zh": "大门",
+        "meaning_hant": "大門"
+      }
+    ],
+    "grammar_json": [
+      {
+        "title_zh": "从上到下与从左到右",
+        "title_hant": "從上到下與從左到右",
+        "explanation_zh": "写层叠横画（如“三”）时，手自然从上往下行进；写左右组合（如 日 ＋ 月 ＝ 明）时，则顺畅地从左向右推进。",
+        "explanation_hant": "寫層疊橫畫（如「三」）時，手自然從上往下行進；寫左右組合（如 日 ＋ 月 ＝ 明）時，則順暢地從左向右推進。",
+        "why_zh": "从上到下书写可以避免手掌蹭花墨迹，或挡住已经写好的笔画。",
+        "why_hant": "從上到下書寫可以避免手掌蹭花墨跡，或擋住已經寫好的筆畫。",
+        "common_mistake_zh": "不要把“三”的三横写得一模一样长——中间最短，底部最长，才能稳稳托住字形。",
+        "common_mistake_hant": "不要把「三」的三橫寫得一模一樣長——中間最短，底部最長，才能穩穩托住字形。"
+      },
+      {
+        "title_zh": "先里头后封口",
+        "title_hant": "先裡頭後封口",
+        "explanation_zh": "把带框的字想成一间小屋：先立左墙、架屋顶和右墙，把里面的东西（日、田、四）摆进去，最后才关上底部的“门”。",
+        "explanation_hant": "把帶框的字想成一間小屋：先立左牆、架屋頂和右牆，把裡面的東西（日、田、四）擺進去，最後才關上底部的「門」。",
+        "why_zh": "最后封底能让你灵活调整内部间距，写出来的字不会显得局促拥挤。",
+        "why_hant": "最後封底能讓你靈活調整內部間距，寫出來的字不會顯得局促擁擠。",
+        "common_mistake_zh": "不要还没写中间的横竖就急着把“日”或“田”的底横封死。",
+        "common_mistake_hant": "不要還沒寫中間的橫豎就急著把「日」或「田」的底橫封死。"
+      }
+    ],
+    "quiz_json": [
+      {
+        "instruction_zh": "听单词并选出它的意思。",
+        "instruction_hant": "聽單詞並選出它的意思。",
+        "explanation_zh": "yuè 的意思是“月亮”或“月份”（还藏着一个 ü 的音！）。",
+        "explanation_hant": "yuè 的意思是「月亮」或「月份」（還藏著一個 ü 的音！）。",
+        "options_zh": [
+          "太阳",
+          "嘴／口",
+          "月亮／月份",
+          "大门"
+        ],
+        "options_hant": [
+          "太陽",
+          "嘴／口",
+          "月亮／月份",
+          "大門"
+        ]
+      },
+      {
+        "instruction_zh": "仔细听，辨认对应的字和声调。",
+        "instruction_hant": "仔細聽，辨認對應的字和聲調。",
+        "explanation_zh": "mén 平稳上扬（第二声），意思是“门”或“大门”。",
+        "explanation_hant": "mén 平穩上揚（第二聲），意思是「門」或「大門」。",
+        "options_zh": [
+          "mén（第二声 · 门）",
+          "rì（第四声 · 日）",
+          "sān（第一声 · 三）",
+          "kǒu（第三声 · 口）"
+        ],
+        "options_hant": [
+          "mén（第二聲 · 門）",
+          "rì（第四聲 · 日）",
+          "sān（第一聲 · 三）",
+          "kǒu（第三聲 · 口）"
+        ]
+      },
+      {
+        "instruction_zh": "写“日”这样的框字时，最后一笔是什么？",
+        "instruction_hant": "寫「日」這樣的框字時，最後一筆是什麼？",
+        "explanation_zh": "先里头后封口：最后才用底边封口。",
+        "explanation_hant": "先裡頭後封口：最後才用底邊封口。"
+      },
+      {
+        "instruction_zh": "将每个汉字与它对应的核心笔顺规则配对。",
+        "instruction_hant": "將每個漢字與它對應的核心筆順規則配對。",
+        "explanation_zh": "形象化的口诀能把复杂的笔顺变成直观好记的规律。",
+        "explanation_hant": "形象化的口訣能把複雜的筆順變成直觀好記的規律。"
+      },
+      {
+        "instruction_zh": "排列词块，表达“我开大门看田”。",
+        "instruction_hant": "排列詞塊，表達「我開大門看田」。",
+        "explanation_zh": "我 ＋ 开大门 ＋ 看田。",
+        "explanation_hant": "我 ＋ 開大門 ＋ 看田。"
+      },
+      {
+        "instruction_zh": "听这个短语并选出对应的汉字。",
+        "instruction_hant": "聽這個短語並選出對應的漢字。",
+        "explanation_zh": "rìyuè 将“日”（太阳）与“月”（月亮）并称。",
+        "explanation_hant": "rìyuè 將「日」（太陽）與「月」（月亮）並稱。"
+      }
+    ],
+    "lines_json": [
+      {
+        "scene_title_zh": "格窗书斋",
+        "scene_title_hant": "格窗書齋",
+        "speaker_label_zh": "导学",
+        "speaker_label_hant": "導學"
+      },
+      {
+        "scene_title_zh": "格窗书斋",
+        "scene_title_hant": "格窗書齋",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "格窗书斋",
+        "scene_title_hant": "格窗書齋",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "格窗书斋",
+        "scene_title_hant": "格窗書齋",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "院门与田野",
+        "scene_title_hant": "院門與田野",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "院门与田野",
+        "scene_title_hant": "院門與田野",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "院门与田野",
+        "scene_title_hant": "院門與田野",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "院门与田野",
+        "scene_title_hant": "院門與田野",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      }
+    ],
+    "writing_chars_json": [
+      {
+        "meaning_zh": "三",
+        "meaning_hant": "三",
+        "mnemonic_zh": "天在上，地在下，人与万物安然居于中间。",
+        "mnemonic_hant": "天在上，地在下，人與萬物安然居於中間。",
+        "writing_tip_zh": "中横最短，上横适中，下横最宽也最沉稳。",
+        "writing_tip_hant": "中橫最短，上橫適中，下橫最寬也最沉穩。"
+      },
+      {
+        "meaning_zh": "口",
+        "meaning_hant": "口",
+        "mnemonic_zh": "一张友善张开的嘴，略呈上宽下窄的方框。",
+        "mnemonic_hant": "一張友善張開的嘴，略呈上寬下窄的方框。",
+        "writing_tip_zh": "左右两侧的竖画略微向底部内收倾斜。",
+        "writing_tip_hant": "左右兩側的豎畫略微向底部內收傾斜。"
+      },
+      {
+        "meaning_zh": "日／太阳",
+        "meaning_hant": "日／太陽",
+        "mnemonic_zh": "一扇迎向阳光的明亮窗框——比“口”修长，中间多一道横画。",
+        "mnemonic_hant": "一扇迎向陽光的明亮窗框——比「口」修長，中間多一道橫畫。",
+        "writing_tip_zh": "中间短横轻贴左墙，最后再用底横平稳封口。",
+        "writing_tip_hant": "中間短橫輕貼左牆，最後再用底橫平穩封口。"
+      },
+      {
+        "meaning_zh": "月／月亮",
+        "meaning_hant": "月／月亮",
+        "mnemonic_zh": "一弯优雅的新月，里面漾着两道柔和微光。",
+        "mnemonic_hant": "一彎優雅的新月，裡面漾著兩道柔和微光。",
+        "writing_tip_zh": "左侧撇画略微向外舒展，右下角稳稳挑起一个小钩。",
+        "writing_tip_hant": "左側撇畫略微向外舒展，右下角穩穩挑起一個小鉤。"
+      }
+    ]
+  },
+  "nature-pictographs": {
+    "translations_json": {
+      "zh-Hans": {
+        "title": "自然象形字",
+        "summary": "看古老的自然图画在现代汉字中鲜活重生——山、水、火、土、石、雨——并掌握“先中间后两边”的对称笔顺。",
+        "unit_title": "第二单元 · 基础笔画与象形字",
+        "review_label": "复习第 5、6 课",
+        "objectives": [
+          "将现代汉字“山、水、火、木、土、石、雨”直接与它们的古老象形形态联系起来。",
+          "书写“水”和平衡“山”时，运用先中间后两边的对称法则。",
+          "认出这些自然元素缩小变形后的偏旁形态（如 氵、木、火、土）。"
+        ]
+      },
+      "zh-Hant": {
+        "title": "自然象形字",
+        "summary": "看古老的自然圖畫在現代漢字中鮮活重生——山、水、火、土、石、雨——並掌握「先中間後兩邊」的對稱筆順。",
+        "unit_title": "第二單元 · 基礎筆畫與象形字",
+        "review_label": "複習第 5、6 課",
+        "objectives": [
+          "將現代漢字「山、水、火、木、土、石、雨」直接與它們的古老象形形態聯繫起來。",
+          "書寫「水」和平衡「山」時，運用先中間後兩邊的對稱法則。",
+          "認出這些自然元素縮小變形後的偏旁形態（如 氵、木、火、土）。"
+        ]
+      }
+    },
+    "review_vocab_json": [
+      {
+        "meaning_zh": "木／树木",
+        "meaning_hant": "木／樹木"
+      },
+      {
+        "meaning_zh": "日／太阳",
+        "meaning_hant": "日／太陽"
+      },
+      {
+        "meaning_zh": "月／月亮",
+        "meaning_hant": "月／月亮"
+      }
+    ],
+    "vocab_json": [
+      {
+        "meaning_zh": "山",
+        "meaning_hant": "山",
+        "literal_zh": "山",
+        "literal_hant": "山",
+        "pronunciation_tip_zh": "翘舌 sh- 加高平调第一声 shān。",
+        "pronunciation_tip_hant": "翹舌 sh- 加高平調第一聲 shān。"
+      },
+      {
+        "meaning_zh": "水",
+        "meaning_hant": "水",
+        "literal_zh": "水",
+        "literal_hant": "水",
+        "pronunciation_tip_zh": "翘舌 sh- 加低降升调第三声 shuǐ；先写中间的竖钩。",
+        "pronunciation_tip_hant": "翹舌 sh- 加低降升調第三聲 shuǐ；先寫中間的豎鉤。"
+      },
+      {
+        "meaning_zh": "火",
+        "meaning_hant": "火",
+        "literal_zh": "火",
+        "literal_hant": "火",
+        "pronunciation_tip_zh": "低降升调第三声 huǒ；先点两侧火星，再写中间的“人”。",
+        "pronunciation_tip_hant": "低降升調第三聲 huǒ；先點兩側火星，再寫中間的「人」。"
+      },
+      {
+        "meaning_zh": "土／泥土",
+        "meaning_hant": "土／泥土",
+        "literal_zh": "土地／土壤",
+        "literal_hant": "土地／土壤",
+        "pronunciation_tip_zh": "低降升调第三声 tǔ；上面短横，下面长横稳稳托底。",
+        "pronunciation_tip_hant": "低降升調第三聲 tǔ；上面短橫，下面長橫穩穩托底。"
+      },
+      {
+        "meaning_zh": "石／石头",
+        "meaning_hant": "石／石頭",
+        "literal_zh": "石头／岩石",
+        "literal_hant": "石頭／岩石",
+        "pronunciation_tip_zh": "和“十”同音，都读 shí！翘舌 sh- 配上升调第二声。",
+        "pronunciation_tip_hant": "和「十」同音，都讀 shí！翹舌 sh- 配上升調第二聲。"
+      },
+      {
+        "meaning_zh": "雨",
+        "meaning_hant": "雨",
+        "literal_zh": "雨",
+        "literal_hant": "雨",
+        "pronunciation_tip_zh": "隐藏的前圆唇元音 ü 配第三声：yǔ！",
+        "pronunciation_tip_hant": "隱藏的前圓唇母音 ü 配第三聲：yǔ！"
+      }
+    ],
+    "support_vocab_json": [
+      {
+        "meaning_zh": "山水／风景",
+        "meaning_hant": "山水／風景"
+      },
+      {
+        "meaning_zh": "下雨",
+        "meaning_hant": "下雨"
+      }
+    ],
+    "grammar_json": [
+      {
+        "title_zh": "对称字先中间后两边",
+        "title_hant": "對稱字先中間後兩邊",
+        "explanation_zh": "当一个字左右两翼对称分布在主干两侧时——如“水、山、小”——先稳稳立住中央主轴，两边就能对称舒展。",
+        "explanation_hant": "當一個字左右兩翼對稱分佈在主幹兩側時——如「水、山、小」——先穩穩立住中央主軸，兩邊就能對稱舒展。",
+        "why_zh": "先确立中轴线，可以彻底避免对称象形字写得歪斜偏侧。",
+        "why_hant": "先確立中軸線，可以徹底避免對稱象形字寫得歪斜偏側。",
+        "common_mistake_zh": "写“水”时若先写左侧横撇，容易挤偏中间的竖钩。",
+        "common_mistake_hant": "寫「水」時若先寫左側橫撇，容易擠偏中間的豎鉤。"
+      },
+      {
+        "title_zh": "自然元素作为意义线索（偏旁部首）",
+        "title_hant": "自然元素作為意義線索（偏旁部首）",
+        "explanation_zh": "这些简单的自然象形字会化作数百个 HSK 1 词汇里的无声提示：“河”带着三点水（氵），“林”叠着两个“木”，“暖”借用了“日”（太阳）。",
+        "explanation_hant": "這些簡單的自然象形字會化作數百個 HSK 1 詞彙裡的無聲提示：「河」帶著三點水（氵），「林」疊著兩個「木」，「暖」借用了「日」（太陽）。",
+        "why_zh": "把象形字看成乐高积木，能大幅减轻记字的负担。",
+        "why_hant": "把象形字看成樂高積木，能大幅減輕記字的負擔。",
+        "common_mistake_zh": "别把“土”（下横更长）和“士”（上横更长）弄混。",
+        "common_mistake_hant": "別把「土」（下橫更長）和「士」（上橫更長）弄混。"
+      }
+    ],
+    "quiz_json": [
+      {
+        "instruction_zh": "仔细听，你听到的是哪个自然元素？",
+        "instruction_hant": "仔細聽，你聽到的是哪個自然元素？",
+        "explanation_zh": "yǔ（第三声，隐藏的 ü）的意思是“雨”。",
+        "explanation_hant": "yǔ（第三聲，隱藏的 ü）的意思是「雨」。",
+        "options_zh": [
+          "山",
+          "水",
+          "火",
+          "雨"
+        ],
+        "options_hant": [
+          "山",
+          "水",
+          "火",
+          "雨"
+        ]
+      },
+      {
+        "instruction_zh": "听音频，选出对应的词和声调。",
+        "instruction_hant": "聽音訊，選出對應的詞和聲調。",
+        "explanation_zh": "huǒ 低沉下探（第三声），意思是“火”。",
+        "explanation_hant": "huǒ 低沉下探（第三聲），意思是「火」。",
+        "options_zh": [
+          "shān（第一声）",
+          "shí（第二声）",
+          "huǒ（第三声）",
+          "tǔ（第三声）"
+        ],
+        "options_hant": [
+          "shān（第一聲）",
+          "shí（第二聲）",
+          "huǒ（第三聲）",
+          "tǔ（第三聲）"
+        ]
+      },
+      {
+        "instruction_zh": "补全把“山”和“水”合在一起的风景词。",
+        "instruction_hant": "補全把「山」和「水」合在一起的風景詞。",
+        "explanation_zh": "“山水”（shānshuǐ）指的是由山与水构成的自然风光。",
+        "explanation_hant": "「山水」（shānshuǐ）指的是由山與水構成的自然風光。"
+      },
+      {
+        "instruction_zh": "将每个自然汉字与它的字形线索配对。",
+        "instruction_hant": "將每個自然漢字與它的字形線索配對。",
+        "explanation_zh": "直观的象形结构让自然词汇轻松易读。",
+        "explanation_hant": "直觀的象形結構讓自然詞彙輕鬆易讀。"
+      },
+      {
+        "instruction_zh": "排列词语，表达“大石在水里”。",
+        "instruction_hant": "排列詞語，表達「大石在水裡」。",
+        "explanation_zh": "大石 ＋ 在 ＋ 水里。",
+        "explanation_hant": "大石 ＋ 在 ＋ 水裡。"
+      },
+      {
+        "instruction_zh": "听这个短语并选出对应的汉字。",
+        "instruction_hant": "聽這個短語並選出對應的漢字。",
+        "explanation_zh": "“下雨”（xià yǔ）表示正在下雨。",
+        "explanation_hant": "「下雨」（xià yǔ）表示正在下雨。"
+      }
+    ],
+    "lines_json": [
+      {
+        "scene_title_zh": "雾霭山溪",
+        "scene_title_hant": "霧靄山溪",
+        "speaker_label_zh": "导学",
+        "speaker_label_hant": "導學"
+      },
+      {
+        "scene_title_zh": "雾霭山溪",
+        "scene_title_hant": "霧靄山溪",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "雾霭山溪",
+        "scene_title_hant": "霧靄山溪",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "雾霭山溪",
+        "scene_title_hant": "霧靄山溪",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "细雨篝火旁",
+        "scene_title_hant": "細雨篝火旁",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "细雨篝火旁",
+        "scene_title_hant": "細雨篝火旁",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "细雨篝火旁",
+        "scene_title_hant": "細雨篝火旁",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "细雨篝火旁",
+        "scene_title_hant": "細雨篝火旁",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      }
+    ],
+    "writing_chars_json": [
+      {
+        "meaning_zh": "山",
+        "meaning_hant": "山",
+        "mnemonic_zh": "三座挺拔的山峰并肩而立——中央主峰最高耸。",
+        "mnemonic_hant": "三座挺拔的山峰並肩而立——中央主峰最高聳。",
+        "writing_tip_zh": "先写居中的高竖，再写左竖折横，最后补上右竖收尾。",
+        "writing_tip_hant": "先寫居中的高豎，再寫左豎折橫，最後補上右豎收尾。"
+      },
+      {
+        "meaning_zh": "土／泥土",
+        "meaning_hant": "土／泥土",
+        "mnemonic_zh": "一株小芽从宽厚坚实的大地上破土而出。",
+        "mnemonic_hant": "一株小芽從寬厚堅實的大地上破土而出。",
+        "writing_tip_zh": "底部的长横要明显宽于上面的短横。",
+        "writing_tip_hant": "底部的長橫要明顯寬於上面的短橫。"
+      },
+      {
+        "meaning_zh": "水",
+        "meaning_hant": "水",
+        "mnemonic_zh": "中央一道清澈主水流，两侧荡开弯弯银波。",
+        "mnemonic_hant": "中央一道清澈主水流，兩側蕩開彎彎銀波。",
+        "writing_tip_zh": "先稳稳立住中间的竖钩，左右两翼才能匀称平衡。",
+        "writing_tip_hant": "先穩穩立住中間的豎鉤，左右兩翼才能勻稱平衡。"
+      },
+      {
+        "meaning_zh": "火",
+        "meaning_hant": "火",
+        "mnemonic_zh": "两点跳跃的火星，在温暖的中央火苗（人）旁舞动。",
+        "mnemonic_hant": "兩點跳躍的火星，在溫暖的中央火苗（人）旁舞動。",
+        "writing_tip_zh": "先写左点和右侧小撇，再舒展地写出中间的“人”。",
+        "writing_tip_hant": "先寫左點和右側小撇，再舒展地寫出中間的「人」。"
+      }
+    ]
+  },
+  "heart-and-body-chars": {
+    "translations_json": {
+      "zh-Hans": {
+        "title": "心身核心字",
+        "summary": "掌握四个富有表现力的人体核心字——心、目、手、耳——以及“足”和“见”，顺利毕业零基础启蒙，迈向 HSK 1。",
+        "unit_title": "第二单元 · 基础笔画与象形字",
+        "review_label": "复习第 6、7 课",
+        "objectives": [
+          "识别并临写“心、目、手、耳”，掌握优雅的弧形钩画（卧钩与弯钩）。",
+          "将人体偏旁（忄/心、扌/手、目、耳）直接联系到 HSK 1 高频动词“想、爱、看、听”。",
+          "完成零基础启蒙阶段，准备顺利衔接 HSK 1 第一单元！"
+        ]
+      },
+      "zh-Hant": {
+        "title": "心身核心字",
+        "summary": "掌握四個富有表現力的人體核心字——心、目、手、耳——以及「足」和「見」，順利畢業零基礎啟蒙，邁向 HSK 1。",
+        "unit_title": "第二單元 · 基礎筆畫與象形字",
+        "review_label": "複習第 6、7 課",
+        "objectives": [
+          "辨識並臨寫「心、目、手、耳」，掌握優雅的弧形鉤畫（臥鉤與彎鉤）。",
+          "將人體偏旁（忄/心、扌/手、目、耳）直接聯繫到 HSK 1 高頻動詞「想、愛、看、聽」。",
+          "完成零基礎啟蒙階段，準備順利銜接 HSK 1 第一單元！"
+        ]
+      }
+    },
+    "review_vocab_json": [
+      {
+        "meaning_zh": "口／嘴",
+        "meaning_hant": "口／嘴"
+      },
+      {
+        "meaning_zh": "山",
+        "meaning_hant": "山"
+      },
+      {
+        "meaning_zh": "水",
+        "meaning_hant": "水"
+      }
+    ],
+    "vocab_json": [
+      {
+        "meaning_zh": "心／心意",
+        "meaning_hant": "心／心意",
+        "literal_zh": "心脏／心灵",
+        "literal_hant": "心臟／心靈",
+        "pronunciation_tip_zh": "高平调第一声 xīn；舌面音 x- 口型呈纤细扁平微笑状。",
+        "pronunciation_tip_hant": "高平調第一聲 xīn；舌面音 x- 口型呈纖細扁平微笑狀。"
+      },
+      {
+        "meaning_zh": "目／眼睛",
+        "meaning_hant": "目／眼睛",
+        "literal_zh": "眼睛",
+        "literal_hant": "眼睛",
+        "pronunciation_tip_zh": "降调第四声 mù；与“木”（树木）同音，靠语境区分！",
+        "pronunciation_tip_hant": "降調第四聲 mù；與「木」（樹木）同音，靠語境區分！"
+      },
+      {
+        "meaning_zh": "手",
+        "meaning_hant": "手",
+        "literal_zh": "手",
+        "literal_hant": "手",
+        "pronunciation_tip_zh": "翘舌 sh- 加低降升调第三声 shǒu。",
+        "pronunciation_tip_hant": "翹舌 sh- 加低降升調第三聲 shǒu。"
+      },
+      {
+        "meaning_zh": "耳／耳朵",
+        "meaning_hant": "耳／耳朵",
+        "literal_zh": "耳朵",
+        "literal_hant": "耳朵",
+        "pronunciation_tip_zh": "低降升调第三声 ěr：发 er 时舌尖轻轻向上卷起（卷舌元音！）。",
+        "pronunciation_tip_hant": "低降升調第三聲 ěr：發 er 時舌尖輕輕向上捲起（捲舌母音！）。"
+      },
+      {
+        "meaning_zh": "足／脚",
+        "meaning_hant": "足／腳",
+        "literal_zh": "脚／足",
+        "literal_hant": "腳／足",
+        "pronunciation_tip_zh": "平舌 z- 加升调第二声 zú。",
+        "pronunciation_tip_hant": "平舌 z- 加升調第二聲 zú。"
+      },
+      {
+        "meaning_zh": "见／看见",
+        "meaning_hant": "見／看見",
+        "literal_zh": "看见／见面",
+        "literal_hant": "看見／見面",
+        "pronunciation_tip_zh": "降调第四声 jiàn；仿佛一只眼睛（目）迈着双腿（儿）行走观察！",
+        "pronunciation_tip_hant": "降調第四聲 jiàn；彷彿一隻眼睛（目）邁著雙腿（兒）行走觀察！"
+      }
+    ],
+    "support_vocab_json": [
+      {
+        "meaning_zh": "再见",
+        "meaning_hant": "再見"
+      },
+      {
+        "meaning_zh": "开心",
+        "meaning_hant": "開心"
+      }
+    ],
+    "grammar_json": [
+      {
+        "title_zh": "“心”的卧钩与均衡三点",
+        "title_hant": "「心」的臥鉤與均衡三點",
+        "explanation_zh": "“心”最具标志性的卧钩（wò gōu）如同一只静谧的瓷碗弧线，轻柔兜住中间的点，左右两点对称呼应。",
+        "explanation_hant": "「心」最具標誌性的臥鉤（wò gōu）如同一隻靜謐的瓷碗弧線，輕柔兜住中間的點，左右兩點對稱呼應。",
+        "why_zh": "练好“心”的柔和弧钩，就能轻松驾驭“想”“思”“您”等表达情感与敬意的字。",
+        "why_hant": "練好「心」的柔和弧鉤，就能輕鬆駕馭「想」「思」「您」等表達情感與敬意的字。",
+        "common_mistake_zh": "不要把“心”的底钩写得生硬方正像箱角——应让它柔和向上挑向中点左侧。",
+        "common_mistake_hant": "不要把「心」的底鉤寫得生硬方正像箱角——應讓它柔和向上挑向中點左側。"
+      },
+      {
+        "title_zh": "人体偏旁直通 HSK 1",
+        "title_hant": "人體偏旁直通 HSK 1",
+        "explanation_zh": "“心”在左侧时会瘦身变成竖心旁 忄（如“忙”）；“手”在左侧时会收窄变成提手旁 扌（如“打”）。你已经握住了开启数十个 HSK 1 词汇的万能钥匙！",
+        "explanation_hant": "「心」在左側時會瘦身變成豎心旁 忄（如「忙」）；「手」在左側時會收窄變成提手旁 扌（如「打」）。你已經握住了開啟數十個 HSK 1 詞彙的萬能鑰匙！",
+        "why_zh": "认出这些浓缩后的偏旁，新汉字就会像老朋友一样亲切，而不再是杂乱无章的线条。",
+        "why_hant": "認出這些濃縮後的偏旁，新漢字就會像老朋友一樣親切，而不再是雜亂無章的線條。",
+        "common_mistake_zh": "不要把“日”（里面一横＝太阳）和“目”（里面两横＝眼睛）弄混。",
+        "common_mistake_hant": "不要把「日」（裡面一橫＝太陽）和「目」（裡面兩橫＝眼睛）弄混。"
+      }
+    ],
+    "quiz_json": [
+      {
+        "instruction_zh": "仔细听，你听到的是哪个人体汉字？",
+        "instruction_hant": "仔細聽，你聽到的是哪個人體漢字？",
+        "explanation_zh": "ěr（第三声，卷舌元音 er）的意思是“耳”。",
+        "explanation_hant": "ěr（第三聲，捲舌母音 er）的意思是「耳」。",
+        "options_zh": [
+          "心",
+          "目",
+          "手",
+          "耳"
+        ],
+        "options_hant": [
+          "心",
+          "目",
+          "手",
+          "耳"
+        ]
+      },
+      {
+        "instruction_zh": "听音频，选出对应的词和声调。",
+        "instruction_hant": "聽音訊，選出對應的詞和聲調。",
+        "explanation_zh": "xīn 保持稳稳的高平调第一声，意思是“心”或“心意”。",
+        "explanation_hant": "xīn 保持穩穩的高平調第一聲，意思是「心」或「心意」。",
+        "options_zh": [
+          "xīn（第一声 · 心）",
+          "mù（第四声 · 目）",
+          "shǒu（第三声 · 手）",
+          "zú（第二声 · 足）"
+        ],
+        "options_hant": [
+          "xīn（第一聲 · 心）",
+          "mù（第四聲 · 目）",
+          "shǒu（第三聲 · 手）",
+          "zú（第二聲 · 足）"
+        ]
+      },
+      {
+        "instruction_zh": "选出内部有“两横”的表示眼睛的汉字。",
+        "instruction_hant": "選出內部有「兩橫」的表示眼睛的漢字。",
+        "explanation_zh": "“目”（mù）表示眼睛，框内有两条横画。",
+        "explanation_hant": "「目」（mù）表示眼睛，框內有兩條橫畫。"
+      },
+      {
+        "instruction_zh": "将每个身体部位与它对应的经典学习动作配对。",
+        "instruction_hant": "將每個身體部位與它對應的經典學習動作配對。",
+        "explanation_zh": "耳听、目看、手写、心记！",
+        "explanation_hant": "耳聽、目看、手寫、心記！"
+      },
+      {
+        "instruction_zh": "排列词语，表达“我真开心，老师再见！”。",
+        "instruction_hant": "排列詞語，表達「我真開心，老師再見！」。",
+        "explanation_zh": "我真开心，老师再见！",
+        "explanation_hant": "我真開心，老師再見！"
+      },
+      {
+        "instruction_zh": "听这个充满喜悦的短语并选出对应的汉字。",
+        "instruction_hant": "聽這個充滿喜悅的短語並選出對應的漢字。",
+        "explanation_zh": "“开心”（kāixīn，字面即“敞开心扉”）意思是快乐、高兴。",
+        "explanation_hant": "「開心」（kāixīn，字面即「敞開心扉」）意思是快樂、高興。"
+      }
+    ],
+    "lines_json": [
+      {
+        "scene_title_zh": "静思书桌",
+        "scene_title_hant": "靜思書桌",
+        "speaker_label_zh": "导学",
+        "speaker_label_hant": "導學"
+      },
+      {
+        "scene_title_zh": "静思书桌",
+        "scene_title_hant": "靜思書桌",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "静思书桌",
+        "scene_title_hant": "靜思書桌",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "静思书桌",
+        "scene_title_hant": "靜思書桌",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "庭院告别小径",
+        "scene_title_hant": "庭院告別小徑",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "庭院告别小径",
+        "scene_title_hant": "庭院告別小徑",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      },
+      {
+        "scene_title_zh": "庭院告别小径",
+        "scene_title_hant": "庭院告別小徑",
+        "speaker_label_zh": "林老师",
+        "speaker_label_hant": "林老師"
+      },
+      {
+        "scene_title_zh": "庭院告别小径",
+        "scene_title_hant": "庭院告別小徑",
+        "speaker_label_zh": "玛雅",
+        "speaker_label_hant": "瑪雅"
+      }
+    ],
+    "writing_chars_json": [
+      {
+        "meaning_zh": "心／心意",
+        "meaning_hant": "心／心意",
+        "mnemonic_zh": "一道温柔的碗形弧钩，轻轻捧起中央的一颗心跳圆点。",
+        "mnemonic_hant": "一道溫柔的碗形弧鉤，輕輕捧起中央的一顆心跳圓點。",
+        "writing_tip_zh": "中点略高于卧钩弧底，最后稳稳点出右侧外点。",
+        "writing_tip_hant": "中點略高於臥鉤弧底，最後穩穩點出右側外點。"
+      },
+      {
+        "meaning_zh": "手",
+        "meaning_hant": "手",
+        "mnemonic_zh": "微微舒展的手指，连着优雅弯曲的手腕弧钩。",
+        "mnemonic_hant": "微微舒展的手指，連著優雅彎曲的手腕弧鉤。",
+        "writing_tip_zh": "从顶部的平撇起笔，下面一横写得最为舒展宽大。",
+        "writing_tip_hant": "從頂部的平撇起筆，下面一橫寫得最為舒展寬大。"
+      },
+      {
+        "meaning_zh": "目／眼睛",
+        "meaning_hant": "目／眼睛",
+        "mnemonic_zh": "一扇修长的窗框，里面有两条横画——比“日”多出一道。",
+        "mnemonic_hant": "一扇修長的窗框，裡面有兩條橫畫——比「日」多出一道。",
+        "writing_tip_zh": "内部三段留白保持匀称相等，最后一笔用底横封口。",
+        "writing_tip_hant": "內部三段留白保持勻稱相等，最後一筆用底橫封口。"
+      },
+      {
+        "meaning_zh": "耳／耳朵",
+        "meaning_hant": "耳／耳朵",
+        "mnemonic_zh": "顶部耳廓、内部耳纹，以及向右舒展延伸的一道长底横。",
+        "mnemonic_hant": "頂部耳廓、內部耳紋，以及向右舒展延伸的一道長底橫。",
+        "writing_tip_zh": "右侧竖画笔直向下穿过底部长横，收笔干脆挺拔。",
+        "writing_tip_hant": "右側豎畫筆直向下穿過底部長橫，收筆乾脆挺拔。"
+      }
+    ]
+  }
+}
