@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -18,6 +23,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
+          command_timeout: 15m
           script_stop: true
           script: |
             echo "=== 1. Pulling latest code for backend ==="
@@ -57,6 +63,38 @@ jobs:
             docker exec lipeaks_backend python manage.py init_moyun --grant-existing-app-admins
             docker exec lipeaks_backend python manage.py seed_moyun_growth
             docker exec lipeaks_backend python manage.py seed_stratagems_canon --wave=all --publish --no-media-check
+
+            echo "=== 3.5b. Idempotently seeding MOYUN zh-Hans / zh-Hant translations (guides, levels, daily, hanzi, works, 133 lessons) ==="
+            docker exec lipeaks_backend python manage.py seed_moyun_translations --no-revalidate
+
+            echo "=== 3.5c. Checking & syncing Stratagems 216-MP3 bilingual commentary audio ==="
+            MISSING_COMM=$(docker exec lipeaks_backend python -c "import os, django; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings_docker'); django.setup(); from moyun.models import Stratagem; qs = Stratagem.objects.filter(tenant__code='moyun'); print(sum(1 for s in qs if len(s.commentary_audio_map_json or {}) < 6))" | tail -n 1 | tr -d '\r')
+            echo "Stratagems missing commentary audio: ${MISSING_COMM}"
+            if [ "${MISSING_COMM}" != "0" ]; then
+              curl -fsSL -o /tmp/stratagems-commentary-bundle.tar.gz https://github.com/fx0883/lipeaks_backend/releases/download/stratagems-commentary-v1/stratagems-commentary-bundle.tar.gz
+              docker cp /tmp/stratagems-commentary-bundle.tar.gz lipeaks_backend:/tmp/stratagems-commentary-bundle.tar.gz
+              docker exec lipeaks_backend python manage.py import_stratagems_media_bundle --audio-tar /tmp/stratagems-commentary-bundle.tar.gz
+              docker exec lipeaks_backend rm -f /tmp/stratagems-commentary-bundle.tar.gz
+              rm -f /tmp/stratagems-commentary-bundle.tar.gz
+            fi
+
+            echo "=== 3.5d. Revalidating MOYUN Web ISR caches and warming key routes ==="
+            REVAL_SECRET=""
+            if [ -f /opt/lipeaks/lipeaks_moyun/.env ]; then
+              REVAL_SECRET=$(grep '^MOYUN_REVALIDATE_SECRET=' /opt/lipeaks/lipeaks_moyun/.env | cut -d= -f2- || true)
+            fi
+            if [ -n "$REVAL_SECRET" ]; then
+              curl -fsS -X POST http://127.0.0.1:3004/api/revalidate/ \
+                -H "x-moyun-revalidate-secret: ${REVAL_SECRET}" \
+                -H "Content-Type: application/json" \
+                -d '{"tags":["moyun:courses","moyun:status","moyun:works","moyun:hanzi","moyun:guides","moyun:cms","moyun:stratagems"]}' || true
+              echo ""
+            fi
+            for route in / /courses/ /courses/hsk-1/ /poetry/ /mengxue/ /hanzi/ /guides/ /stratagems/ /stratagems/man-tian-guo-hai/ /tools/worksheet-studio/tian-zi-ge-blank-pdf/; do
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "http://127.0.0.1:3004${route}" || true)
+              echo "Warmup ${route} -> HTTP ${CODE}"
+            done
+
             echo "=== 3.6. Checking MOYUN Celery companion containers ==="
             docker ps --format '{{.Names}} {{.Status}}' | grep '^moyun_' || true
 
