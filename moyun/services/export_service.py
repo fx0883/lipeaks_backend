@@ -128,6 +128,7 @@ def build_export_zip(export_id) -> None:
                 "preferences": {
                     "default_script": profile.default_script,
                     "default_annotation": profile.default_annotation,
+                    "preferred_locale": profile.preferred_locale,
                 },
                 "worksheet_records": ws_records_payload,
                 "worksheet_files": ws_files_payload,

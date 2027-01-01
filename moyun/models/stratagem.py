@@ -71,6 +71,7 @@ class Stratagem(models.Model):
     )
     summary_en = models.TextField(blank=True, default="")
     summary_zh = models.TextField(blank=True, default="")
+    translations_json = models.JSONField(default=dict, blank=True)
 
     # Canonical text & variants
     maxim_lines_json = models.JSONField(default=list, blank=True)

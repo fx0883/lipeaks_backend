@@ -37,6 +37,7 @@ class MoyunSessionView(MoyunTenantMixin, APIView):
             "preferences": {
                 "default_script": profile.default_script,
                 "default_annotation": profile.default_annotation,
+                "preferred_locale": profile.preferred_locale,
             },
             "deletion_active": deleting,
         })

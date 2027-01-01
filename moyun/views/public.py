@@ -38,6 +38,31 @@ from moyun.throttles import LookupIPThrottle
 _HEX_CP_RE = re.compile(r"^[0-9a-f]{4,6}$")
 
 
+def _extract_translation_keywords(translations_json) -> str:
+    if not isinstance(translations_json, dict):
+        return ""
+    parts: list[str] = []
+
+    def _walk(val):
+        if len(parts) >= 80:
+            return
+        if isinstance(val, str):
+            s = val.strip()
+            if s:
+                parts.append(s[:400])
+        elif isinstance(val, list):
+            for item in val[:30]:
+                _walk(item)
+        elif isinstance(val, dict):
+            for v in val.values():
+                _walk(v)
+
+    for bucket in translations_json.values():
+        if isinstance(bucket, dict):
+            _walk(bucket)
+    return " ".join(parts)
+
+
 class _PublicMoyunViewSet(MoyunTenantMixin, TenantModelViewSet):
     authentication_classes = [APIJWTAuthentication]
     permission_classes = [MoyunPublicReadPermission]
@@ -160,6 +185,7 @@ class DailyPoemPublicViewSet(_PublicMoyunViewSet):
                 "lines_hans": card.lines_hans,
                 "lines_hant": card.lines_hant,
                 "micro_note_en": card.micro_note_en,
+                "translations_json": card.translations_json or {},
                 "original_date": card.display_date.isoformat(),
                 "is_fallback": card.display_date < clamped,
                 "linked_work_path": linked_path,
@@ -416,7 +442,7 @@ class SearchIndexView(_PublicMoyunAPIView):
                 "subtitle": lv.subtitle_en or lv.slug.upper(),
                 "meta": "Course Level",
                 "href": f"/courses/{lv.slug}/",
-                "keywords": f"{lv.slug} {lv.title_en} {lv.title_zh or ''} {lv.subtitle_en or ''}",
+                "keywords": f"{lv.slug} {lv.title_en} {lv.title_zh or ''} {lv.subtitle_en or ''} {_extract_translation_keywords(lv.translations_json)}".strip(),
             })
         lessons = (
             CourseLesson.objects.filter(tenant=tenant, status="published", level__status="published")
@@ -448,6 +474,7 @@ class SearchIndexView(_PublicMoyunAPIView):
                     ls.unit_title_en or "",
                     ls.summary_en or "",
                     " ".join(vocab_tokens),
+                    _extract_translation_keywords(ls.translations_json),
                 ]),
             })
 
@@ -490,6 +517,7 @@ class SearchIndexView(_PublicMoyunAPIView):
                     themes,
                     full_hans,
                     full_hant,
+                    _extract_translation_keywords(w.translations_json),
                 ]),
             })
 
@@ -519,6 +547,7 @@ class SearchIndexView(_PublicMoyunAPIView):
                     " ".join(str(ex) for ex in (meanings.get("examples") or [])),
                     h.cultural_note_en or "",
                     h.cultural_note_zh or "",
+                    _extract_translation_keywords(h.translations_json),
                 ]),
             })
 
@@ -539,6 +568,7 @@ class SearchIndexView(_PublicMoyunAPIView):
                     g.title_zh or "",
                     g.summary_en or "",
                     " ".join(headings),
+                    _extract_translation_keywords(g.translations_json),
                 ]),
             })
 
@@ -592,6 +622,7 @@ class SearchIndexView(_PublicMoyunAPIView):
                     aliases, variant_tokens, case_tokens,
                     maxim_full_hans, maxim_full_hant,
                     st.summary_en or "",
+                    _extract_translation_keywords(st.translations_json),
                 ]),
             })
 

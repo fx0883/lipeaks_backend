@@ -41,7 +41,7 @@ class ReadingWorkListSerializer(serializers.ModelSerializer):
             "has_audio", "has_commentary",
             "illustration_url", "illustration_thumb_url",
             "illustration_alt_en", "illustration_caption_zh", "illustration_focal_point",
-            "summary_en", "summary", "published_at", "updated_at",
+            "summary_en", "summary", "translations_json", "published_at", "updated_at",
         )
 
     def get_content_type(self, obj):
@@ -185,7 +185,7 @@ class HanziListSerializer(serializers.ModelSerializer):
         model = HanziEntry
         fields = (
             "id", "content_type", "codepoint_hex", "char_hans", "char_hant",
-            "primary_pinyin", "primary_zhuyin", "stroke_available", "summary_en", "summary",
+            "primary_pinyin", "primary_zhuyin", "stroke_available", "summary_en", "summary", "translations_json",
         )
 
     def get_content_type(self, obj):
@@ -214,7 +214,7 @@ class GuideListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GuideArticle
-        fields = ("id", "content_type", "slug", "title_en", "title_zh", "summary_en", "summary", "published_at")
+        fields = ("id", "content_type", "slug", "title_en", "title_zh", "summary_en", "summary", "translations_json", "published_at")
 
     def get_content_type(self, obj):
         return "guide"

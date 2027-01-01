@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from moyun.constants import ANNOTATION_CHOICES, SCRIPT_CHOICES
+from moyun.constants import ANNOTATION_CHOICES, SCRIPT_CHOICES, UI_LOCALE_CHOICES
 
 
 class MagicLinkRequestSerializer(serializers.Serializer):
@@ -18,3 +18,4 @@ class RefreshSerializer(serializers.Serializer):
 class PreferencesPatchSerializer(serializers.Serializer):
     default_script = serializers.ChoiceField(choices=SCRIPT_CHOICES, required=False)
     default_annotation = serializers.ChoiceField(choices=ANNOTATION_CHOICES, required=False)
+    preferred_locale = serializers.ChoiceField(choices=UI_LOCALE_CHOICES, required=False)

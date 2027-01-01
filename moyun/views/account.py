@@ -3,7 +3,7 @@ from django.db import transaction
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from common.authentication.api_auth import APIJWTAuthentication
-from moyun.constants import ANNOTATION_PINYIN, DELETE_PROCESSING, SCRIPT_SIMPLIFIED
+from moyun.constants import ANNOTATION_PINYIN, DELETE_PROCESSING, LOCALE_EN, SCRIPT_SIMPLIFIED
 from moyun.mixins import MoyunTenantMixin
 from moyun.models import AccountDeletionRequest, WorksheetRecord
 from moyun.permissions import IsMoyunMemberTenant
@@ -164,6 +164,7 @@ class AccountOverviewView(MoyunTenantMixin, APIView):
             "preferences": {
                 "default_script": profile.default_script,
                 "default_annotation": profile.default_annotation,
+                "preferred_locale": profile.preferred_locale,
             },
             "deletion_active": bool(active_del),
             "scheduled_execute_at": (
@@ -184,6 +185,7 @@ class AccountPreferencesView(MoyunTenantMixin, APIView):
         return Response({
             "default_script": profile.default_script,
             "default_annotation": profile.default_annotation,
+            "preferred_locale": profile.preferred_locale,
         })
 
     def patch(self, request):
@@ -191,7 +193,7 @@ class AccountPreferencesView(MoyunTenantMixin, APIView):
         ser.is_valid(raise_exception=True)
         profile = get_or_create_moyun_profile(self.moyun_tenant, request.user)
         fields = []
-        for k in ("default_script", "default_annotation"):
+        for k in ("default_script", "default_annotation", "preferred_locale"):
             if k in ser.validated_data:
                 setattr(profile, k, ser.validated_data[k])
                 fields.append(k)
@@ -200,6 +202,7 @@ class AccountPreferencesView(MoyunTenantMixin, APIView):
         return Response({
             "default_script": profile.default_script,
             "default_annotation": profile.default_annotation,
+            "preferred_locale": profile.preferred_locale,
         })
 
 
@@ -211,10 +214,12 @@ class AccountPreferencesResetView(MoyunTenantMixin, APIView):
         profile = get_or_create_moyun_profile(self.moyun_tenant, request.user)
         profile.default_script = SCRIPT_SIMPLIFIED
         profile.default_annotation = ANNOTATION_PINYIN
-        profile.save(update_fields=["default_script", "default_annotation", "updated_at"])
+        profile.preferred_locale = LOCALE_EN
+        profile.save(update_fields=["default_script", "default_annotation", "preferred_locale", "updated_at"])
         return Response({
             "default_script": profile.default_script,
             "default_annotation": profile.default_annotation,
+            "preferred_locale": profile.preferred_locale,
         })
 
 

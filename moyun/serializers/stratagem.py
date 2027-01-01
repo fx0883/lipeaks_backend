@@ -8,6 +8,7 @@ from moyun.constants import (
     STRATAGEM_SET_NAMES,
 )
 from moyun.models import HanziEntry, ReadingWork, Stratagem, StratagemProgress
+from moyun.serializers.i18n import TranslationsJsonValidationMixin
 from moyun.serializers.public import _media_url
 
 
@@ -46,6 +47,7 @@ class StratagemListSerializer(serializers.ModelSerializer):
             "game_engine_id",
             "illustration_url", "illustration_thumb_url", "illustration_alt_en", "illustration_caption_zh",
             "has_audio", "has_pdf_variants",
+            "translations_json",
             "published_at", "updated_at",
         )
 
@@ -147,7 +149,7 @@ class StratagemProgressSerializer(serializers.ModelSerializer):
         return sorted({s for s in raw if isinstance(s, int) and not isinstance(s, bool) and 1 <= s <= 5})
 
 
-class AdminStratagemSerializer(serializers.ModelSerializer):
+class AdminStratagemSerializer(TranslationsJsonValidationMixin, serializers.ModelSerializer):
     related_hanzi = serializers.PrimaryKeyRelatedField(
         many=True, queryset=HanziEntry.objects.all(), required=False
     )

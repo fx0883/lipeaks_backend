@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from moyun.constants import RESERVED_WORK_SLUGS
+from moyun.serializers.i18n import TranslationsJsonValidationMixin
 from moyun.models import (
     DailyPoemCard,
     GuideArticle,
@@ -10,7 +11,7 @@ from moyun.models import (
 )
 
 
-class AdminReadingWorkSerializer(serializers.ModelSerializer):
+class AdminReadingWorkSerializer(TranslationsJsonValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = ReadingWork
         exclude = ("tenant",)
@@ -62,7 +63,7 @@ class AdminReadingWorkSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class AdminHanziEntrySerializer(serializers.ModelSerializer):
+class AdminHanziEntrySerializer(TranslationsJsonValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = HanziEntry
         exclude = ("tenant",)
@@ -76,14 +77,14 @@ class AdminZhuyinLexiconSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "updated_at")
 
 
-class AdminDailyPoemSerializer(serializers.ModelSerializer):
+class AdminDailyPoemSerializer(TranslationsJsonValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = DailyPoemCard
         exclude = ("tenant",)
         read_only_fields = ("id", "status", "unpublish_reason", "created_at", "updated_at")
 
 
-class AdminGuideArticleSerializer(serializers.ModelSerializer):
+class AdminGuideArticleSerializer(TranslationsJsonValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = GuideArticle
         exclude = ("tenant",)

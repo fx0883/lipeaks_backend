@@ -53,6 +53,16 @@ SCRIPT_CHOICES = (
     (SCRIPT_TRADITIONAL, "Traditional"),
 )
 
+LOCALE_EN = "en"
+LOCALE_ZH_HANS = "zh-Hans"
+LOCALE_ZH_HANT = "zh-Hant"
+UI_LOCALE_CHOICES = (
+    (LOCALE_EN, "English"),
+    (LOCALE_ZH_HANS, "Simplified Chinese"),
+    (LOCALE_ZH_HANT, "Traditional Chinese"),
+)
+ALLOWED_TRANSLATION_LOCALES = frozenset({"en", "zh-Hans", "zh-Hant", "ja", "es"})
+
 ANNOTATION_PINYIN = "pinyin"
 ANNOTATION_ZHUYIN = "zhuyin"
 ANNOTATION_HIDDEN = "hidden"

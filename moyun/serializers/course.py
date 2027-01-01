@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from moyun.constants import COURSE_RESERVED_SLUGS
 from moyun.models import CourseLesson, CourseLevel, CourseProgress, HanziEntry, PinyinAudioClip
+from moyun.serializers.i18n import TranslationsJsonValidationMixin
 from moyun.serializers.public import _media_url, _work_href
 from moyun.services.tts_service import normalize_vocab_term
 
@@ -72,6 +73,7 @@ class CourseLevelPublicSerializer(serializers.ModelSerializer):
             "sort_order",
             "published_lesson_count",
             "published_lesson_ids",
+            "translations_json",
             "updated_at",
         )
 
@@ -107,6 +109,7 @@ class CourseLessonSummarySerializer(serializers.ModelSerializer):
             "estimated_minutes",
             "pedagogy_version",
             "vocab_count",
+            "translations_json",
             "published_at",
             "updated_at",
         )
@@ -461,7 +464,7 @@ class CourseProgressSerializer(serializers.ModelSerializer):
 
 # --- Admin Serializers ---
 
-class AdminCourseLevelSerializer(serializers.ModelSerializer):
+class AdminCourseLevelSerializer(TranslationsJsonValidationMixin, serializers.ModelSerializer):
     class Meta:
         model = CourseLevel
         exclude = ("tenant",)
@@ -471,7 +474,7 @@ class AdminCourseLevelSerializer(serializers.ModelSerializer):
         return _validate_course_slug(value, "slug")
 
 
-class AdminCourseLessonSerializer(serializers.ModelSerializer):
+class AdminCourseLessonSerializer(TranslationsJsonValidationMixin, serializers.ModelSerializer):
     level_slug = serializers.CharField(source="level.slug", read_only=True)
     level_hsk_band = serializers.IntegerField(source="level.hsk_band", read_only=True)
     linked_wordlist_code = serializers.SerializerMethodField()
